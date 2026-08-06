@@ -21,184 +21,256 @@ model Tenant {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  legalEntities               LegalEntity[]
-  departments                 Department[]
-  employees                   Employee[]
-  users                       User[]
-  sessions                    Session[]
-  otpChallenges               OtpChallenge[]
-  leavePolicies               LeavePolicy[]
-  leaveRequests               LeaveRequest[]
-  notifications               Notification[]
-  attendanceDays              AttendanceDay[]
-  employeeCompensations       EmployeeCompensation[]
-  payrollRuns                 PayrollRun[]
-  payrollRunResults           PayrollRunResult[]
-  requisitions                Requisition[]
-  candidates                  Candidate[]
-  applications                Application[]
-  offers                      Offer[]
-  onboardingCases             OnboardingCase[]
-  onboardingTasks             OnboardingTask[]
-  goals                       Goal[]
-  appraisals                  Appraisal[]
-  keyResults                  KeyResult[]
-  competencies                Competency[]
-  competencyAssessments       CompetencyAssessment[]
-  checkIns                    CheckIn[]
-  learningCourses             LearningCourse[]
-  learningEnrollments         LearningEnrollment[]
-  talentAssessments           TalentAssessment[]
-  compensationReviewCycles    CompensationReviewCycle[]
-  compensationReviewItems     CompensationReviewItem[]
-  payoutPlanCycles            PayoutPlanCycle[]
-  payoutPlanItems             PayoutPlanItem[]
-  esopGrants                  EsopGrant[]
-  expenseClaims               ExpenseClaim[]
-  perDiemPolicies             PerDiemPolicy[]
-  perDiemClaims               PerDiemClaim[]
-  travelRequests              TravelRequest[]
-  assets                      Asset[]
-  assetAssignments            AssetAssignment[]
-  assetMaintenanceRecords     AssetMaintenanceRecord[]
-  assetAuditCycles            AssetAuditCycle[]
-  assetAuditItems             AssetAuditItem[]
-  softwareLicenses            SoftwareLicense[]
-  softwareLicenseAssignments  SoftwareLicenseAssignment[]
-  companies                   Company[]
-  orgUnits                    OrgUnit[]
-  financialCenters            FinancialCenter[]
-  reportingLines              ReportingLine[]
-  jobFamilies                 JobFamily[]
-  jobFunctions                JobFunction[]
-  designations                Designation[]
-  grades                      Grade[]
-  positions                   Position[]
-  workCalendars               WorkCalendar[]
-  workCalendarDays            WorkCalendarDay[]
-  workCalendarAssignments     WorkCalendarAssignment[]
-  orgPolicies                 OrgPolicy[]
-  personalDetails             PersonalDetail[]
-  emergencyContacts           EmergencyContact[]
-  identityDocuments           IdentityDocument[]
-  bankAccounts                BankAccount[]
-  taxProfiles                 TaxProfile[]
-  employeeDocuments           EmployeeDocument[]
-  employeeCertifications      EmployeeCertification[]
-  employeeSkills              EmployeeSkill[]
-  educationRecords            EducationRecord[]
-  priorExperiences            PriorExperience[]
-  assignmentHistories         EmployeeAssignmentHistory[]
-  probationRecords            ProbationRecord[]
-  salaryRevisions             SalaryRevision[]
-  contractRenewals            ContractRenewal[]
-  storedFiles                 StoredFile[]
-  auditLogs                   AuditLog[]
-  documentTemplates           DocumentTemplate[]
-  generatedDocuments          GeneratedDocument[]
-  numberSeries                NumberSeries[]
-  systemSettings              SystemSetting[]
-  accessReviewCycles          AccessReviewCycle[]
-  accessReviewItems           AccessReviewItem[]
-  backupRecords               BackupRecord[]
-  importBatches               ImportBatch[]
-  importBatchRows             ImportBatchRow[]
-  goLiveChecklistItems        GoLiveChecklistItem[]
-  departmentBudgets           DepartmentBudget[]
-  testSuites                  TestSuite[]
-  testCases                   TestCase[]
-  testRuns                    TestRun[]
-  testResults                 TestResult[]
-  mfaFactors                  MfaFactor[]
-  delegations                 Delegation[]
-  shiftDefinitions            ShiftDefinition[]
-  shiftAssignments            ShiftAssignment[]
-  rosterEntries               RosterEntry[]
-  rosterSwapRequests          RosterSwapRequest[]
-  timesheetEntries            TimesheetEntry[]
-  overtimeRequests            OvertimeRequest[]
-  leaveLedgerEntries          LeaveLedgerEntry[]
-  payComponents               PayComponent[]
-  employeePayComponents       EmployeePayComponent[]
-  arrearEntries               ArrearEntry[]
-  fnfCases                    FnfCase[]
-  complianceObligations       ComplianceObligation[]
-  complianceTasks             ComplianceTask[]
-  statutoryComplianceSetting  StatutoryComplianceSetting?
-  webhookSubscriptions        WebhookSubscription[]
-  webhookDeliveries           WebhookDelivery[]
-  interviewRounds             InterviewRound[]
-  interviewFeedback           InterviewFeedback[]
-  backgroundChecks            BackgroundCheck[]
-  feedbackCampaigns           FeedbackCampaign[]
-  feedbackRaters              FeedbackRater[]
-  calibrationSessions         CalibrationSession[]
-  calibrationCases            CalibrationCase[]
-  certificationCatalogs       CertificationCatalog[]
-  certificationRecords        CertificationRecord[]
-  criticalRoles               CriticalRole[]
-  successionSuccessors        SuccessionSuccessor[]
-  benefitPlans                BenefitPlan[]
-  benefitEnrollments          BenefitEnrollment[]
-  flexBasketPolicy            FlexBasketPolicy?
-  surveys                     Survey[]
-  surveyQuestions             SurveyQuestion[]
-  surveyResponses             SurveyResponse[]
-  surveyAnswers               SurveyAnswer[]
-  recognitions                Recognition[]
-  tickets                     Ticket[]
-  ticketComments              TicketComment[]
-  grievanceCases              GrievanceCase[]
-  slaPolicies                 SlaPolicy[]
-  knowledgeArticles           KnowledgeArticle[]
-  vendors                     Vendor[]
-  externalWorkers             ExternalWorker[]
-  externalWorkerDocuments     ExternalWorkerDocument[]
-  announcements               Announcement[]
-  visitors                    Visitor[]
-  workplaceResources          WorkplaceResource[]
-  workplaceBookings           WorkplaceBooking[]
-  safetyIncidents             SafetyIncident[]
-  safetyAssessments           SafetyAssessment[]
-  healthRecords               HealthRecord[]
-  emergencyResponseContacts   EmergencyResponseContact[]
-  documents                   Document[]
-  documentVersions            DocumentVersion[]
-  retentionPolicies           RetentionPolicy[]
-  transferPromotionRequests   TransferPromotionRequest[]
-  performanceImprovementPlans PerformanceImprovementPlan[]
-  pipObjectives               PipObjective[]
-  learningPaths               LearningPath[]
-  learningPathCourses         LearningPathCourse[]
-  learningPathEnrollments     LearningPathEnrollment[]
-  careerPlans                 CareerPlan[]
-  careerPlanActions           CareerPlanAction[]
-  flexibleHoursPolicies       FlexibleHoursPolicy[]
-  employeeFlexAssignments     EmployeeFlexAssignment[]
-  shiftRotationPatterns       ShiftRotationPattern[]
-  shiftRotationSteps          ShiftRotationStep[]
-  employeeRotationAssignments EmployeeRotationAssignment[]
-  leaveEncashmentRequests     LeaveEncashmentRequest[]
-  loanAdvances                LoanAdvance[]
-  incentiveBonuses            IncentiveBonus[]
-  reportDefinitions           ReportDefinition[]
-  featureFlags                FeatureFlag[]
-  consentRecords              ConsentRecord[]
-  candidateAssessments        CandidateAssessment[]
-  rewardCatalogItems          RewardCatalogItem[]
-  rewardRedemptions           RewardRedemption[]
-  communities                 Community[]
-  communityMemberships        CommunityMembership[]
-  feedPosts                   FeedPost[]
-  feedComments                FeedComment[]
-  feedLikes                   FeedLike[]
-  experienceEvents            ExperienceEvent[]
-  eventRsvps                  EventRsvp[]
-  announcementComments        AnnouncementComment[]
-  wellnessPrograms            WellnessProgram[]
-  wellnessEnrollments         WellnessEnrollment[]
-  travelItinerarySegments     TravelItinerarySegment[]
-  travelAdvances              TravelAdvance[]
+  legalEntities                  LegalEntity[]
+  departments                    Department[]
+  employees                      Employee[]
+  users                          User[]
+  sessions                       Session[]
+  otpChallenges                  OtpChallenge[]
+  leavePolicies                  LeavePolicy[]
+  leaveRequests                  LeaveRequest[]
+  notifications                  Notification[]
+  channelMessageLogs             ChannelMessageLog[]
+  attendanceDays                 AttendanceDay[]
+  employeeCompensations          EmployeeCompensation[]
+  ctcComponentDefinitions        CtcComponentDefinition[]
+  employeeCompensationComponents EmployeeCompensationComponent[]
+  ctcStructureTemplates          CtcStructureTemplate[]
+  ctcStructureTemplateComponents CtcStructureTemplateComponent[]
+  payrollRuns                    PayrollRun[]
+  payrollRunResults              PayrollRunResult[]
+  esicContributionStatuses       EsicContributionStatus[]
+  requisitions                   Requisition[]
+  manpowerPlans                  ManpowerPlan[]
+  tenantBranding                 TenantBranding?
+  candidates                     Candidate[]
+  recruitmentVendors             RecruitmentVendor[]
+  referralPayouts                ReferralPayout[]
+  applications                   Application[]
+  offers                         Offer[]
+  onboardingCases                OnboardingCase[]
+  onboardingTasks                OnboardingTask[]
+  goals                          Goal[]
+  appraisals                     Appraisal[]
+  keyResults                     KeyResult[]
+  competencies                   Competency[]
+  competencyAssessments          CompetencyAssessment[]
+  checkIns                       CheckIn[]
+  checkInAgendaItems             CheckInAgendaItem[]
+  learningCourses                LearningCourse[]
+  learningEnrollments            LearningEnrollment[]
+  learningQuestions              LearningQuestion[]
+  talentAssessments              TalentAssessment[]
+  compensationReviewCycles       CompensationReviewCycle[]
+  compensationReviewItems        CompensationReviewItem[]
+  payoutPlanCycles               PayoutPlanCycle[]
+  payoutPlanItems                PayoutPlanItem[]
+  esopGrants                     EsopGrant[]
+  expenseClaims                  ExpenseClaim[]
+  mileageRates                   MileageRate[]
+  perDiemPolicies                PerDiemPolicy[]
+  perDiemClaims                  PerDiemClaim[]
+  travelRequests                 TravelRequest[]
+  assets                         Asset[]
+  assetAssignments               AssetAssignment[]
+  assetMaintenanceRecords        AssetMaintenanceRecord[]
+  assetAuditCycles               AssetAuditCycle[]
+  assetAuditItems                AssetAuditItem[]
+  softwareLicenses               SoftwareLicense[]
+  softwareLicenseAssignments     SoftwareLicenseAssignment[]
+  companies                      Company[]
+  orgUnits                       OrgUnit[]
+  financialCenters               FinancialCenter[]
+  reportingLines                 ReportingLine[]
+  jobFamilies                    JobFamily[]
+  jobFunctions                   JobFunction[]
+  designations                   Designation[]
+  grades                         Grade[]
+  positions                      Position[]
+  workCalendars                  WorkCalendar[]
+  workCalendarDays               WorkCalendarDay[]
+  workCalendarAssignments        WorkCalendarAssignment[]
+  orgPolicies                    OrgPolicy[]
+  policyAcknowledgments          PolicyAcknowledgment[]
+  fiscalPeriods                  FiscalPeriod[]
+  workerTypeCatalogs             WorkerTypeCatalog[]
+  screeningChecklistItems        ScreeningChecklistItem[]
+  statutoryLicenses              StatutoryLicense[]
+  metricSnapshots                MetricSnapshot[]
+  alertRules                     AlertRule[]
+  alumniProfiles                 AlumniProfile[]
+  restoreLogs                    RestoreLog[]
+  personalDetails                PersonalDetail[]
+  emergencyContacts              EmergencyContact[]
+  identityDocuments              IdentityDocument[]
+  bankAccounts                   BankAccount[]
+  bankAccountChangeRequests      BankAccountChangeRequest[]
+  identityDocumentChangeRequests IdentityDocumentChangeRequest[]
+  taxProfiles                    TaxProfile[]
+  investmentDeclarations         InvestmentDeclaration[]
+  priorEmploymentIncomes         PriorEmploymentIncome[]
+  perquisiteValuations           PerquisiteValuation[]
+  dependents                     Dependent[]
+  insurancePolicies              InsurancePolicy[]
+  insuranceEnrollments           InsuranceEnrollment[]
+  insuranceClaims                InsuranceClaim[]
+  employeeDocuments              EmployeeDocument[]
+  documentSignatures             DocumentSignature[]
+  employeeCertifications         EmployeeCertification[]
+  employeeSkills                 EmployeeSkill[]
+  educationRecords               EducationRecord[]
+  priorExperiences               PriorExperience[]
+  assignmentHistories            EmployeeAssignmentHistory[]
+  probationRecords               ProbationRecord[]
+  salaryRevisions                SalaryRevision[]
+  contractRenewals               ContractRenewal[]
+  storedFiles                    StoredFile[]
+  auditLogs                      AuditLog[]
+  documentTemplates              DocumentTemplate[]
+  generatedDocuments             GeneratedDocument[]
+  numberSeries                   NumberSeries[]
+  systemSettings                 SystemSetting[]
+  accessReviewCycles             AccessReviewCycle[]
+  accessReviewItems              AccessReviewItem[]
+  permissionDefinitions          PermissionDefinition[]
+  roleDefinitions                RoleDefinition[]
+  roleDefinitionPermissions      RoleDefinitionPermission[]
+  backupRecords                  BackupRecord[]
+  releaseRecords                 ReleaseRecord[]
+  importBatches                  ImportBatch[]
+  importBatchRows                ImportBatchRow[]
+  goLiveChecklistItems           GoLiveChecklistItem[]
+  departmentBudgets              DepartmentBudget[]
+  testSuites                     TestSuite[]
+  testCases                      TestCase[]
+  testRuns                       TestRun[]
+  testResults                    TestResult[]
+  mfaFactors                     MfaFactor[]
+  delegations                    Delegation[]
+  approvalMatrixRules            ApprovalMatrixRule[]
+  approvalMatrixSteps            ApprovalMatrixStep[]
+  approvalInstances              ApprovalInstance[]
+  approvalStepInstances          ApprovalStepInstance[]
+  shiftDefinitions               ShiftDefinition[]
+  shiftAssignments               ShiftAssignment[]
+  rosterEntries                  RosterEntry[]
+  rosterSwapRequests             RosterSwapRequest[]
+  timesheetEntries               TimesheetEntry[]
+  overtimeRequests               OvertimeRequest[]
+  leaveLedgerEntries             LeaveLedgerEntry[]
+  payComponents                  PayComponent[]
+  employeePayComponents          EmployeePayComponent[]
+  arrearEntries                  ArrearEntry[]
+  fnfCases                       FnfCase[]
+  complianceObligations          ComplianceObligation[]
+  complianceTasks                ComplianceTask[]
+  statutoryComplianceSetting     StatutoryComplianceSetting?
+  statutorySlabs                 StatutorySlab[]
+  webhookSubscriptions           WebhookSubscription[]
+  webhookDeliveries              WebhookDelivery[]
+  interviewRounds                InterviewRound[]
+  interviewFeedback              InterviewFeedback[]
+  interviewPanelists             InterviewPanelist[]
+  competencyScores               CompetencyScore[]
+  backgroundChecks               BackgroundCheck[]
+  feedbackCampaigns              FeedbackCampaign[]
+  feedbackRaters                 FeedbackRater[]
+  calibrationSessions            CalibrationSession[]
+  calibrationCases               CalibrationCase[]
+  certificationCatalogs          CertificationCatalog[]
+  certificationRecords           CertificationRecord[]
+  criticalRoles                  CriticalRole[]
+  successionReviewCycles         SuccessionReviewCycle[]
+  successionSuccessors           SuccessionSuccessor[]
+  benefitPlans                   BenefitPlan[]
+  benefitEnrollments             BenefitEnrollment[]
+  flexBasketPolicy               FlexBasketPolicy?
+  lifeEvents                     LifeEvent[]
+  benefitsEnrollmentWindows      BenefitsEnrollmentWindow[]
+  surveys                        Survey[]
+  surveyQuestions                SurveyQuestion[]
+  surveyResponses                SurveyResponse[]
+  surveyAnswers                  SurveyAnswer[]
+  recognitions                   Recognition[]
+  cultureLibraryItems            CultureLibraryItem[]
+  milestoneCelebrations          MilestoneCelebration[]
+  tickets                        Ticket[]
+  ticketComments                 TicketComment[]
+  grievanceCases                 GrievanceCase[]
+  slaPolicies                    SlaPolicy[]
+  knowledgeArticles              KnowledgeArticle[]
+  vendors                        Vendor[]
+  externalWorkers                ExternalWorker[]
+  externalWorkerDocuments        ExternalWorkerDocument[]
+  contractorPayments             ContractorPayment[]
+  announcements                  Announcement[]
+  visitors                       Visitor[]
+  workplaceResources             WorkplaceResource[]
+  workplaceBookings              WorkplaceBooking[]
+  safetyIncidents                SafetyIncident[]
+  safetyAssessments              SafetyAssessment[]
+  healthRecords                  HealthRecord[]
+  ppeIssuances                   PpeIssuance[]
+  attendanceQrTokens             AttendanceQrToken[]
+  emergencyResponseContacts      EmergencyResponseContact[]
+  documents                      Document[]
+  documentVersions               DocumentVersion[]
+  retentionPolicies              RetentionPolicy[]
+  transferPromotionRequests      TransferPromotionRequest[]
+  performanceImprovementPlans    PerformanceImprovementPlan[]
+  pipObjectives                  PipObjective[]
+  learningPaths                  LearningPath[]
+  learningPathCourses            LearningPathCourse[]
+  learningPathEnrollments        LearningPathEnrollment[]
+  careerPlans                    CareerPlan[]
+  careerPlanActions              CareerPlanAction[]
+  flexibleHoursPolicies          FlexibleHoursPolicy[]
+  employeeFlexAssignments        EmployeeFlexAssignment[]
+  shiftRotationPatterns          ShiftRotationPattern[]
+  shiftRotationSteps             ShiftRotationStep[]
+  employeeRotationAssignments    EmployeeRotationAssignment[]
+  leaveEncashmentRequests        LeaveEncashmentRequest[]
+  loanAdvances                   LoanAdvance[]
+  incentiveBonuses               IncentiveBonus[]
+  reportDefinitions              ReportDefinition[]
+  featureFlags                   FeatureFlag[]
+  consentRecords                 ConsentRecord[]
+  candidateAssessments           CandidateAssessment[]
+  rewardCatalogItems             RewardCatalogItem[]
+  rewardRedemptions              RewardRedemption[]
+  communities                    Community[]
+  communityMemberships           CommunityMembership[]
+  feedPosts                      FeedPost[]
+  feedComments                   FeedComment[]
+  feedLikes                      FeedLike[]
+  experienceEvents               ExperienceEvent[]
+  eventRsvps                     EventRsvp[]
+  announcementComments           AnnouncementComment[]
+  wellnessPrograms               WellnessProgram[]
+  wellnessEnrollments            WellnessEnrollment[]
+  travelItinerarySegments        TravelItinerarySegment[]
+  travelAdvances                 TravelAdvance[]
+  expensePolicies                ExpensePolicy[]
+  expensePolicyCategoryCaps      ExpensePolicyCategoryCap[]
+  recruitmentAssessmentQuestions RecruitmentAssessmentQuestion[]
+  tpaProviders                   TpaProvider[]
+  expenseReimbursementBatches    ExpenseReimbursementBatch[]
+  corporateCards                 CorporateCard[]
+  corporateCardTransactions      CorporateCardTransaction[]
+  legalHolds                     LegalHold[]
+  disasterRecoveryPlans          DisasterRecoveryPlan[]
+  abacRules                      AbacRule[]
+  customFieldDefinitions         CustomFieldDefinition[]
+  customFieldValues              CustomFieldValue[]
+  talentPoolTags                 TalentPoolTag[]
+  agencyPlacements               AgencyPlacement[]
+  contractorContracts            ContractorContract[]
+  formDefinitions                FormDefinition[]
+  formFieldPlacements            FormFieldPlacement[]
+  masterDataSets                 MasterDataSet[]
+  masterDataOptions              MasterDataOption[]
+  locales                        Locale[]
+  translationStrings             TranslationString[]
 
   @@map("tenants")
 }
@@ -299,6 +371,7 @@ model Department {
   externalWorkers           ExternalWorker[]
   transferPromotionRequests TransferPromotionRequest[]
   departmentBudgets         DepartmentBudget[]
+  manpowerPlans             ManpowerPlan[]
 
   @@unique([tenantId, code])
   @@index([tenantId])
@@ -414,6 +487,13 @@ model Employee {
   /// Permanent | FixedTerm | Contractor | Intern | Consultant
   workerType String @default("Permanent") @map("worker_type")
 
+  /// "Employment category and worker type" catalog gap closure — an
+  /// optional richer classification alongside the plain workerType string
+  /// above (left untouched for back-compat). Null means "not yet
+  /// classified", not an error.
+  workerTypeCatalogId String?            @map("worker_type_catalog_id") @db.Uuid
+  workerTypeCatalog   WorkerTypeCatalog? @relation(fields: [workerTypeCatalogId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
   positionId String?   @map("position_id") @db.Uuid
   position   Position? @relation(fields: [positionId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
@@ -458,99 +538,117 @@ model Employee {
   tenant Tenant @relation(fields: [tenantId], references: [id])
   users  User[]
 
-  leaveRequests                LeaveRequest[]               @relation("LeaveRequestEmployee")
-  approvedLeaveRequests        LeaveRequest[]               @relation("LeaveRequestApprover")
-  attendanceDays               AttendanceDay[]
-  compensation                 EmployeeCompensation?
-  payrollRunResults            PayrollRunResult[]
-  requisitionsAsHiringManager  Requisition[]                @relation("RequisitionHiringManager")
-  convertedFromOffer           Offer?                       @relation("OfferConvertedEmployee")
-  referredCandidates           Candidate[]                  @relation("CandidateReferrer")
-  internalMobilityCandidacies  Candidate[]                  @relation("InternalMobilityCandidate")
-  interviewRoundsAsInterviewer InterviewRound[]             @relation("InterviewRoundInterviewer")
-  feedbackCampaignsAsSubject   FeedbackCampaign[]           @relation("FeedbackCampaignSubject")
-  feedbackAsRater              FeedbackRater[]              @relation("FeedbackRaterEmployee")
-  calibrationCases             CalibrationCase[]            @relation("CalibrationCaseEmployee")
-  certificationRecords         CertificationRecord[]
-  criticalRolesAsIncumbent     CriticalRole[]               @relation("CriticalRoleIncumbent")
-  successionSuccessorFor       SuccessionSuccessor[]        @relation("SuccessionSuccessorEmployee")
-  benefitEnrollments           BenefitEnrollment[]
-  surveyResponses              SurveyResponse[]
-  recognitionsGiven            Recognition[]                @relation("RecognitionFromEmployee")
-  recognitionsReceived         Recognition[]                @relation("RecognitionToEmployee")
-  ticketsRaised                Ticket[]                     @relation("TicketRaiser")
-  ticketsAssigned              Ticket[]                     @relation("TicketAgent")
-  grievanceCasesFiled          GrievanceCase[]              @relation("GrievanceCaseEmployee")
-  grievanceCasesHandled        GrievanceCase[]              @relation("GrievanceCaseHandler")
-  transferPromotionRequests    TransferPromotionRequest[]   @relation("TransferPromotionRequestEmployee")
-  performanceImprovementPlans  PerformanceImprovementPlan[]
-  learningPathEnrollments      LearningPathEnrollment[]
-  careerPlans                  CareerPlan[]
-  onboardingCase               OnboardingCase?
-  goals                        Goal[]
-  appraisals                   Appraisal[]
-  competencyAssessments        CompetencyAssessment[]
-  checkInsAsEmployee           CheckIn[]                    @relation("CheckInEmployee")
-  checkInsAsManager            CheckIn[]                    @relation("CheckInManager")
-  learningEnrollments          LearningEnrollment[]
-  talentAssessments            TalentAssessment[]
-  compensationReviewItems      CompensationReviewItem[]
-  payoutPlanItems              PayoutPlanItem[]
-  esopGrants                   EsopGrant[]
-  expenseClaims                ExpenseClaim[]               @relation("ExpenseClaimEmployee")
-  approvedExpenseClaims        ExpenseClaim[]               @relation("ExpenseClaimApprover")
-  perDiemClaims                PerDiemClaim[]               @relation("PerDiemClaimEmployee")
-  approvedPerDiemClaims        PerDiemClaim[]               @relation("PerDiemClaimApprover")
-  travelRequests               TravelRequest[]              @relation("TravelRequestEmployee")
-  approvedTravelRequests       TravelRequest[]              @relation("TravelRequestApprover")
-  assetAssignments             AssetAssignment[]
-  softwareLicenseAssignments   SoftwareLicenseAssignment[]
-  reportingLines               ReportingLine[]              @relation("ReportingLineEmployee")
-  managedReportingLines        ReportingLine[]              @relation("ReportingLineManager")
-  personalDetail               PersonalDetail?
-  emergencyContacts            EmergencyContact[]
-  identityDocuments            IdentityDocument[]
-  bankAccounts                 BankAccount[]
-  taxProfile                   TaxProfile?
-  documents                    EmployeeDocument[]
-  certifications               EmployeeCertification[]
-  skills                       EmployeeSkill[]
-  educationRecords             EducationRecord[]
-  priorExperience              PriorExperience[]
-  assignmentHistory            EmployeeAssignmentHistory[]  @relation("AssignmentHistoryEmployee")
-  probationRecords             ProbationRecord[]
-  salaryRevisions              SalaryRevision[]
-  contractRenewals             ContractRenewal[]
-  generatedDocuments           GeneratedDocument[]
-  shiftAssignments             ShiftAssignment[]
-  rosterEntries                RosterEntry[]
-  timesheetEntries             TimesheetEntry[]
-  overtimeRequests             OvertimeRequest[]
-  leaveLedgerEntries           LeaveLedgerEntry[]
-  employeePayComponents        EmployeePayComponent[]
-  arrearEntries                ArrearEntry[]
-  fnfCase                      FnfCase?
-  flexAssignments              EmployeeFlexAssignment[]
-  rotationAssignments          EmployeeRotationAssignment[]
-  leaveEncashmentRequests      LeaveEncashmentRequest[]
-  loanAdvances                 LoanAdvance[]
-  incentiveBonuses             IncentiveBonus[]
-  hostedVisitors               Visitor[]
-  workplaceBookings            WorkplaceBooking[]
-  reportedSafetyIncidents      SafetyIncident[]
-  conductedSafetyAssessments   SafetyAssessment[]
-  healthRecords                HealthRecord[]
-  documentRecords              Document[]
-  consentRecords               ConsentRecord[]
-  rewardRedemptions            RewardRedemption[]
-  communityMemberships         CommunityMembership[]
-  feedPosts                    FeedPost[]
-  feedComments                 FeedComment[]
-  feedLikes                    FeedLike[]
-  eventRsvps                   EventRsvp[]
-  announcementComments         AnnouncementComment[]
-  wellnessEnrollments          WellnessEnrollment[]
-  travelAdvances               TravelAdvance[]
+  leaveRequests                  LeaveRequest[]                  @relation("LeaveRequestEmployee")
+  approvedLeaveRequests          LeaveRequest[]                  @relation("LeaveRequestApprover")
+  attendanceDays                 AttendanceDay[]
+  compensations                  EmployeeCompensation[]
+  payrollRunResults              PayrollRunResult[]
+  esicContributionStatus         EsicContributionStatus?
+  requisitionsAsHiringManager    Requisition[]                   @relation("RequisitionHiringManager")
+  convertedFromOffer             Offer?                          @relation("OfferConvertedEmployee")
+  referredCandidates             Candidate[]                     @relation("CandidateReferrer")
+  internalMobilityCandidacies    Candidate[]                     @relation("InternalMobilityCandidate")
+  interviewRoundsAsInterviewer   InterviewRound[]                @relation("InterviewRoundInterviewer")
+  interviewPanelistEntries       InterviewPanelist[]
+  referralPayouts                ReferralPayout[]
+  feedbackCampaignsAsSubject     FeedbackCampaign[]              @relation("FeedbackCampaignSubject")
+  feedbackAsRater                FeedbackRater[]                 @relation("FeedbackRaterEmployee")
+  calibrationCases               CalibrationCase[]               @relation("CalibrationCaseEmployee")
+  certificationRecords           CertificationRecord[]
+  criticalRolesAsIncumbent       CriticalRole[]                  @relation("CriticalRoleIncumbent")
+  successionSuccessorFor         SuccessionSuccessor[]           @relation("SuccessionSuccessorEmployee")
+  benefitEnrollments             BenefitEnrollment[]
+  surveyResponses                SurveyResponse[]
+  recognitionsGiven              Recognition[]                   @relation("RecognitionFromEmployee")
+  recognitionsReceived           Recognition[]                   @relation("RecognitionToEmployee")
+  milestoneCelebrations          MilestoneCelebration[]
+  ticketsRaised                  Ticket[]                        @relation("TicketRaiser")
+  ticketsAssigned                Ticket[]                        @relation("TicketAgent")
+  grievanceCasesFiled            GrievanceCase[]                 @relation("GrievanceCaseEmployee")
+  grievanceCasesHandled          GrievanceCase[]                 @relation("GrievanceCaseHandler")
+  transferPromotionRequests      TransferPromotionRequest[]      @relation("TransferPromotionRequestEmployee")
+  performanceImprovementPlans    PerformanceImprovementPlan[]
+  learningPathEnrollments        LearningPathEnrollment[]
+  careerPlans                    CareerPlan[]
+  onboardingCase                 OnboardingCase?
+  goals                          Goal[]
+  appraisals                     Appraisal[]
+  competencyAssessments          CompetencyAssessment[]
+  checkInsAsEmployee             CheckIn[]                       @relation("CheckInEmployee")
+  checkInsAsManager              CheckIn[]                       @relation("CheckInManager")
+  learningEnrollments            LearningEnrollment[]
+  talentAssessments              TalentAssessment[]
+  compensationReviewItems        CompensationReviewItem[]
+  payoutPlanItems                PayoutPlanItem[]
+  esopGrants                     EsopGrant[]
+  expenseClaims                  ExpenseClaim[]                  @relation("ExpenseClaimEmployee")
+  approvedExpenseClaims          ExpenseClaim[]                  @relation("ExpenseClaimApprover")
+  perDiemClaims                  PerDiemClaim[]                  @relation("PerDiemClaimEmployee")
+  approvedPerDiemClaims          PerDiemClaim[]                  @relation("PerDiemClaimApprover")
+  travelRequests                 TravelRequest[]                 @relation("TravelRequestEmployee")
+  approvedTravelRequests         TravelRequest[]                 @relation("TravelRequestApprover")
+  assetAssignments               AssetAssignment[]
+  softwareLicenseAssignments     SoftwareLicenseAssignment[]
+  reportingLines                 ReportingLine[]                 @relation("ReportingLineEmployee")
+  managedReportingLines          ReportingLine[]                 @relation("ReportingLineManager")
+  personalDetail                 PersonalDetail?
+  emergencyContacts              EmergencyContact[]
+  identityDocuments              IdentityDocument[]
+  identityDocumentChangeRequests IdentityDocumentChangeRequest[]
+  bankAccounts                   BankAccount[]
+  bankAccountChangeRequests      BankAccountChangeRequest[]
+  taxProfile                     TaxProfile?
+  investmentDeclarations         InvestmentDeclaration[]
+  priorEmploymentIncomes         PriorEmploymentIncome[]
+  perquisiteValuations           PerquisiteValuation[]
+  dependents                     Dependent[]
+  lifeEvents                     LifeEvent[]
+  insuranceEnrollments           InsuranceEnrollment[]
+  insuranceClaims                InsuranceClaim[]
+  documents                      EmployeeDocument[]
+  documentSignatures             DocumentSignature[]
+  certifications                 EmployeeCertification[]
+  skills                         EmployeeSkill[]
+  educationRecords               EducationRecord[]
+  priorExperience                PriorExperience[]
+  assignmentHistory              EmployeeAssignmentHistory[]     @relation("AssignmentHistoryEmployee")
+  probationRecords               ProbationRecord[]
+  salaryRevisions                SalaryRevision[]
+  contractRenewals               ContractRenewal[]
+  generatedDocuments             GeneratedDocument[]
+  shiftAssignments               ShiftAssignment[]
+  rosterEntries                  RosterEntry[]
+  timesheetEntries               TimesheetEntry[]
+  overtimeRequests               OvertimeRequest[]
+  leaveLedgerEntries             LeaveLedgerEntry[]
+  employeePayComponents          EmployeePayComponent[]
+  arrearEntries                  ArrearEntry[]
+  fnfCase                        FnfCase?
+  flexAssignments                EmployeeFlexAssignment[]
+  rotationAssignments            EmployeeRotationAssignment[]
+  leaveEncashmentRequests        LeaveEncashmentRequest[]
+  loanAdvances                   LoanAdvance[]
+  incentiveBonuses               IncentiveBonus[]
+  hostedVisitors                 Visitor[]
+  workplaceBookings              WorkplaceBooking[]
+  reportedSafetyIncidents        SafetyIncident[]
+  conductedSafetyAssessments     SafetyAssessment[]
+  healthRecords                  HealthRecord[]
+  ppeIssuances                   PpeIssuance[]
+  documentRecords                Document[]
+  consentRecords                 ConsentRecord[]
+  rewardRedemptions              RewardRedemption[]
+  communityMemberships           CommunityMembership[]
+  feedPosts                      FeedPost[]
+  feedComments                   FeedComment[]
+  feedLikes                      FeedLike[]
+  eventRsvps                     EventRsvp[]
+  announcementComments           AnnouncementComment[]
+  wellnessEnrollments            WellnessEnrollment[]
+  travelAdvances                 TravelAdvance[]
+  corporateCards                 CorporateCard[]
+  policyAcknowledgments          PolicyAcknowledgment[]
+  alumniProfile                  AlumniProfile?
 
   @@unique([tenantId, employeeCode])
   @@index([tenantId])
@@ -600,6 +698,98 @@ model User {
   @@map("users")
 }
 
+/// "Security: Governed roles/permissions catalog" catalog gap closure — a
+/// real, admin-managed reference catalog of what each role IS SUPPOSED to be
+/// able to do. Deliberately additive and non-enforcing: User.roles (the
+/// String[] above) and RolesGuard remain the actual runtime authorization
+/// mechanism, completely unchanged. This catalog exists to document/govern
+/// role definitions, not replace the guard — building a real dynamic
+/// permission-check engine is a much larger, separate piece of work.
+model PermissionDefinition {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  /// Dot-namespaced, e.g. "leave.approve", "payroll.run.process".
+  code        String
+  name        String
+  /// Leave | Payroll | Recruitment | Compliance | Security | ... — free tag, not an FK.
+  category    String
+  description String?
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant    Tenant                     @relation(fields: [tenantId], references: [id])
+  roleLinks RoleDefinitionPermission[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@map("permission_definitions")
+}
+
+model RoleDefinition {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  /// Matches a value that actually appears in some User.roles array, e.g. "org_admin" — but this row documents it, doesn't grant it.
+  code         String
+  name         String
+  description  String?
+  isSystemRole Boolean @default(false) @map("is_system_role")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant          Tenant                     @relation(fields: [tenantId], references: [id])
+  permissionLinks RoleDefinitionPermission[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@map("role_definitions")
+}
+
+model RoleDefinitionPermission {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  roleId String         @map("role_id") @db.Uuid
+  role   RoleDefinition @relation(fields: [roleId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  permissionId String               @map("permission_id") @db.Uuid
+  permission   PermissionDefinition @relation(fields: [permissionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([roleId, permissionId])
+  @@index([tenantId])
+  @@map("role_definition_permissions")
+}
+
+/// "Lightweight ABAC rule layer" catalog gap closure — same "deliberately
+/// additive and non-enforcing" convention as PermissionDefinition/
+/// RoleDefinition above: a documented attribute-based condition catalog,
+/// NOT wired into any guard yet. RolesGuard stays the real enforcement
+/// mechanism; this is reference data for a future ABAC evaluation layer.
+model AbacRule {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  name         String
+  resourceType String  @map("resource_type")
+  attribute    String
+  /// Equals | NotEquals | In
+  operator     String
+  value        String
+  /// Allow | Deny
+  effect       String  @default("Allow")
+  isSystemRule Boolean @default(false) @map("is_system_rule")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@map("abac_rules")
+}
+
 /// Backs real session revocation (auth.session_revoked event, spec section 6)
 /// rather than purely stateless JWTs — the JWT carries this row's id (`sid`)
 /// and AuthGuard checks it hasn't been revoked or expired on every request.
@@ -610,6 +800,14 @@ model Session {
   issuedAt  DateTime  @default(now()) @map("issued_at") @db.Timestamptz(6)
   expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
   revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  /// "Device management" catalog gap closure — captured at login time, no
+  /// separate device-fingerprint/trust-score model (that would need a real
+  /// device-fingerprinting vendor). Null for sessions issued before this
+  /// field existed.
+  userAgent   String? @map("user_agent")
+  ipAddress   String? @map("ip_address")
+  deviceLabel String? @map("device_label")
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
@@ -658,12 +856,27 @@ model LeavePolicy {
   leaveType  String @map("leave_type")
   name       String
   annualDays Float  @map("annual_days")
+  /// Draft | Active | Archived — only Active rows are matched by findEffective.
   status     String @default("Active")
+  /// "Policy draft -> publish -> versioning workflow" catalog gap closure —
+  /// bumped when a Draft is published over an existing Active row at the
+  /// same [leaveType, scope, scopeId] (the prior Active row is Archived,
+  /// not deleted, so history stays queryable).
+  version    Int    @default(1)
 
   /// Wave 2 W2·E08 deepening (02-leave-accrual.md). Max days LeaveLedgerService.runCarryForward
   /// may carry from one year into the next for this leave type. 0 (default) means no
   /// carry-forward — existing seeded policies keep today's behavior unless explicitly raised.
   carryForwardCapDays Float @default(0) @map("carry_forward_cap_days")
+
+  /// "Real accrual model (monthly vs. annual)" catalog gap closure. Null
+  /// (default, today's behavior for every existing policy) = no periodic
+  /// accrual posting, balance stays live-computed proration only.
+  /// Monthly | Annual — when set, LeaveAccrualService posts
+  /// accrualDaysPerPeriod as a LeaveLedgerEntry(entryType="Accrual") once per
+  /// period per employee, additive alongside the existing live balance calc.
+  accrualFrequency     String? @map("accrual_frequency")
+  accrualDaysPerPeriod Float?  @map("accrual_days_per_period")
 
   /// Wave 2 W2·E08 gap-closure. false (default): a leave request's day count
   /// excludes non-working days (per the effective WorkCalendar) that fall
@@ -672,16 +885,23 @@ model LeavePolicy {
   /// days counts against the employee too.
   sandwichRuleEnabled Boolean @default(false) @map("sandwich_rule_enabled")
 
+  /// Tenant | Grade | Designation | Department — most-specific-wins, same
+  /// convention as WorkCalendarAssignment.scope. scopeId is Grade.id,
+  /// Designation.id, or Department.id; null for Tenant scope. Default keeps
+  /// every existing seeded policy resolving exactly as it did under the old
+  /// flat [tenantId, leaveType] lookup.
+  scope   String  @default("Tenant") @map("scope")
+  scopeId String? @map("scope_id") @db.Uuid
+
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  tenant             Tenant                   @relation(fields: [tenantId], references: [id])
-  ledgerEntries      LeaveLedgerEntry[]
-  encashmentRequests LeaveEncashmentRequest[]
+  tenant Tenant @relation(fields: [tenantId], references: [id])
 
-  @@unique([tenantId, leaveType])
+  @@unique([tenantId, leaveType, scope, scopeId])
   @@index([tenantId])
+  @@index([tenantId, leaveType, scope, scopeId])
   @@map("leave_policies")
 }
 
@@ -701,13 +921,24 @@ model LeaveRequest {
   employeeId String   @map("employee_id") @db.Uuid
   employee   Employee @relation("LeaveRequestEmployee", fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
-  leaveType String   @map("leave_type")
-  startDate DateTime @map("start_date") @db.Date
-  endDate   DateTime @map("end_date") @db.Date
-  /// Inclusive calendar-day count computed at submission. Half-days,
-  /// weekend/holiday exclusion, and sandwich rules are deferred.
-  days      Float
-  reason    String?
+  leaveType      String   @map("leave_type")
+  startDate      DateTime @map("start_date") @db.Date
+  endDate        DateTime @map("end_date") @db.Date
+  /// Inclusive calendar-day count computed at submission (0.5 when
+  /// halfDayPortion is set). Weekend/holiday exclusion and sandwich rules
+  /// stay deferred.
+  days           Float
+  /// FirstHalf | SecondHalf — only meaningful for a single-day request (startDate === endDate), where it overrides the computed 1-day count to 0.5.
+  halfDayPortion String?  @map("half_day_portion")
+  /// "Leave: LWP conversion" catalog gap closure — the portion of `days`
+  /// that exceeded the available balance at submission and was granted as
+  /// unpaid leave instead of blocking the request outright. 0 for a request
+  /// fully covered by balance. Informational only — this does NOT yet feed
+  /// into payroll's payable-days calculation (AttendanceDay is the only
+  /// input that does today); a real integration is a separate, larger piece
+  /// of work than this gap-closure pass.
+  lwpDays        Float    @default(0) @map("lwp_days")
+  reason         String?
 
   /// Pending, Approved, Rejected, Cancelled.
   status String @default("Pending")
@@ -755,6 +986,36 @@ model Notification {
   @@map("notifications")
 }
 
+/// "Email/SMS/Push/WhatsApp" catalog gap closure — a generic multi-channel
+/// dispatch log, one architecture covering all four previously-MISSING
+/// catalog rows at once. ChannelDispatchService resolves a "console"
+/// provider today (logs the attempt here, same dev-provider philosophy as
+/// StaticDevOtpProvider for auth) — swapping in a real Email/SMS/WhatsApp
+/// vendor later is "add a provider implementation," not a schema change.
+model ChannelMessageLog {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  /// Email | Sms | Push | WhatsApp
+  channel   String
+  recipient String
+  subject   String?
+  body      String
+
+  /// Sent | Failed
+  status       String  @default("Sent")
+  providerName String  @default("console") @map("provider_name")
+  errorMessage String? @map("error_message")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, channel])
+  @@map("channel_message_logs")
+}
+
 /// Workforce Management, Phase 5 slice. Spec: docs/08-submodule-specifications/07-workforce-management/01-attendance.md
 /// Deliberately manual-only: no biometric/device capture sources, no shift
 /// mapping, no regularization workflow, no cross-midnight handling — a
@@ -790,6 +1051,27 @@ model AttendanceDay {
   @@map("attendance_days")
 }
 
+/// "QR attendance" catalog gap closure — a real capture channel beyond
+/// self-marked Manual (see AttendanceDay's comment). One token per
+/// location/kiosk; the employee scans it with their own logged-in device,
+/// which POSTs the token to mark today's attendance Present with
+/// source="QR" — no separate hardware/kiosk device model, the token itself
+/// is the printable/displayable artifact.
+model AttendanceQrToken {
+  id       String  @id @default(uuid()) @db.Uuid
+  tenantId String  @map("tenant_id") @db.Uuid
+  label    String
+  token    String  @unique @default(uuid())
+  isActive Boolean @default(true) @map("is_active")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@map("attendance_qr_tokens")
+}
+
 /// Payroll, Phase 5 slice. Spec: docs/08-submodule-specifications/09-payroll/01-salary-structures.md
 /// and 02-pay-components.md. Deliberately NOT the full versioned/composable
 /// structure + component-catalog model those specs describe (no publish
@@ -799,20 +1081,135 @@ model AttendanceDay {
 /// configurable components. See that service for the exact rules and every
 /// simplification made against real Indian statutory law.
 model EmployeeCompensation {
-  id            String   @id @default(uuid()) @db.Uuid
-  tenantId      String   @map("tenant_id") @db.Uuid
-  employeeId    String   @unique @map("employee_id") @db.Uuid
-  monthlyBasic  Float    @map("monthly_basic")
-  effectiveFrom DateTime @map("effective_from") @db.Date
+  id            String    @id @default(uuid()) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  employeeId    String    @map("employee_id") @db.Uuid
+  monthlyBasic  Float     @map("monthly_basic")
+  /// null = this compensation version is flat-Basic-only (no CTC structure) — the
+  /// default and current state for every employee today. Non-null = a real CTC
+  /// structure is active for this version; `components` below holds the breakdown
+  /// and monthlyBasic stays in sync with the "BASIC" component so every existing
+  /// consumer of monthlyBasic keeps working unmodified either way.
+  monthlyCtc    Float?    @map("monthly_ctc")
+  effectiveFrom DateTime  @map("effective_from") @db.Date
+  /// null = current/open-ended row. Same convention as EmployeeRotationAssignment:
+  /// revising compensation closes the current row (sets this to the day before the
+  /// new row's effectiveFrom) rather than overwriting in place, so history is preserved.
+  effectiveTo   DateTime? @map("effective_to") @db.Date
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant   Tenant   @relation(fields: [tenantId], references: [id])
-  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  tenant     Tenant                          @relation(fields: [tenantId], references: [id])
+  employee   Employee                        @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  components EmployeeCompensationComponent[]
 
   @@index([tenantId])
+  @@index([tenantId, employeeId, effectiveTo])
   @@map("employee_compensations")
+}
+
+/// CTC structuring — tenant catalog of the components that make up a salary
+/// structure (Basic/HRA/LTA/Conveyance/Medical/Special Allowance). Separate
+/// from PayComponent (ad hoc one-off perks/deductions, not effective-dated)
+/// because these need to be versioned together as a coherent structure
+/// snapshot each time compensation changes, not adjusted one at a time.
+model CtcComponentDefinition {
+  id               String  @id @default(uuid()) @db.Uuid
+  tenantId         String  @map("tenant_id") @db.Uuid
+  /// "BASIC" | "HRA" | "LTA" | "CONVEYANCE" | "MEDICAL" | "SPECIAL_ALLOWANCE" |
+  /// tenant-defined additional codes.
+  code             String
+  name             String
+  /// FlatAmount | PercentOfBasic | PercentOfCTC — informational label for the
+  /// admin UI on how to think about the value; v1 does not auto-derive amounts
+  /// from this, the admin enters each component's monthly amount directly.
+  calculationBasis String  @map("calculation_basis")
+  sequence         Int     @default(0)
+  isActive         Boolean @default(true) @map("is_active")
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant             Tenant                          @relation(fields: [tenantId], references: [id])
+  components         EmployeeCompensationComponent[]
+  templateComponents CtcStructureTemplateComponent[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@map("ctc_component_definitions")
+}
+
+/// One reusable CTC structure per Grade — resolves a target monthlyCtc into a
+/// component breakdown via CtcStructureTemplateService.resolve(), then hands
+/// off to the existing CompensationService.setCtcStructure(). Separate from
+/// EmployeeCompensationComponent (the per-employee, per-effective-dated-period
+/// resolved amounts) — a template is the reusable rule, not a resolved value.
+model CtcStructureTemplate {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+  gradeId  String @map("grade_id") @db.Uuid
+  name     String
+  status   String @default("Active")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant     Tenant                          @relation(fields: [tenantId], references: [id])
+  grade      Grade                           @relation(fields: [gradeId], references: [id])
+  components CtcStructureTemplateComponent[]
+
+  @@unique([tenantId, gradeId])
+  @@index([tenantId])
+  @@map("ctc_structure_templates")
+}
+
+model CtcStructureTemplateComponent {
+  id                    String @id @default(uuid()) @db.Uuid
+  tenantId              String @map("tenant_id") @db.Uuid
+  templateId            String @map("template_id") @db.Uuid
+  componentDefinitionId String @map("component_definition_id") @db.Uuid
+  /// PercentOfCTC | PercentOfBasic | FlatAmount | Balancing — resolved in a
+  /// fixed dependency order by CtcStructureTemplateService.resolve(), not the
+  /// order these rows happen to be stored in.
+  basis                 String
+  /// Fraction (0.4 = 40%) for Percent* bases, rupee amount for FlatAmount,
+  /// ignored (0) for Balancing.
+  value                 Float  @default(0)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant              Tenant                 @relation(fields: [tenantId], references: [id])
+  template            CtcStructureTemplate   @relation(fields: [templateId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  componentDefinition CtcComponentDefinition @relation(fields: [componentDefinitionId], references: [id])
+
+  @@unique([templateId, componentDefinitionId])
+  @@index([tenantId])
+  @@map("ctc_structure_template_components")
+}
+
+/// One row per component per effective-dated EmployeeCompensation version —
+/// the resolved monthly rupee amount for that component in that period.
+/// Cascades with its parent compensation row; a compensation revision closes
+/// the prior row (and its components stay as history) and creates a new one.
+model EmployeeCompensationComponent {
+  id                    String @id @default(uuid()) @db.Uuid
+  tenantId              String @map("tenant_id") @db.Uuid
+  compensationId        String @map("compensation_id") @db.Uuid
+  componentDefinitionId String @map("component_definition_id") @db.Uuid
+  amount                Float
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant              Tenant                 @relation(fields: [tenantId], references: [id])
+  compensation        EmployeeCompensation   @relation(fields: [compensationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  componentDefinition CtcComponentDefinition @relation(fields: [componentDefinitionId], references: [id])
+
+  @@unique([compensationId, componentDefinitionId])
+  @@index([tenantId])
+  @@index([tenantId, compensationId])
+  @@map("employee_compensation_components")
 }
 
 /// Spec: docs/08-submodule-specifications/09-payroll/05-payroll-processing.md
@@ -828,13 +1225,27 @@ model PayrollRun {
   periodYear  Int    @map("period_year")
   periodMonth Int    @map("period_month")
 
+  /// "Payroll: off-cycle/ad-hoc payroll runs" catalog gap closure — Regular
+  /// (the one-per-period run, unique with periodYear/periodMonth below) or
+  /// OffCycle (an ad-hoc run for the same period — bonus payout, correction
+  /// run — that can coexist with the regular run; multiple OffCycle runs per
+  /// period are allowed, so it is NOT part of the unique constraint below).
+  runType String @default("Regular") @map("run_type")
+
   /// Draft | Processed | Approved | Closed
   status String @default("Draft")
 
-  processedAt      DateTime? @map("processed_at") @db.Timestamptz(6)
-  approvedAt       DateTime? @map("approved_at") @db.Timestamptz(6)
-  approvedByUserId String?   @map("approved_by_user_id") @db.Uuid
-  closedAt         DateTime? @map("closed_at") @db.Timestamptz(6)
+  processedAt       DateTime? @map("processed_at") @db.Timestamptz(6)
+  /// "Payroll run governance sign-off" catalog gap closure — the user who
+  /// last processed the run. approve() requires the approving user to differ
+  /// from this user (maker-checker at the user level — both actors here are
+  /// always org_admin/hr_ops, so there's no admin-override escape hatch the
+  /// way Leave/Expense SoD has one). Null on any run processed before this
+  /// column existed, so approve() only enforces the check when it's set.
+  processedByUserId String?   @map("processed_by_user_id") @db.Uuid
+  approvedAt        DateTime? @map("approved_at") @db.Timestamptz(6)
+  approvedByUserId  String?   @map("approved_by_user_id") @db.Uuid
+  closedAt          DateTime? @map("closed_at") @db.Timestamptz(6)
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -843,8 +1254,13 @@ model PayrollRun {
   results       PayrollRunResult[]
   arrearEntries ArrearEntry[]
 
-  @@unique([tenantId, periodYear, periodMonth])
+  /// No longer a DB-level @@unique on [tenantId, periodYear, periodMonth] —
+  /// that would have blocked the very OffCycle coexistence this gap closes.
+  /// "Only one Regular run per period" is now enforced in
+  /// PayrollRunService.create() instead, checked against runType="Regular"
+  /// specifically; OffCycle runs for the same period are unrestricted.
   @@index([tenantId])
+  @@index([tenantId, periodYear, periodMonth])
   @@map("payroll_runs")
 }
 
@@ -854,6 +1270,27 @@ model PayrollRun {
 /// into a single table for v1 — see PayrollRun's comment for the rest of
 /// the collapsing rationale. Amount fields are nullable because a blocking
 /// exception (e.g. no EmployeeCompensation configured) leaves them unset.
+/// "ESIC contribution-period carry-forward" catalog gap closure — real ESIC
+/// keeps an employee in-scheme through the rest of the current half-yearly
+/// contribution period (Apr-Sep / Oct-Mar) even if a mid-period raise
+/// crosses the ₹21,000 gross ceiling. One row per employee, updated every
+/// run a contribution actually happens; absent/expired = not currently
+/// locked in (today's behavior for every employee, since no run has
+/// populated this yet).
+model EsicContributionStatus {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  employeeId    String   @unique @map("employee_id") @db.Uuid
+  lockedInUntil DateTime @map("locked_in_until") @db.Date
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([tenantId])
+  @@map("esic_contribution_statuses")
+}
+
 model PayrollRunResult {
   id           String @id @default(uuid()) @db.Uuid
   tenantId     String @map("tenant_id") @db.Uuid
@@ -863,23 +1300,34 @@ model PayrollRunResult {
   payableDays      Float @map("payable_days")
   totalWorkingDays Float @map("total_working_days")
 
-  basic            Float? @map("basic")
-  hra              Float? @map("hra")
+  basic              Float? @map("basic")
+  hra                Float? @map("hra")
   /// Wave 2 W2·E09 deepening: sum of the employee's active EmployeePayComponent
   /// earnings for this period (was always 0 pre-deepening — see payroll-calculator.ts).
-  specialAllowance Float? @map("special_allowance")
-  grossEarnings    Float? @map("gross_earnings")
-  pfEmployee       Float? @map("pf_employee")
-  pfEmployer       Float? @map("pf_employer")
-  esicEmployee     Float? @map("esic_employee")
-  esicEmployer     Float? @map("esic_employer")
-  professionalTax  Float? @map("professional_tax")
-  tds              Float? @map("tds")
+  specialAllowance   Float? @map("special_allowance")
+  grossEarnings      Float? @map("gross_earnings")
+  pfEmployee         Float? @map("pf_employee")
+  pfEmployer         Float? @map("pf_employer")
+  esicEmployee       Float? @map("esic_employee")
+  esicEmployer       Float? @map("esic_employer")
+  professionalTax    Float? @map("professional_tax")
+  tds                Float? @map("tds")
   /// Sum of the employee's active EmployeePayComponent deductions for this period.
-  otherDeductions  Float? @map("other_deductions")
+  otherDeductions    Float? @map("other_deductions")
   /// Lump sum from any Pending ArrearEntry rows consumed into this run (04-arrears-and-retro-pay.md).
-  arrearsIncluded  Float? @map("arrears_included")
-  netPay           Float? @map("net_pay")
+  arrearsIncluded    Float? @map("arrears_included")
+  netPay             Float? @map("net_pay")
+  /// CTC structuring: {code, amount}[] snapshot of the employee's resolved CTC
+  /// components for this run, only populated when EmployeeCompensation.monthlyCtc
+  /// was set. Json (not fixed columns) because CtcComponentDefinition is
+  /// tenant-configurable. Payslip UI falls back to basic/hra/specialAllowance
+  /// above when this is null.
+  componentBreakdown Json?  @map("component_breakdown")
+  /// "Payslip ad-hoc recovery lines" gap closure — {label, amount}[], e.g. a
+  /// one-off "Guest House recovery". Nothing populates this automatically yet
+  /// (no admin-entry UI exists) — it exists so the payslip PDF has somewhere
+  /// to render such lines once one does.
+  adhocDeductions    Json?  @map("adhoc_deductions")
 
   hasException  Boolean @default(false) @map("has_exception")
   exceptionNote String? @map("exception_note")
@@ -898,6 +1346,40 @@ model PayrollRunResult {
 }
 
 /// Phase 6 slice. Spec: docs/08-submodule-specifications/06-recruitment-and-ats/02-requisitions.md.
+/// Headcount planning per Department per year — closes the "Manpower
+/// planning" catalog gap. Approving a plan is the upstream justification for
+/// Requisitions against that department; no hard enforcement that a
+/// Requisition's headcount stays within the plan's approvedHeadcount (that
+/// would need Requisition to carry a periodYear too) — filledHeadcount is
+/// updated manually by HR ops as a tracking figure, not auto-derived from
+/// Requisition/Offer conversions.
+model ManpowerPlan {
+  id           String @id @default(uuid()) @db.Uuid
+  tenantId     String @map("tenant_id") @db.Uuid
+  departmentId String @map("department_id") @db.Uuid
+
+  periodYear        Int     @map("period_year")
+  approvedHeadcount Int     @map("approved_headcount")
+  filledHeadcount   Int     @default(0) @map("filled_headcount")
+  justification     String?
+
+  /// Draft | Approved | Rejected
+  status String @default("Draft")
+
+  approvedByUserId String?   @map("approved_by_user_id") @db.Uuid
+  approvedAt       DateTime? @map("approved_at") @db.Timestamptz(6)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id])
+  department Department @relation(fields: [departmentId], references: [id])
+
+  @@unique([tenantId, departmentId, periodYear])
+  @@index([tenantId])
+  @@map("manpower_plans")
+}
+
 /// Collapses the spec's 8-state model (Draft/Submitted/Approved/Published/
 /// OnHold/Closed/Cancelled/Reopened) to 6 — Submitted is folded into Draft
 /// (single-level approval, no separate submit step) and Reopened is folded
@@ -926,6 +1408,18 @@ model Requisition {
   /// instead of) the normal external pipeline once Published.
   isInternal Boolean @default(false) @map("is_internal")
 
+  /// "Online screening/assessment test engine" catalog gap closure. Null
+  /// (default, today's behavior) = no timed test gate. When set, candidates
+  /// take a timed question-bank test (RecruitmentAssessmentQuestion) that
+  /// auto-scores into a CandidateAssessment row.
+  assessmentTimeLimitMinutes Int? @map("assessment_time_limit_minutes")
+  /// "Score-based auto-filter and stage-gating" catalog gap closure. Percent
+  /// 0-100. Null (default) = no gating, ApplicationService.advance() behaves
+  /// exactly as before. When set, advancing an Application from Screening to
+  /// Interview requires a completed auto-scored CandidateAssessment whose
+  /// score/maxScore meets this threshold.
+  assessmentPassingScore     Int? @map("assessment_passing_score")
+
   /// Draft | Approved | Published | OnHold | Closed | Cancelled
   status String @default("Draft")
 
@@ -937,12 +1431,38 @@ model Requisition {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant       Tenant        @relation(fields: [tenantId], references: [id])
-  applications Application[]
+  tenant              Tenant                          @relation(fields: [tenantId], references: [id])
+  applications        Application[]
+  assessmentQuestions RecruitmentAssessmentQuestion[]
 
   @@unique([tenantId, code])
   @@index([tenantId])
   @@map("requisitions")
+}
+
+/// "Online screening/assessment test engine" catalog gap closure — a
+/// question bank scoped to one Requisition, same shape as Learning's
+/// LearningQuestion. CandidateAssessmentService.submitTest() computes score
+/// from submitted answers and rides the existing CandidateAssessment row
+/// (type="Screening", autoScored=true) rather than a parallel entity.
+model RecruitmentAssessmentQuestion {
+  id            String      @id @default(uuid()) @db.Uuid
+  tenantId      String      @map("tenant_id") @db.Uuid
+  requisitionId String      @map("requisition_id") @db.Uuid
+  requisition   Requisition @relation(fields: [requisitionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  questionText       String   @map("question_text")
+  options            String[]
+  correctOptionIndex Int      @map("correct_option_index")
+  points             Int      @default(1)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, requisitionId])
+  @@map("recruitment_assessment_questions")
 }
 
 /// Phase 6 slice, deepened in the Wave 2 E06 pass. No candidate portal or
@@ -958,7 +1478,7 @@ model Candidate {
   fullName String @map("full_name")
   email    String
 
-  /// Direct | Referral | JobBoard | Internal
+  /// Direct | Referral | JobBoard | Internal | Agency
   source String @default("Direct")
 
   referredByEmployeeId String?   @map("referred_by_employee_id") @db.Uuid
@@ -967,6 +1487,13 @@ model Candidate {
   /// Set when source is "Internal" — the existing employee applying to an internal-mobility requisition.
   employeeId String?   @map("employee_id") @db.Uuid
   employee   Employee? @relation("InternalMobilityCandidate", fields: [employeeId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  /// "Vendor/agency management for external recruiters" catalog gap closure — set when source is "Agency".
+  vendorId String?            @map("vendor_id") @db.Uuid
+  vendor   RecruitmentVendor? @relation(fields: [vendorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  /// "Diversity hiring tracking" catalog gap closure — self-disclosed, optional, free tags (e.g. "Woman", "PwD", "Veteran") for pipeline reporting only, never a screening input.
+  diversityTags String[] @default([]) @map("diversity_tags")
 
   /// Talent Pool (W3·E06 gap closure): a candidate with zero applications is,
   /// by definition, a pool/sourced candidate — no separate pool entity.
@@ -977,13 +1504,91 @@ model Candidate {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant       Tenant                @relation(fields: [tenantId], references: [id])
-  applications Application[]
-  assessments  CandidateAssessment[]
+  tenant         Tenant                @relation(fields: [tenantId], references: [id])
+  applications   Application[]
+  assessments    CandidateAssessment[]
+  referralPayout ReferralPayout?
+  poolTags       TalentPoolTag[]
 
   @@unique([tenantId, email])
   @@index([tenantId])
   @@map("candidates")
+}
+
+/// "Vendor/agency management for external recruiters" catalog gap closure —
+/// no catalog row existed for this at all. Real insurer-style reference
+/// data (agency name, contact, commission terms), linked from Candidate.
+model RecruitmentVendor {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  name              String
+  contactPerson     String? @map("contact_person")
+  email             String?
+  phone             String?
+  commissionPercent Float?  @map("commission_percent")
+
+  /// Active | Inactive
+  status String @default("Active")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id])
+  candidates Candidate[]
+
+  @@index([tenantId])
+  @@map("recruitment_vendors")
+}
+
+/// "Talent pool" catalog gap closure — until now "a candidate with zero
+/// applications is, by definition, a pool candidate" (see Candidate's own
+/// comment) was the entire mechanism; this adds a real, explicit tag a
+/// recruiter can attach to a pool candidate (e.g. "Java-Senior",
+/// "Bangalore-2027-pipeline") without changing what "in the pool" means.
+model TalentPoolTag {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  candidateId String    @map("candidate_id") @db.Uuid
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  tag           String
+  addedByUserId String @map("added_by_user_id") @db.Uuid
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, candidateId])
+  @@map("talent_pool_tags")
+}
+
+/// "Referral bonus/payout tracking" catalog gap closure — ReferralService's
+/// own doc comment flagged this as a real deferral ("no referral bonus
+/// tracking or payout workflow"). Admin creates this once the referred
+/// candidate is hired; not auto-triggered off the Application stage
+/// transition (keeps this additive, no coupling into that existing code path).
+model ReferralPayout {
+  id                   String    @id @default(uuid()) @db.Uuid
+  tenantId             String    @map("tenant_id") @db.Uuid
+  candidateId          String    @unique @map("candidate_id") @db.Uuid
+  candidate            Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  referredByEmployeeId String    @map("referred_by_employee_id") @db.Uuid
+  referredByEmployee   Employee  @relation(fields: [referredByEmployeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  bonusAmount Float @map("bonus_amount")
+
+  /// Pending | Eligible | Paid
+  status       String    @default("Pending")
+  paidAt       DateTime? @map("paid_at") @db.Timestamptz(6)
+  paidByUserId String?   @map("paid_by_user_id") @db.Uuid
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@map("referral_payouts")
 }
 
 /// One candidate applying to one requisition. `stage` still collapses
@@ -1002,12 +1607,13 @@ model Application {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant          Tenant                @relation(fields: [tenantId], references: [id])
-  requisition     Requisition           @relation(fields: [requisitionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  candidate       Candidate             @relation(fields: [candidateId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  offer           Offer?
-  interviewRounds InterviewRound[]
-  assessments     CandidateAssessment[]
+  tenant                  Tenant                   @relation(fields: [tenantId], references: [id])
+  requisition             Requisition              @relation(fields: [requisitionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  candidate               Candidate                @relation(fields: [candidateId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  offer                   Offer?
+  interviewRounds         InterviewRound[]
+  assessments             CandidateAssessment[]
+  screeningChecklistItems ScreeningChecklistItem[]
 
   @@unique([requisitionId, candidateId])
   @@index([tenantId])
@@ -1026,11 +1632,18 @@ model CandidateAssessment {
   applicationId String?      @map("application_id") @db.Uuid
   application   Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
-  /// Technical | Aptitude | Behavioral | Other
+  /// Technical | Aptitude | Behavioral | Other | Screening
   type     String
   score    Float?
   maxScore Float?  @map("max_score")
   notes    String?
+
+  /// "Online screening/assessment test engine" catalog gap closure — set
+  /// only for type="Screening" rows created via the timed question-bank
+  /// test, as opposed to a manually-entered admin score.
+  startedAt   DateTime? @map("started_at") @db.Timestamptz(6)
+  submittedAt DateTime? @map("submitted_at") @db.Timestamptz(6)
+  autoScored  Boolean   @default(false) @map("auto_scored")
 
   administeredAt       DateTime @default(now()) @map("administered_at") @db.Timestamptz(6)
   administeredByUserId String?  @map("administered_by_user_id") @db.Uuid
@@ -1067,10 +1680,11 @@ model InterviewRound {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant      Tenant             @relation(fields: [tenantId], references: [id])
-  application Application        @relation(fields: [applicationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  interviewer Employee           @relation("InterviewRoundInterviewer", fields: [interviewerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  tenant      Tenant              @relation(fields: [tenantId], references: [id])
+  application Application         @relation(fields: [applicationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  interviewer Employee            @relation("InterviewRoundInterviewer", fields: [interviewerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   feedback    InterviewFeedback?
+  panelists   InterviewPanelist[]
 
   @@unique([applicationId, roundNumber])
   @@index([tenantId])
@@ -1101,6 +1715,51 @@ model InterviewFeedback {
 
   @@index([tenantId])
   @@map("interview_feedback")
+}
+
+/// "Panel interviews with structured competency rubrics" catalog gap
+/// closure — additive, alongside InterviewRound's existing single
+/// interviewerId/InterviewFeedback (unchanged, stays the "primary"
+/// interviewer path). A round can now also have N panelists, each with
+/// their own recommendation and per-competency scores.
+model InterviewPanelist {
+  id               String         @id @default(uuid()) @db.Uuid
+  tenantId         String         @map("tenant_id") @db.Uuid
+  interviewRoundId String         @map("interview_round_id") @db.Uuid
+  interviewRound   InterviewRound @relation(fields: [interviewRoundId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  employeeId       String         @map("employee_id") @db.Uuid
+  employee         Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  /// StrongHire | Hire | NoHire | StrongNoHire — null until this panelist submits.
+  recommendation String?
+  comments       String?
+  submittedAt    DateTime?
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant           Tenant            @relation(fields: [tenantId], references: [id])
+  competencyScores CompetencyScore[]
+
+  @@unique([interviewRoundId, employeeId])
+  @@index([tenantId])
+  @@map("interview_panelists")
+}
+
+model CompetencyScore {
+  id         String            @id @default(uuid()) @db.Uuid
+  tenantId   String            @map("tenant_id") @db.Uuid
+  panelistId String            @map("panelist_id") @db.Uuid
+  panelist   InterviewPanelist @relation(fields: [panelistId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  /// Free label, e.g. "Problem Solving", "System Design", "Communication" — tenant-defined rubric, not a fixed enum.
+  competencyName String @map("competency_name")
+  /// 1-5
+  score          Int
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@map("competency_scores")
 }
 
 /// Spec: docs/08-submodule-specifications/06-recruitment-and-ats/08-offer-management.md.
@@ -1209,6 +1868,13 @@ model OnboardingTask {
 
   title      String
   isBlocking Boolean @default(true) @map("is_blocking")
+
+  /// "Preboarding" catalog gap closure — Preboarding (pre-day-1 engagement:
+  /// welcome kit, buddy assignment) | Onboarding (default, today's behavior
+  /// for every existing task). Same OnboardingCase/OnboardingTask model,
+  /// additive tag — not a separate entity, since the case already exists
+  /// from offer-acceptance onward per this model's own design.
+  phase String @default("Onboarding")
 
   /// NotStarted | Completed | Waived
   status      String    @default("NotStarted")
@@ -1467,6 +2133,7 @@ model LearningCourse {
   tenant      Tenant               @relation(fields: [tenantId], references: [id])
   enrollments LearningEnrollment[]
   pathCourses LearningPathCourse[]
+  questions   LearningQuestion[]
 
   @@index([tenantId])
   @@map("learning_courses")
@@ -1515,6 +2182,32 @@ model LearningEnrollment {
   @@index([tenantId])
   @@index([tenantId, employeeId])
   @@map("learning_enrollments")
+}
+
+/// "Assessment quiz/question-bank engine" catalog gap closure — a real
+/// multiple-choice question bank per course, replacing raw score entry
+/// (LearningEnrollment.assessmentScore stays exactly as-is; a quiz just
+/// becomes one more way to arrive at that same score/maxScore pair —
+/// EnrollmentService.submitAssessment() is untouched, still usable directly
+/// for courses with no question bank).
+model LearningQuestion {
+  id       String         @id @default(uuid()) @db.Uuid
+  tenantId String         @map("tenant_id") @db.Uuid
+  courseId String         @map("course_id") @db.Uuid
+  course   LearningCourse @relation(fields: [courseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  questionText       String   @map("question_text")
+  options            String[]
+  correctOptionIndex Int      @map("correct_option_index")
+  points             Int      @default(1)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, courseId])
+  @@map("learning_questions")
 }
 
 /// Wave 3 E12 gap closure ("learning paths") — a curated, ordered sequence of
@@ -1696,6 +2389,14 @@ model CriticalRole {
   criticalityTier String  @default("Medium") @map("criticality_tier")
   isActive        Boolean @default(true) @map("is_active")
 
+  /// "Succession-plan risk indicators + versioned review cycles" catalog gap
+  /// closure. Null = not yet part of a versioned review cycle (today's state
+  /// for every existing row) — the risk indicator itself
+  /// (criticalityTier x coverage gap) is computed at read time in
+  /// SuccessionService, not stored, so it's always current.
+  reviewCycleId String?                @map("review_cycle_id") @db.Uuid
+  reviewCycle   SuccessionReviewCycle? @relation(fields: [reviewCycleId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
   createdByUserId String @map("created_by_user_id") @db.Uuid
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -1708,6 +2409,31 @@ model CriticalRole {
 
   @@index([tenantId])
   @@map("critical_roles")
+}
+
+/// "Versioned review cycles" half of the same catalog gap closure — a named,
+/// periodic review pass (e.g. "H2 2026 Succession Review") that
+/// CriticalRole rows can optionally belong to. Finalizing a cycle is a
+/// point-in-time snapshot marker, not a data lock — roles stay editable.
+model SuccessionReviewCycle {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  name        String
+  periodLabel String @map("period_label")
+
+  /// Open | Finalized
+  status String @default("Open")
+
+  createdByUserId String    @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  finalizedAt     DateTime? @map("finalized_at") @db.Timestamptz(6)
+
+  tenant Tenant         @relation(fields: [tenantId], references: [id])
+  roles  CriticalRole[]
+
+  @@index([tenantId])
+  @@map("succession_review_cycles")
 }
 
 /// One successor per (role, employee). readiness collapses the spec's
@@ -1965,6 +2691,200 @@ model BenefitEnrollment {
   @@map("benefit_enrollments")
 }
 
+/// "Benefits: Group insurance (GMC/GPA/GTL) + claims tracking" catalog gap
+/// closure — BenefitPlan.category="Insurance" is just a cost-line label with
+/// no real insurer/policy-number/sum-insured data; this is that missing
+/// depth, standalone rather than FK'd to BenefitPlan (a policy can cover
+/// enrollees across several generic plan rows, or none at all yet).
+model InsurancePolicy {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  /// GMC | GPA | GTL — Group Mediclaim / Group Personal Accident / Group Term Life
+  policyType    String    @map("policy_type")
+  insurerName   String    @map("insurer_name")
+  policyNumber  String    @map("policy_number")
+  sumInsured    Float     @map("sum_insured")
+  effectiveFrom DateTime  @map("effective_from") @db.Date
+  effectiveTo   DateTime? @map("effective_to") @db.Date
+
+  /// Active | Expired
+  status String @default("Active")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant      Tenant                @relation(fields: [tenantId], references: [id])
+  enrollments InsuranceEnrollment[]
+  claims      InsuranceClaim[]
+
+  @@index([tenantId])
+  @@map("insurance_policies")
+}
+
+model InsuranceEnrollment {
+  id         String          @id @default(uuid()) @db.Uuid
+  tenantId   String          @map("tenant_id") @db.Uuid
+  policyId   String          @map("policy_id") @db.Uuid
+  policy     InsurancePolicy @relation(fields: [policyId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  employeeId String          @map("employee_id") @db.Uuid
+  employee   Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  enrolledAt DateTime @default(now()) @map("enrolled_at") @db.Timestamptz(6)
+  /// Active | OptedOut
+  status     String   @default("Active")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([policyId, employeeId])
+  @@index([tenantId])
+  @@map("insurance_enrollments")
+}
+
+model InsuranceClaim {
+  id         String          @id @default(uuid()) @db.Uuid
+  tenantId   String          @map("tenant_id") @db.Uuid
+  policyId   String          @map("policy_id") @db.Uuid
+  policy     InsurancePolicy @relation(fields: [policyId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  employeeId String          @map("employee_id") @db.Uuid
+  employee   Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  claimAmount  Float    @map("claim_amount")
+  incidentDate DateTime @map("incident_date") @db.Date
+  description  String?
+
+  /// "TPA integration/reference data" catalog gap closure — routes the claim
+  /// to a Third-Party-Administrator for processing. Null (default, today's
+  /// behavior) = no TPA, handled directly.
+  tpaId String?      @map("tpa_id") @db.Uuid
+  tpa   TpaProvider? @relation(fields: [tpaId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  /// Intimated | UnderReview | Approved | Rejected | Settled
+  status        String @default("Intimated")
+  settledAmount Float? @map("settled_amount")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, employeeId])
+  @@map("insurance_claims")
+}
+
+/// "TPA integration/reference data" catalog gap closure — reference-data
+/// master for a Third-Party-Administrator, same shape as RecruitmentVendor.
+/// No live claim-routing API integration (no real TPA vendor connection
+/// exists in this environment) — this is the master data + a routing field,
+/// not a callback/webhook integration.
+model TpaProvider {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  name          String
+  contactPerson String? @map("contact_person")
+  email         String?
+  phone         String?
+
+  /// Active | Inactive
+  status String @default("Active")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant           @relation(fields: [tenantId], references: [id])
+  claims InsuranceClaim[]
+
+  @@index([tenantId])
+  @@map("tpa_providers")
+}
+
+/// "People: Nominee + Dependent/family enrollment" catalog gap closure — one
+/// model for both, since a real nominee (for PF/Gratuity/GTL payout) is
+/// naturally drawn from the same family list as insurance dependents, just
+/// with isNominee/nomineeSharePercent set — mirrors how EPF Form 2 nomination
+/// actually works (nominate from among your declared family members).
+model Dependent {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  fullName     String    @map("full_name")
+  /// Spouse | Child | Parent | Sibling | Other
+  relationship String
+  dateOfBirth  DateTime? @map("date_of_birth") @db.Date
+
+  /// Eligible for insurance/benefits enrollment as a dependent.
+  isDependent         Boolean @default(true) @map("is_dependent")
+  /// Nominated for statutory benefit payout (PF/Gratuity/GTL) — independent of isDependent.
+  isNominee           Boolean @default(false) @map("is_nominee")
+  nomineeSharePercent Float?  @map("nominee_share_percent")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, employeeId])
+  @@map("dependents")
+}
+
+/// "Life-event-triggered dependent addition window" catalog gap closure — a
+/// Marriage/Childbirth/Adoption event opens a 30-day off-cycle window
+/// (windowClosesAt = eventDate + 30 days) during which
+/// BenefitsService.enroll()/waive() bypass an otherwise-closed
+/// BenefitsEnrollmentWindow (see that model's comment) — the standard
+/// life-event exception real benefits administration grants.
+model LifeEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  /// Marriage | Childbirth | Adoption
+  eventType      String   @map("event_type")
+  eventDate      DateTime @map("event_date") @db.Date
+  windowClosesAt DateTime @map("window_closes_at") @db.Date
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, employeeId])
+  @@map("life_events")
+}
+
+/// "Enrollment/opt-out window management" catalog gap closure — when no row
+/// exists for a tenant (today's state for every tenant), BenefitsService's
+/// enroll()/waive() are unrestricted, exactly as before. Once an admin opens
+/// at least one window, self-service enroll/waive is only allowed while
+/// today falls inside an Active window OR the employee has an open
+/// LifeEvent — this is a deliberate opt-in behavior change, the same
+/// "configuring a policy changes behavior" convention as ExpensePolicy/
+/// LeavePolicy elsewhere in this file.
+model BenefitsEnrollmentWindow {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  name     String
+  opensAt  DateTime @map("opens_at") @db.Date
+  closesAt DateTime @map("closes_at") @db.Date
+
+  /// Active | Closed
+  status String @default("Active")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@map("benefits_enrollment_windows")
+}
+
 /// One row per tenant — the flex basket's total annual cap. No per-grade or
 /// per-legal-entity variation (the spec's segmentation), since a single
 /// tenant-wide policy is enough to prove the allocation-cap validation works.
@@ -2018,8 +2938,30 @@ model ExpenseClaim {
   receiptFileId String?     @map("receipt_file_id") @db.Uuid
   receiptFile   StoredFile? @relation(fields: [receiptFileId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
+  /// "Mileage/fuel rules & GST input-credit tracking" catalog gap closure.
+  /// Only meaningful when category = "Mileage": distanceKm + vehicleType
+  /// resolve an active MileageRate at submission time to compute `amount`
+  /// server-side (self-driven vehicle reimbursement), same "computed once at
+  /// submission" convention as PerDiemClaim.computedAmount. gstAmount/
+  /// gstNumber are plain capture fields for input-tax-credit reporting — no
+  /// GSTN validation or live reconciliation.
+  distanceKm  Float?  @map("distance_km")
+  vehicleType String? @map("vehicle_type")
+  gstAmount   Float?  @map("gst_amount")
+  gstNumber   String? @map("gst_number")
+
   /// Pending | Approved | Rejected | Paid | Cancelled
   status String @default("Pending")
+
+  /// "Policy-violation audit workbench" catalog gap closure — the warning
+  /// string ExpensePolicyCheck computed at submission time (grade/category
+  /// cap exceeded), persisted instead of only returned transiently, so an
+  /// admin workbench can list every claim that triggered one. Null = no
+  /// violation (today's state for every claim, since no tenant has an
+  /// ExpensePolicy configured yet).
+  policyViolation               String?   @map("policy_violation")
+  violationAcknowledgedAt       DateTime? @map("violation_acknowledged_at") @db.Timestamptz(6)
+  violationAcknowledgedByUserId String?   @map("violation_acknowledged_by_user_id") @db.Uuid
 
   approverId String?   @map("approver_id") @db.Uuid
   approver   Employee? @relation("ExpenseClaimApprover", fields: [approverId], references: [id], onDelete: SetNull, onUpdate: Cascade)
@@ -2030,17 +2972,130 @@ model ExpenseClaim {
 
   paidAt DateTime? @map("paid_at") @db.Timestamptz(6)
 
+  /// "Payroll-integrated reimbursement payout batching" catalog gap closure —
+  /// null (default, today's behavior) means this claim is still settled via
+  /// the plain "mark as paid" toggle above. Once assigned to a batch, paidAt
+  /// is set when the batch itself is marked Paid, not independently.
+  reimbursementBatchId String?                    @map("reimbursement_batch_id") @db.Uuid
+  reimbursementBatch   ExpenseReimbursementBatch? @relation(fields: [reimbursementBatchId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
+  tenant                 Tenant                    @relation(fields: [tenantId], references: [id])
+  matchedCardTransaction CorporateCardTransaction?
 
   @@index([tenantId])
   @@index([tenantId, employeeId])
   @@index([tenantId, approverId])
   @@index([tenantId, travelRequestId])
+  @@index([tenantId, reimbursementBatchId])
   @@map("expense_claims")
+}
+
+/// "Payroll-integrated reimbursement payout batching" catalog gap closure —
+/// a real settlement-run model (mirrors PayrollRun's Draft->Processed->
+/// Approved lifecycle at a smaller scale) instead of the admin "mark as
+/// paid" toggle. No live bank-disbursement channel — batch total feeds the
+/// same FinanceExportService.generateBankFile() pattern payroll uses, that
+/// wiring is a follow-up, not part of this slice.
+model ExpenseReimbursementBatch {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  periodLabel String @map("period_label")
+
+  /// Draft | Processed | Paid
+  status      String @default("Draft")
+  totalAmount Float  @default(0) @map("total_amount")
+  claimCount  Int    @default(0) @map("claim_count")
+
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(6)
+  paidAt      DateTime? @map("paid_at") @db.Timestamptz(6)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant         @relation(fields: [tenantId], references: [id])
+  claims ExpenseClaim[]
+
+  @@index([tenantId])
+  @@map("expense_reimbursement_batches")
+}
+
+/// "Corporate card reconciliation" catalog gap closure — CorporateCard is
+/// reference master data (which employee holds which card); no live bank
+/// feed exists in this environment, so CorporateCardTransaction rows are
+/// admin-imported/entered, then matched against ExpenseClaim rows.
+model CorporateCard {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  employeeId String   @map("employee_id") @db.Uuid
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  cardLastFour String  @map("card_last_four")
+  issuer       String
+  active       Boolean @default(true)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant       Tenant                     @relation(fields: [tenantId], references: [id])
+  transactions CorporateCardTransaction[]
+
+  @@index([tenantId])
+  @@index([tenantId, employeeId])
+  @@map("corporate_cards")
+}
+
+model CorporateCardTransaction {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  cardId String        @map("card_id") @db.Uuid
+  card   CorporateCard @relation(fields: [cardId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  transactionDate DateTime @map("transaction_date") @db.Date
+  amount          Float
+  merchant        String?
+
+  /// Unmatched | Matched | Disputed
+  status String @default("Unmatched")
+
+  matchedExpenseClaimId String?       @unique @map("matched_expense_claim_id") @db.Uuid
+  matchedExpenseClaim   ExpenseClaim? @relation(fields: [matchedExpenseClaimId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, cardId])
+  @@map("corporate_card_transactions")
+}
+
+/// "Mileage/fuel rules & GST input-credit tracking" catalog gap closure —
+/// admin-configured Rs/km rate by vehicle type, resolved at ExpenseClaim
+/// submission time for category = "Mileage".
+model MileageRate {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  /// Car | Bike
+  vehicleType String  @map("vehicle_type")
+  ratePerKm   Float   @map("rate_per_km")
+  active      Boolean @default(true)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, vehicleType])
+  @@index([tenantId])
+  @@map("mileage_rates")
 }
 
 /// Wave 3 W4·E17 gap closure ("per diem") — admin-configured daily allowance
@@ -2055,6 +3110,19 @@ model PerDiemPolicy {
   dailyRate Float   @map("daily_rate")
   active    Boolean @default(true)
 
+  /// Tenant | Grade | Designation | Department — same scope convention as
+  /// LeavePolicy/WorkCalendarAssignment. Composes with `category`: resolution
+  /// picks the most-specific scope match for a given category.
+  scope   String  @default("Tenant") @map("scope")
+  scopeId String? @map("scope_id") @db.Uuid
+
+  /// "City-classification per-diem tables" catalog gap closure. Metro |
+  /// Tier1 | Tier2. Null (default, today's behavior for every existing
+  /// policy) = no city-tier distinction, resolution ignores this dimension.
+  /// Composes with scope+category: resolution prefers a matching cityTier
+  /// row over a null-cityTier row at the same scope+category.
+  cityTier String? @map("city_tier")
+
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -2062,6 +3130,7 @@ model PerDiemPolicy {
   claims PerDiemClaim[]
 
   @@index([tenantId])
+  @@index([tenantId, category, scope, scopeId])
   @@map("per_diem_policies")
 }
 
@@ -2187,6 +3256,13 @@ model TravelItinerarySegment {
   bookingReference String? @map("booking_reference")
   notes            String?
 
+  /// Economy | PremiumEconomy | Business | First — only meaningful for
+  /// Flight/Train modes. Null = not checked against any ExpensePolicy tier
+  /// (today's behavior for every existing segment).
+  travelClass     String? @map("travel_class")
+  /// Only meaningful for Hotel mode. Null = not checked.
+  hotelStarRating Int?    @map("hotel_star_rating")
+
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -2196,6 +3272,53 @@ model TravelItinerarySegment {
   @@index([tenantId])
   @@index([tenantId, travelRequestId])
   @@map("travel_itinerary_segments")
+}
+
+/// Grade/Designation/Department-scoped travel-class/hotel-tier/category-cap
+/// limits — same most-specific-wins scope convention as LeavePolicy/
+/// PerDiemPolicy. Warn-only enforcement (ItinerarySegmentService,
+/// ExpenseClaimService), never blocks — no live tenant has this configured
+/// today, so a hard block would reject existing behavior.
+model ExpensePolicy {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  scope   String  @default("Tenant") @map("scope")
+  scopeId String? @map("scope_id") @db.Uuid
+
+  /// Economy | PremiumEconomy | Business | First. Null = no restriction.
+  maxTravelClass     String? @map("max_travel_class")
+  /// Null = no restriction.
+  maxHotelStarRating Int?    @map("max_hotel_star_rating")
+
+  status String @default("Active")
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant       Tenant                     @relation(fields: [tenantId], references: [id])
+  categoryCaps ExpensePolicyCategoryCap[]
+
+  @@index([tenantId])
+  @@index([tenantId, scope, scopeId])
+  @@map("expense_policies")
+}
+
+model ExpensePolicyCategoryCap {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+  policyId String @map("policy_id") @db.Uuid
+
+  category  String
+  maxAmount Float  @map("max_amount")
+
+  tenant Tenant        @relation(fields: [tenantId], references: [id])
+  policy ExpensePolicy @relation(fields: [policyId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([policyId, category])
+  @@index([tenantId])
+  @@map("expense_policy_category_caps")
 }
 
 /// Wave 3 W4·E16 gap closure ("travel advances") — a cash-advance request
@@ -2212,6 +3335,12 @@ model TravelAdvance {
 
   requestedAmount Float  @map("requested_amount")
   approvedAmount  Float? @map("approved_amount")
+
+  /// "Advance repayment schedules" catalog gap closure — cumulative amount
+  /// recovered against this advance so far (manual admin recovery entries,
+  /// e.g. deducted from an expense settlement or payroll). outstanding =
+  /// approvedAmount - recoveredAmount, computed at read time.
+  recoveredAmount Float @default(0) @map("recovered_amount")
 
   /// Requested | Approved | Rejected | Disbursed
   status String @default("Requested")
@@ -2580,6 +3709,7 @@ model Grade {
   tenant                    Tenant                     @relation(fields: [tenantId], references: [id])
   employees                 Employee[]
   transferPromotionRequests TransferPromotionRequest[]
+  ctcStructureTemplates     CtcStructureTemplate[]
 
   @@unique([tenantId, code])
   @@index([tenantId])
@@ -2668,16 +3798,21 @@ model WorkCalendarDay {
   @@map("work_calendar_days")
 }
 
-/// Which calendar applies to which scope — Tenant-wide (scopeId null), a LegalEntity, or a Department.
+/// Which calendar applies to which scope — Tenant-wide (scopeId null), a LegalEntity, a Department, or a State.
 model WorkCalendarAssignment {
   id         String       @id @default(uuid()) @db.Uuid
   tenantId   String       @map("tenant_id") @db.Uuid
   calendarId String       @map("calendar_id") @db.Uuid
   calendar   WorkCalendar @relation(fields: [calendarId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
-  /// Tenant | LegalEntity | Department
-  scope   String  @default("Tenant")
-  scopeId String? @map("scope_id") @db.Uuid
+  /// Tenant | LegalEntity | Department | State
+  scope      String  @default("Tenant")
+  scopeId    String? @map("scope_id") @db.Uuid
+  /// "State-specific statutory holiday calendars" catalog gap closure — only
+  /// set when scope = "State" (an Indian state name, matched against the
+  /// employee's PersonalDetail.currentState). scopeId stays null for this
+  /// scope since a state isn't a row with a UUID anywhere in this schema.
+  scopeState String? @map("scope_state")
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
@@ -2699,15 +3834,22 @@ model OrgPolicy {
   title    String
   content  String
 
-  /// Active | Archived
+  /// "Organization policies" catalog gap closure — Draft added alongside the
+  /// original Active/Archived, same draft->publish->versioning convention as
+  /// LeavePolicy.status/version: publishing a Draft archives whatever Active
+  /// row currently occupies the same [tenantId, category] slot and bumps
+  /// version.
+  /// Draft | Active | Archived
   status        String   @default("Active")
+  version       Int      @default(1)
   effectiveFrom DateTime @map("effective_from") @db.Date
 
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
+  tenant          Tenant                 @relation(fields: [tenantId], references: [id])
+  acknowledgments PolicyAcknowledgment[]
 
   @@index([tenantId])
   @@index([tenantId, category])
@@ -2819,11 +3961,44 @@ model IdentityDocument {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
+  tenant         Tenant                          @relation(fields: [tenantId], references: [id])
+  changeRequests IdentityDocumentChangeRequest[]
 
   @@index([tenantId])
   @@index([tenantId, employeeId])
   @@map("identity_documents")
+}
+
+/// "Maker-checker for identity document number changes" catalog gap closure
+/// — same shape as BankAccountChangeRequest: a proposed edit is staged here
+/// first, and a second user (never the requester — reuses
+/// violatesSegregationOfDuties) must approve before it overwrites the live
+/// IdentityDocument.documentNumber.
+model IdentityDocumentChangeRequest {
+  id                 String           @id @default(uuid()) @db.Uuid
+  tenantId           String           @map("tenant_id") @db.Uuid
+  employeeId         String           @map("employee_id") @db.Uuid
+  employee           Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  identityDocumentId String           @map("identity_document_id") @db.Uuid
+  identityDocument   IdentityDocument @relation(fields: [identityDocumentId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  proposedDocumentNumber String @map("proposed_document_number")
+
+  requestedByUserId String @map("requested_by_user_id") @db.Uuid
+
+  /// Pending | Approved | Rejected
+  status          String    @default("Pending")
+  decidedByUserId String?   @map("decided_by_user_id") @db.Uuid
+  decidedAt       DateTime? @map("decided_at") @db.Timestamptz(6)
+  decisionNote    String?   @map("decision_note")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, employeeId])
+  @@map("identity_document_change_requests")
 }
 
 /// Wave 1 People Management deepening pass, docs/.../06-bank-accounts.md.
@@ -2856,18 +4031,70 @@ model BankAccount {
   @@map("bank_accounts")
 }
 
+/// "Security: Maker-checker workflow for sensitive records" catalog gap
+/// closure — a proposed bank-account change is staged here first; only a
+/// checker's approve() actually writes to BankAccount (reusing
+/// IdentityFinanceRepository.createBankAccount, so accountNumber still gets
+/// encrypted at rest the same way). The checker must be a different user
+/// than the maker — see violatesSegregationOfDuties in
+/// platform/security/segregation-of-duties.ts, reused here exactly as it is
+/// for Leave/Expense self-approval.
+model BankAccountChangeRequest {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  proposedAccountHolderName String  @map("proposed_account_holder_name")
+  /// Encrypted at rest the same way as BankAccount.accountNumber — sensitive
+  /// even while just staged, not only once it becomes the authoritative row.
+  proposedAccountNumber     String  @map("proposed_account_number")
+  proposedIfscCode          String? @map("proposed_ifsc_code")
+  proposedBankName          String  @map("proposed_bank_name")
+  proposedBranchName        String? @map("proposed_branch_name")
+
+  requestedByUserId String @map("requested_by_user_id") @db.Uuid
+
+  /// Pending | Approved | Rejected
+  status          String    @default("Pending")
+  decidedByUserId String?   @map("decided_by_user_id") @db.Uuid
+  decidedAt       DateTime? @map("decided_at") @db.Timestamptz(6)
+  decisionNote    String?   @map("decision_note")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, employeeId])
+  @@map("bank_account_change_requests")
+}
+
 /// Wave 1 People Management deepening pass, docs/.../07-tax-information.md.
-/// One flat profile per employee — no declaration-header/exception-review/
-/// residency-history sub-entities, no regime-election workflow.
+/// One flat profile per employee. regimeElectedForFy makes taxRegime a real
+/// per-FY election (see below) rather than a bare preference field — no
+/// declaration-header/exception-review/residency-history sub-entities.
 model TaxProfile {
   id         String   @id @default(uuid()) @db.Uuid
   tenantId   String   @map("tenant_id") @db.Uuid
   employeeId String   @unique @map("employee_id") @db.Uuid
   employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
-  panNumber           String? @map("pan_number")
-  taxRegime           String? @map("tax_regime")
-  taxResidencyCountry String? @map("tax_residency_country")
+  panNumber            String? @map("pan_number")
+  /// "Payslip header identifiers" gap closure — none of these existed anywhere
+  /// in the schema before; a real payslip PDF needs them to print alongside
+  /// the employee's name/bank details.
+  uan                  String? @map("uan")
+  pfAccountNumber      String? @map("pf_account_number")
+  pensionAccountNumber String? @map("pension_account_number")
+  esicNumber           String? @map("esic_number")
+  /// Old | New
+  taxRegime            String? @map("tax_regime")
+  /// The financial year (e.g. "2026-27") the current taxRegime value was
+  /// elected for — India locks the regime choice per FY, so this is a real
+  /// election record, not just a preference field.
+  regimeElectedForFy   String? @map("regime_elected_for_fy")
+  taxResidencyCountry  String? @map("tax_residency_country")
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -2876,6 +4103,106 @@ model TaxProfile {
 
   @@index([tenantId])
   @@map("tax_profiles")
+}
+
+/// "Taxation" catalog gap closure — Old-vs-new regime election context (rent/
+/// metro for HRA exemption) plus Section 80C/80D/80G investment declarations,
+/// one row per employee per financial year. Feeds hra-exemption.ts and
+/// Form16Service; does NOT feed back into the monthly TDS estimate in
+/// payroll-calculator.ts (that engine is explicitly new-regime-only per its
+/// own doc comment) — this is a real declaration/computation layer, not a
+/// payroll-engine rewrite.
+model InvestmentDeclaration {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  financialYear String @map("financial_year")
+
+  section80C Float @default(0) @map("section_80c")
+  section80D Float @default(0) @map("section_80d")
+  section80G Float @default(0) @map("section_80g")
+
+  /// HRA exemption inputs — self-declared rent, checked against the metro
+  /// (Delhi/Mumbai/Kolkata/Chennai) 50%-of-basic rule vs. 40% elsewhere.
+  rentPaidMonthly Float?  @map("rent_paid_monthly")
+  isMetroCity     Boolean @default(false) @map("is_metro_city")
+
+  /// LTA exemption input — amount actually claimed for travel this financial
+  /// year. Real LTA rules (shortest-route air/rail cap, twice-in-a-4-year
+  /// block) are collapsed to a single self-declared claim amount, exempt up
+  /// to whatever LTA component the employee actually receives.
+  ltaClaimedAmount Float? @map("lta_claimed_amount")
+
+  /// Declared | ProofSubmitted | Verified
+  status      String      @default("Declared")
+  proofFileId String?     @map("proof_file_id") @db.Uuid
+  proofFile   StoredFile? @relation(fields: [proofFileId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, employeeId, financialYear])
+  @@index([tenantId])
+  @@map("investment_declarations")
+}
+
+/// "Form 12B aggregation for mid-year joiners" catalog gap closure — one row
+/// per employee per financial year capturing income/TDS already reported by
+/// a previous employer this FY (Form 12B's own purpose, self-declared here
+/// rather than parsed from an uploaded 12B). Form16Service folds this into
+/// the current employer's gross salary/TDS totals when present; absent for
+/// every employee who joined before the current FY, which is most of them.
+model PriorEmploymentIncome {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  financialYear     String @map("financial_year")
+  priorEmployerName String @map("prior_employer_name")
+  grossSalary       Float  @map("gross_salary")
+  tdsDeducted       Float  @default(0) @map("tds_deducted")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, employeeId, financialYear])
+  @@index([tenantId])
+  @@map("prior_employment_incomes")
+}
+
+/// "Taxation: Perquisite valuation" catalog gap closure — flat, type-tagged
+/// list per employee per financial year, feeding Form 12BA. Real perquisite
+/// valuation rules (company car cc-based rates, rent-free accommodation
+/// city-tier percentages, ESOP FMV-minus-exercise-price) are NOT computed
+/// here — each row is a self/admin-declared valuation amount, same
+/// collapsed-to-a-number approach as every other v1 tax figure in this file.
+model PerquisiteValuation {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  financialYear String @map("financial_year")
+
+  /// CompanyCar | RentFreeAccommodation | ESOP | InterestFreeLoan | Other
+  perquisiteType  String  @map("perquisite_type")
+  valuationAmount Float   @map("valuation_amount")
+  notes           String?
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, employeeId, financialYear])
+  @@map("perquisite_valuations")
 }
 
 /// Wave 1 People Management deepening pass, docs/.../14-employee-documents.md.
@@ -2899,17 +4226,77 @@ model EmployeeDocument {
   fileId String?     @map("file_id") @db.Uuid
   file   StoredFile? @relation(fields: [fileId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
-  /// Uploaded | Verified | Expired
-  status String @default("Uploaded")
+  /// "Document Management: verification/approval workflow" catalog gap
+  /// closure — Uploaded | Verified | Rejected | Expired. Was a plain field
+  /// nobody ever set beyond its default; verifiedByUserId/verifiedAt/
+  /// reviewNote below are the real review-queue action this now supports.
+  status           String    @default("Uploaded")
+  verifiedByUserId String?   @map("verified_by_user_id") @db.Uuid
+  verifiedAt       DateTime? @map("verified_at") @db.Timestamptz(6)
+  reviewNote       String?   @map("review_note")
+
+  /// "Legal hold + granular per-document access tiering" catalog gap closure.
+  /// Standard (default, today's behavior) | Restricted | Confidential — a
+  /// stricter tier than the plain role-based access every other document
+  /// gets; enforcement is additive (checked alongside RolesGuard, not
+  /// replacing it).
+  accessTier String @default("Standard") @map("access_tier")
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
+  tenant    Tenant             @relation(fields: [tenantId], references: [id])
+  signature DocumentSignature?
+  legalHold LegalHold?
 
   @@index([tenantId])
   @@index([tenantId, employeeId])
   @@map("employee_documents")
+}
+
+/// "Legal hold + granular per-document access tiering" catalog gap closure —
+/// one hold per document; placing a hold is a manual admin action, not tied
+/// to litigation-management workflow (no such system exists here). A held
+/// document's RetentionPolicy sweep should skip it (see
+/// DocumentService.sweepExpiry doc comment for the follow-up wiring note).
+model LegalHold {
+  id                 String           @id @default(uuid()) @db.Uuid
+  tenantId           String           @map("tenant_id") @db.Uuid
+  employeeDocumentId String           @unique @map("employee_document_id") @db.Uuid
+  employeeDocument   EmployeeDocument @relation(fields: [employeeDocumentId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  reason         String
+  placedByUserId String    @map("placed_by_user_id") @db.Uuid
+  placedAt       DateTime  @default(now()) @map("placed_at") @db.Timestamptz(6)
+  releasedAt     DateTime? @map("released_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@map("legal_holds")
+}
+
+/// "Lightweight e-signature acknowledgment" catalog gap closure — no real
+/// PKI/digital-certificate signing (no e-sign vendor exists in this
+/// environment); an employee types their full legal name to acknowledge a
+/// document, and that plus a timestamp is the "signature" — same disclosure
+/// as every other collapsed-to-a-flat-field v1 slice in this file. One per
+/// EmployeeDocument (a document is either signed or not).
+model DocumentSignature {
+  id                 String           @id @default(uuid()) @db.Uuid
+  tenantId           String           @map("tenant_id") @db.Uuid
+  employeeDocumentId String           @unique @map("employee_document_id") @db.Uuid
+  employeeDocument   EmployeeDocument @relation(fields: [employeeDocumentId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  signedByEmployeeId String           @map("signed_by_employee_id") @db.Uuid
+  signedByEmployee   Employee         @relation(fields: [signedByEmployeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  typedFullName String   @map("typed_full_name")
+  signedAt      DateTime @default(now()) @map("signed_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@map("document_signatures")
 }
 
 /// Part of "certifications, skills, languages" — the certifications half.
@@ -2943,10 +4330,14 @@ model EmployeeSkill {
   employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
   /// Skill | Language
-  skillType        String @map("skill_type")
-  name             String
+  skillType              String  @map("skill_type")
+  name                   String
   /// Beginner | Intermediate | Advanced | Expert
-  proficiencyLevel String @default("Intermediate") @map("proficiency_level")
+  proficiencyLevel       String  @default("Intermediate") @map("proficiency_level")
+  /// "Skill development" catalog gap closure — the level this skill is
+  /// being developed toward. Null means no development goal set (today's
+  /// behavior for every existing row).
+  targetProficiencyLevel String? @map("target_proficiency_level")
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
@@ -3018,7 +4409,7 @@ model EmployeeAssignmentHistory {
   employeeId String   @map("employee_id") @db.Uuid
   employee   Employee @relation("AssignmentHistoryEmployee", fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
-  /// Transfer | Promotion | Demotion | Deputation | Confirmation | Other
+  /// Transfer | Promotion | Demotion | Deputation | Secondment | Confirmation | Other
   changeType    String   @map("change_type")
   effectiveDate DateTime @map("effective_date") @db.Date
 
@@ -3030,6 +4421,13 @@ model EmployeeAssignmentHistory {
   toDesignationId   String? @map("to_designation_id") @db.Uuid
   fromGradeId       String? @map("from_grade_id") @db.Uuid
   toGradeId         String? @map("to_grade_id") @db.Uuid
+
+  /// "Deputation and secondment" catalog gap closure — only meaningful for
+  /// changeType Deputation/Secondment: the external entity the employee is
+  /// deputed/seconded to and when they're expected back. Null for every
+  /// other changeType.
+  hostEntityName     String?   @map("host_entity_name")
+  expectedReturnDate DateTime? @map("expected_return_date") @db.Date
 
   reason          String?
   createdByUserId String? @map("created_by_user_id") @db.Uuid
@@ -3160,6 +4558,11 @@ model StoredFile {
   documentVersions        DocumentVersion[]
   backupRecords           BackupRecord[]
   expenseClaims           ExpenseClaim[]
+  tenantBrandingLogos     TenantBranding[]         @relation("TenantBrandingLogo")
+  tenantBrandingFavicons  TenantBranding[]         @relation("TenantBrandingFavicon")
+  investmentDeclarations  InvestmentDeclaration[]
+  cultureLibraryItems     CultureLibraryItem[]
+  feedPosts               FeedPost[]
 
   @@index([tenantId])
   @@map("stored_files")
@@ -3270,6 +4673,64 @@ model BackupRecord {
 
   @@index([tenantId])
   @@map("backup_records")
+}
+
+/// "Release management" catalog gap closure — a deployment/version log,
+/// same shape/pattern as BackupRecord above. Same tenant-scoped convention
+/// as every other Ops record here, even though a release is really a
+/// platform-wide event — an org_admin viewing this is informational
+/// visibility into the platform's release history, not a tenant-specific
+/// action log.
+model ReleaseRecord {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  version     String
+  /// Production | Staging | UAT
+  environment String
+
+  /// Deployed | RolledBack | Failed
+  status           String  @default("Deployed")
+  notes            String?
+  deployedByUserId String? @map("deployed_by_user_id") @db.Uuid
+
+  deployedAt DateTime @default(now()) @map("deployed_at") @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@map("release_records")
+}
+
+/// "Disaster-recovery readiness" catalog gap closure — same governance-ledger
+/// spirit as ReleaseRecord: this tracks DR planning/readiness (RPO/RTO
+/// targets, a runbook document, last-tested date), it is NOT a real
+/// automated failover mechanism — no multi-region infrastructure exists in
+/// this environment to fail over to.
+model DisasterRecoveryPlan {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  name String
+
+  /// Recovery Point Objective / Recovery Time Objective, in hours.
+  rpoHours Int @map("rpo_hours")
+  rtoHours Int @map("rto_hours")
+
+  runbookNotes String? @map("runbook_notes")
+
+  /// Draft | Active
+  status       String    @default("Draft")
+  lastTestedAt DateTime? @map("last_tested_at") @db.Timestamptz(6)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@map("disaster_recovery_plans")
 }
 
 /// W0·E31 Implementation and Migration — a generic multi-entity import
@@ -3577,6 +5038,205 @@ model SystemSetting {
   @@map("system_settings")
 }
 
+/// "Dynamic fields MVP" catalog gap closure — a minimal custom-field
+/// framework scoped to one pilot entity (Employee, entityType="Employee")
+/// rather than the spec's full dynamic-forms/dynamic-masters rebuild. Proves
+/// the definition+value pattern; extending entityType to other models is a
+/// follow-up, not part of this slice.
+model CustomFieldDefinition {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  entityType String @map("entity_type")
+  fieldKey   String @map("field_key")
+  label      String
+
+  /// Text | Number | Date | Boolean | Select
+  fieldType  String   @map("field_type")
+  options    String[] @default([])
+  isRequired Boolean  @default(false) @map("is_required")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant     Tenant               @relation(fields: [tenantId], references: [id])
+  values     CustomFieldValue[]
+  placements FormFieldPlacement[]
+
+  @@unique([tenantId, entityType, fieldKey])
+  @@index([tenantId])
+  @@map("custom_field_definitions")
+}
+
+model CustomFieldValue {
+  id           String                @id @default(uuid()) @db.Uuid
+  tenantId     String                @map("tenant_id") @db.Uuid
+  definitionId String                @map("definition_id") @db.Uuid
+  definition   CustomFieldDefinition @relation(fields: [definitionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  /// The id of the row in whatever table entityType names (e.g. Employee.id)
+  /// — a plain UUID, not a Prisma relation, same deliberate heterogeneous-
+  /// reference pattern as ImportBatch.createdEntityId.
+  recordId String @map("record_id") @db.Uuid
+  value    String
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([definitionId, recordId])
+  @@index([tenantId])
+  @@map("custom_field_values")
+}
+
+/// "Dynamic forms" catalog gap closure — distinct from the Dynamic fields
+/// MVP above: composes existing CustomFieldDefinition rows into an ordered,
+/// sectioned, renderable form schema. Zero changes to
+/// CustomFieldDefinition/Value — this is a pure composition layer on top.
+model FormDefinition {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  entityType  String  @map("entity_type")
+  name        String
+  description String?
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant     Tenant               @relation(fields: [tenantId], references: [id])
+  placements FormFieldPlacement[]
+
+  @@index([tenantId, entityType])
+  @@map("form_definitions")
+}
+
+model FormFieldPlacement {
+  id                      String                @id @default(uuid()) @db.Uuid
+  tenantId                String                @map("tenant_id") @db.Uuid
+  formDefinitionId        String                @map("form_definition_id") @db.Uuid
+  formDefinition          FormDefinition        @relation(fields: [formDefinitionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  customFieldDefinitionId String                @map("custom_field_definition_id") @db.Uuid
+  customFieldDefinition   CustomFieldDefinition @relation(fields: [customFieldDefinitionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  sortOrder          Int      @map("sort_order")
+  sectionLabel       String?  @map("section_label")
+  isRequiredOverride Boolean? @map("is_required_override")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([formDefinitionId, customFieldDefinitionId])
+  @@index([tenantId, formDefinitionId])
+  @@map("form_field_placements")
+}
+
+/// "Dynamic masters" catalog gap closure — a generic admin-defined reference/
+/// lookup list (e.g. a custom dropdown option set), distinct from a custom
+/// field on one entity (CustomFieldDefinition above) and deliberately NOT a
+/// retrofit of purpose-built tables like Designation/Grade, which stay as-is.
+model MasterDataSet {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  key   String
+  label String
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant  Tenant             @relation(fields: [tenantId], references: [id])
+  options MasterDataOption[]
+
+  @@unique([tenantId, key])
+  @@index([tenantId])
+  @@map("master_data_sets")
+}
+
+model MasterDataOption {
+  id              String        @id @default(uuid()) @db.Uuid
+  tenantId        String        @map("tenant_id") @db.Uuid
+  masterDataSetId String        @map("master_data_set_id") @db.Uuid
+  masterDataSet   MasterDataSet @relation(fields: [masterDataSetId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  value     String
+  label     String
+  sortOrder Int    @default(0) @map("sort_order")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([masterDataSetId, value])
+  @@index([tenantId, masterDataSetId])
+  @@map("master_data_options")
+}
+
+/// Administration "Branding" catalog gap closure — platform-level tenant
+/// theming (logo/primary color/favicon), distinct from Company-level
+/// branding (org-management's OrganizationPolicy-adjacent fields): a Tenant
+/// can hold multiple Companies, and the overall app shell needs its own
+/// theme independent of any single one of them. One row per tenant.
+model TenantBranding {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @unique @map("tenant_id") @db.Uuid
+
+  logoFileId    String? @map("logo_file_id") @db.Uuid
+  faviconFileId String? @map("favicon_file_id") @db.Uuid
+  primaryColor  String? @map("primary_color")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id])
+  logoFile    StoredFile? @relation("TenantBrandingLogo", fields: [logoFileId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  faviconFile StoredFile? @relation("TenantBrandingFavicon", fields: [faviconFileId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@map("tenant_brandings")
+}
+
+/// "Localization engine" catalog gap closure — deliberately NOT a full
+/// frontend i18n rewrite (that would mean wrapping every string across
+/// apps/web/src/features/, a multi-week UI project out of scope here). This
+/// is a real backend translation-lookup layer for machine-generated text
+/// surfaces (notification templates, generated documents) — English/default
+/// behavior is byte-identical unless a tenant explicitly configures and
+/// seeds a second locale.
+model Locale {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  code      String
+  name      String
+  isDefault Boolean @default(false) @map("is_default")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant  Tenant              @relation(fields: [tenantId], references: [id])
+  strings TranslationString[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@map("locales")
+}
+
+model TranslationString {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+  localeId String @map("locale_id") @db.Uuid
+  locale   Locale @relation(fields: [localeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  /// Groups keys by their consuming feature, e.g. "payroll.bank-advice", "leave.notification".
+  namespace String
+  key       String
+  value     String
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, localeId, namespace, key])
+  @@index([tenantId])
+  @@map("translation_strings")
+}
+
 /// Wave 1 Identity and Access deepening (03-mfa.md) — v1 slice: authenticator-
 /// app (TOTP) factor only, no SMS/email/hardware-token/push factors, no
 /// adaptive risk-based triggering, no break-glass bypass workflow. One factor
@@ -3636,6 +5296,152 @@ model Delegation {
   @@index([tenantId])
   @@index([tenantId, delegateUserId])
   @@map("delegations")
+}
+
+/// Foundation Phase 1 — generic, reusable approval-routing configuration that
+/// Leave and Expense both call into (LeaveRequestService/ExpenseClaimService),
+/// composing with (not replacing) Delegation above: workflowType uses the same
+/// vocabulary as Delegation.scope. matchScope/matchScopeId is matched against
+/// the REQUESTING employee (Grade/Designation/Department, same convention as
+/// LeavePolicy/PerDiemPolicy), most-specific-wins. If no rule matches for a
+/// tenant — the default for every tenant today — the owning service falls
+/// straight through to the original single-hop resolveApprover() logic and no
+/// ApprovalInstance row is ever created; this is the mechanism that guarantees
+/// zero behavior change for a tenant that hasn't configured a matrix.
+model ApprovalMatrixRule {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  /// LeaveApproval | ExpenseApproval
+  workflowType String @map("workflow_type")
+
+  /// Tenant | Grade | Designation
+  matchScope   String  @default("Tenant") @map("match_scope")
+  matchScopeId String? @map("match_scope_id") @db.Uuid
+
+  /// Amount-band gate — null means "no amount condition, always matches".
+  /// Ignored (left null) for LeaveApproval. Half-open [minAmount, maxAmount);
+  /// null maxAmount means "and above".
+  minAmount Float? @map("min_amount")
+  maxAmount Float? @map("max_amount")
+
+  /// Active | Archived — archived (not deleted) so in-flight ApprovalInstances
+  /// that already snapshotted this rule's steps keep their history intact.
+  status String @default("Active")
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant    Tenant               @relation(fields: [tenantId], references: [id])
+  steps     ApprovalMatrixStep[]
+  instances ApprovalInstance[]
+
+  @@index([tenantId])
+  @@index([tenantId, workflowType, matchScope, matchScopeId])
+  @@map("approval_matrix_rules")
+}
+
+/// Ordered step within an ApprovalMatrixRule. Role generalizes the existing
+/// @Roles("org_admin","hr_ops") gate pattern already used by
+/// Requisition/TransferPromotionRequest approvals.
+model ApprovalMatrixStep {
+  id       String             @id @default(uuid()) @db.Uuid
+  tenantId String             @map("tenant_id") @db.Uuid
+  ruleId   String             @map("rule_id") @db.Uuid
+  rule     ApprovalMatrixRule @relation(fields: [ruleId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  /// 1-based, ascending.
+  stepOrder Int @map("step_order")
+
+  /// DirectManager | SkipLevelManager | Role
+  stepType String @map("step_type")
+
+  /// Only meaningful for stepType "Role" — e.g. "org_admin", "hr_ops".
+  roleName String? @map("role_name")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([ruleId, stepOrder])
+  @@index([tenantId])
+  @@map("approval_matrix_steps")
+}
+
+/// Runtime tracker for one submitted request that matched an ApprovalMatrixRule.
+/// Polymorphic over the source object (LeaveRequest.id / ExpenseClaim.id) —
+/// no Prisma relation, since a relation can't target a union of tables; the
+/// owning service does the join, same pattern as other generic-reference
+/// models elsewhere in this schema. No row exists at all for a request that
+/// resolved under the no-matrix-configured fallback.
+model ApprovalInstance {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  /// LeaveApproval | ExpenseApproval
+  workflowType String @map("workflow_type")
+  /// LeaveRequest.id or ExpenseClaim.id.
+  sourceId     String @map("source_id") @db.Uuid
+
+  ruleId String?             @map("rule_id") @db.Uuid
+  rule   ApprovalMatrixRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  currentStepOrder Int @default(1) @map("current_step_order")
+
+  /// Pending | Approved | Rejected — kept in sync with the source object's own status.
+  status String @default("Pending")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant                 @relation(fields: [tenantId], references: [id])
+  steps  ApprovalStepInstance[]
+
+  @@index([tenantId])
+  @@index([tenantId, workflowType, sourceId])
+  @@map("approval_instances")
+}
+
+/// One resolved, decidable step within an ApprovalInstance. approverEmployeeId/
+/// approverUserId are snapshotted at the moment this step becomes current
+/// (resolve-once, same philosophy as PerDiemClaim.computedAmount) rather than
+/// re-resolved live, so an org change mid-flight doesn't retroactively change
+/// who's approving an already-in-progress step.
+model ApprovalStepInstance {
+  id         String           @id @default(uuid()) @db.Uuid
+  tenantId   String           @map("tenant_id") @db.Uuid
+  instanceId String           @map("instance_id") @db.Uuid
+  instance   ApprovalInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  stepOrder Int    @map("step_order")
+  /// Snapshot of ApprovalMatrixStep.stepType at resolution time.
+  stepType  String @map("step_type")
+
+  /// Only meaningful for stepType "Role" — the decide() authorization check
+  /// matches "does the caller hold this role" instead of a single snapshotted
+  /// approver, since a Role step is authorized for anyone holding the role.
+  roleName String? @map("role_name")
+
+  /// Only meaningful for DirectManager/SkipLevelManager — a single resolved person.
+  approverEmployeeId String? @map("approver_employee_id") @db.Uuid
+  approverUserId     String? @map("approver_user_id") @db.Uuid
+
+  /// Pending | Approved | Rejected | Skipped (Skipped: e.g. SkipLevelManager
+  /// resolved to nobody because the chain is shallower than 2 hops — the step
+  /// auto-advances rather than blocking the request).
+  status          String    @default("Pending")
+  decidedByUserId String?   @map("decided_by_user_id") @db.Uuid
+  decisionNote    String?   @map("decision_note")
+  decidedAt       DateTime? @map("decided_at") @db.Timestamptz(6)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, instanceId, stepOrder])
+  @@map("approval_step_instances")
 }
 
 /// Wave 2 W2·E07 Workforce Management, 03-shift-management.md. Collapses
@@ -3842,19 +5648,28 @@ model LeaveLedgerEntry {
   leaveType  String @map("leave_type")
   periodYear Int    @map("period_year")
 
-  /// Adjustment | CarryForward
+  /// Adjustment | CarryForward | Accrual
   entryType  String  @map("entry_type")
   /// Signed — positive credits the balance, negative debits it.
   amountDays Float   @map("amount_days")
   reason     String?
 
+  /// "Real accrual model" catalog gap closure — set only on entryType="Accrual"
+  /// rows (e.g. "2026-08" for Monthly, "2026" for Annual) so
+  /// LeaveAccrualService can check idempotently whether this employee/leaveType
+  /// has already been posted for a given period before posting again.
+  periodLabel String? @map("period_label")
+
   postedByUserId String @map("posted_by_user_id") @db.Uuid
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  tenant   Tenant      @relation(fields: [tenantId], references: [id])
-  employee Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  policy   LeavePolicy @relation(fields: [tenantId, leaveType], references: [tenantId, leaveType])
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  // leaveType is a plain field, not an FK to LeavePolicy: once LeavePolicy can have
+  // multiple rows per (tenantId, leaveType) — one per Grade/Designation/Department
+  // scope — that compound key is no longer unique, so a compound FK is illegal.
+  // LeavePolicyRepository.findEffective() is the service-layer equivalent check.
 
   @@index([tenantId])
   @@index([tenantId, employeeId, leaveType, periodYear])
@@ -3971,12 +5786,29 @@ model FnfCase {
   employeeId String   @unique @map("employee_id") @db.Uuid
   exitDate   DateTime @map("exit_date") @db.Date
 
-  finalMonthNetPay Float @map("final_month_net_pay")
-  leaveEncashment  Float @map("leave_encashment")
-  arrearsIncluded  Float @map("arrears_included")
+  finalMonthNetPay       Float @map("final_month_net_pay")
+  leaveEncashment        Float @map("leave_encashment")
+  /// "Leave-encashment taxable/exempt split on payout" catalog gap closure —
+  /// Section 10(10AA): lowest of amount received, the statutory ceiling, and
+  /// 10 months' average salary is exempt; the rest is taxable income. Purely
+  /// informational for tax reporting — does not change netPayable, which
+  /// still pays out the full leaveEncashment amount.
+  leaveEncashmentExempt  Float @default(0) @map("leave_encashment_exempt")
+  leaveEncashmentTaxable Float @default(0) @map("leave_encashment_taxable")
+  arrearsIncluded        Float @map("arrears_included")
   /// Payment of Gratuity Act 1972: (last drawn monthly basic x 15 x years of service) / 26, only if service >= 5 years. 0 when ineligible.
-  gratuityAmount   Float @default(0) @map("gratuity_amount")
-  netPayable       Float @map("net_payable")
+  gratuityAmount         Float @default(0) @map("gratuity_amount")
+  /// "Notice-pay recovery/shortfall" catalog gap closure — admin-entered
+  /// shortfall days (required notice period minus days actually served),
+  /// recovered at (monthlyBasic / 30) per day. 0 when the employee served
+  /// their full notice period (today's only case). Deducted from netPayable.
+  noticePayRecovery      Float @default(0) @map("notice_pay_recovery")
+  /// "F&F statement PDF" gap closure — admin-entered at case-creation time
+  /// (no automatic computation source exists for either today, same as
+  /// noticePayRecovery above).
+  exGratiaAmount         Float @default(0) @map("ex_gratia_amount")
+  ltaAmount              Float @default(0) @map("lta_amount")
+  netPayable             Float @map("net_payable")
 
   /// Draft | Approved | Released
   status String @default("Draft")
@@ -4006,7 +5838,7 @@ model ComplianceObligation {
   tenantId           String  @map("tenant_id") @db.Uuid
   code               String
   name               String
-  /// PF | ESIC | TDS | PT | Custom
+  /// PF | ESIC | TDS | PT | ShopsAndEstablishment | Factory | CountrySpecific | Custom
   category           String
   /// Day of the month following the covered period that this obligation is due.
   dueDayOfMonth      Int     @map("due_day_of_month")
@@ -4069,12 +5901,51 @@ model StatutoryComplianceSetting {
   bonusEligibilityCeiling Float @default(0) @map("bonus_eligibility_ceiling")
   bonusPercent            Float @default(8.33) @map("bonus_percent")
 
+  /// "PAN/TAN validation & filing readiness checks" catalog gap closure — the
+  /// employer's Tax Deduction Account Number (a tenant-level statutory
+  /// identifier, distinct from each employee's PAN on TaxProfile).
+  tanNumber String? @map("tan_number")
+
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
 
   @@map("statutory_compliance_settings")
+}
+
+/// "State-wise Professional Tax / LWF / Minimum Wages slabs" catalog gap
+/// closure — a per-state override of the flat tenant-wide figures on
+/// StatutoryComplianceSetting / the PT calculator's hardcoded default.
+/// Resolution tries the employee's PersonalDetail.currentState first, then
+/// falls back to a "Default" row for the type, then falls back to the
+/// existing flat behavior if no row exists at all — zero behavior change
+/// for every tenant that hasn't configured one.
+model StatutorySlab {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  /// An Indian state name (e.g. "Karnataka") or the literal "Default".
+  state String
+  /// ProfessionalTax | LabourWelfareFund | MinimumWage
+  type  String
+
+  /// ProfessionalTax only: gross-earnings threshold above which `amount` applies.
+  threshold      Float?
+  /// ProfessionalTax: the flat amount charged above threshold. MinimumWage: the monthly wage floor.
+  amount         Float?
+  /// LabourWelfareFund only: flat per-employee employee/employer contribution.
+  employeeAmount Float? @map("employee_amount")
+  employerAmount Float? @map("employer_amount")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, state, type])
+  @@index([tenantId])
+  @@map("statutory_slabs")
 }
 
 /// Wave 2 W2·E27 Integration Platform, 02-webhooks.md. Collapses
@@ -4221,6 +6092,58 @@ model SurveyAnswer {
 /// real abuse signal yet to justify a moderation queue). `points` is tracked
 /// but there is no redemption catalog — "rewards" per the spec stays a
 /// deferred capability, not this running counter.
+/// "Culture library" catalog gap closure — a curated repository of company
+/// values/stories/photos, distinct from the free-form Social Feed. Admin
+/// publishes; every employee can browse. Media reuses the existing File
+/// Storage engine (StoredFile), same pattern as EmployeeDocument.
+model CultureLibraryItem {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  title    String
+  /// Value | Story | Photo | Video
+  category String
+  body     String?
+
+  fileId String?     @map("file_id") @db.Uuid
+  file   StoredFile? @relation(fields: [fileId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  publishedByUserId String   @map("published_by_user_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@map("culture_library_items")
+}
+
+/// "Milestone celebration campaigns" catalog gap closure — auto-detected
+/// work-anniversary/birthday celebrations, one row per employee per
+/// milestone per year (unique constraint keeps the daily cron idempotent
+/// across re-runs the same day).
+model MilestoneCelebration {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  /// WorkAnniversary | Birthday
+  milestoneType  String   @map("milestone_type")
+  /// e.g. 5 for a 5-year work anniversary. Null for Birthday.
+  milestoneYears Int?     @map("milestone_years")
+  celebratedOn   DateTime @map("celebrated_on") @db.Date
+  message        String
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([employeeId, milestoneType, celebratedOn])
+  @@index([tenantId])
+  @@index([tenantId, celebratedOn])
+  @@map("milestone_celebrations")
+}
+
 model Recognition {
   id             String @id @default(uuid()) @db.Uuid
   tenantId       String @map("tenant_id") @db.Uuid
@@ -4382,9 +6305,13 @@ model KnowledgeArticle {
 }
 
 /// Wave 4 W4·E20 Contractor and External Workforce, docs/03-module-specifications/20-contractor-external-workforce.md.
-/// "Agency" collapses into Vendor (no separate agency entity — an agency is
-/// just a vendor whose workers are AgencyStaff). Assignment tracking (the
-/// spec's external_worker_assignment entity) collapses into direct fields on
+/// "Agency management as a distinct entity" catalog gap closure — `category`
+/// distinguishes a staffing Agency (which additionally charges
+/// commissionPercent per placed worker) from a plain equipment/services
+/// Vendor, without splitting into a separate table (an agency is still
+/// fundamentally a vendor whose workers are AgencyStaff — see
+/// ExternalWorker.category). Assignment tracking (the spec's
+/// external_worker_assignment entity) collapses into direct fields on
 /// ExternalWorker rather than a separate historized table, matching the
 /// position/grade-assignment collapse used for Employee in People
 /// Management — no effective-dated assignment history yet. "Access control"
@@ -4398,10 +6325,16 @@ model Vendor {
   contactPhone String? @map("contact_phone")
   isActive     Boolean @default(true) @map("is_active")
 
+  /// Vendor | Agency
+  category          String @default("Vendor")
+  /// Only meaningful for category = "Agency" — the fee charged per placed worker.
+  commissionPercent Float? @map("commission_percent")
+
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  tenant          Tenant           @relation(fields: [tenantId], references: [id])
-  externalWorkers ExternalWorker[]
+  tenant           Tenant            @relation(fields: [tenantId], references: [id])
+  externalWorkers  ExternalWorker[]
+  agencyPlacements AgencyPlacement[]
 
   @@unique([tenantId, name])
   @@map("vendors")
@@ -4439,10 +6372,47 @@ model ExternalWorker {
   tenant    Tenant                   @relation(fields: [tenantId], references: [id])
   vendor    Vendor                   @relation(fields: [vendorId], references: [id])
   documents ExternalWorkerDocument[]
+  payments  ContractorPayment[]
+  contracts ContractorContract[]
+  placement AgencyPlacement?
 
   @@index([tenantId, status])
   @@index([tenantId, vendorId])
   @@map("external_workers")
+}
+
+/// "TDS on contractor payments (194J/194C)" catalog gap closure — no catalog
+/// row existed for contractor invoice/payment tracking at all. tdsRate is a
+/// single flat rate per section (real 194C has a 1%/2% individual-vs-company
+/// distinction; collapsed to 2% flat here, same simplification style as the
+/// rest of this file's statutory figures).
+model ContractorPayment {
+  id               String         @id @default(uuid()) @db.Uuid
+  tenantId         String         @map("tenant_id") @db.Uuid
+  externalWorkerId String         @map("external_worker_id") @db.Uuid
+  externalWorker   ExternalWorker @relation(fields: [externalWorkerId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  invoiceAmount Float  @map("invoice_amount")
+  /// 194J (professional/technical services, 10%) | 194C (contract work, 2%)
+  tdsSection    String @map("tds_section")
+  tdsRate       Float  @map("tds_rate")
+  tdsAmount     Float  @map("tds_amount")
+  netPayable    Float  @map("net_payable")
+
+  paymentDate DateTime @map("payment_date") @db.Date
+
+  /// Pending | Paid
+  status String @default("Pending")
+
+  createdByUserId String    @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  paidAt          DateTime? @map("paid_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, externalWorkerId])
+  @@map("contractor_payments")
 }
 
 /// Compliance documents — reuses the File Storage engine (StoredFile) exactly
@@ -4454,7 +6424,11 @@ model ExternalWorkerDocument {
   tenantId         String @map("tenant_id") @db.Uuid
   externalWorkerId String @map("external_worker_id") @db.Uuid
 
-  /// NDA | BackgroundCheck | IdProof | InsuranceCertificate | Other
+  /// NDA | BackgroundCheck | IdProof | InsuranceCertificate | Contract | Other
+  /// "Contractor: contract document + expiry tracking" catalog gap closure —
+  /// Contract lets an actual signed-contract file attach to a worker;
+  /// expiry itself is already tracked via ExternalWorker.contractEndDate and
+  /// now surfaced by ExpiryReminderService.checkContractorContractExpiry().
   documentType String      @map("document_type")
   fileId       String?     @map("file_id") @db.Uuid
   file         StoredFile? @relation(fields: [fileId], references: [id], onDelete: SetNull, onUpdate: Cascade)
@@ -4470,6 +6444,65 @@ model ExternalWorkerDocument {
 
   @@index([tenantId, externalWorkerId])
   @@map("external_worker_documents")
+}
+
+/// "Agency management as a distinct entity" catalog gap closure — until now
+/// Vendor.category="Agency" + commissionPercent was the entire mechanism,
+/// with no placement tracking. This links a specific ExternalWorker (already
+/// vendor-linked via ExternalWorker.vendorId) to the Agency Vendor that
+/// placed them, capturing the fee actually charged for that one placement —
+/// additive, no changes to Vendor or ExternalWorker's existing fields.
+model AgencyPlacement {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  vendorId String @map("vendor_id") @db.Uuid
+  vendor   Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  externalWorkerId String         @unique @map("external_worker_id") @db.Uuid
+  externalWorker   ExternalWorker @relation(fields: [externalWorkerId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  placementFee  Float    @map("placement_fee")
+  placementDate DateTime @map("placement_date") @db.Date
+
+  /// Active | Ended
+  status String @default("Active")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, vendorId])
+  @@map("agency_placements")
+}
+
+/// "Contractor: contract document + expiry tracking" catalog gap closure,
+/// deepened — ExternalWorker.contractStartDate/contractEndDate remain the
+/// "current" contract (unchanged, still what ExpiryReminderService reads);
+/// this adds a real append-only renewal history alongside it, chained via
+/// previousContractId, so a contract that gets renewed leaves a trail
+/// instead of just overwriting the two date fields on ExternalWorker.
+model ContractorContract {
+  id               String         @id @default(uuid()) @db.Uuid
+  tenantId         String         @map("tenant_id") @db.Uuid
+  externalWorkerId String         @map("external_worker_id") @db.Uuid
+  externalWorker   ExternalWorker @relation(fields: [externalWorkerId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  startDate DateTime @map("start_date") @db.Date
+  endDate   DateTime @map("end_date") @db.Date
+
+  renewalNumber Int @default(0) @map("renewal_number")
+
+  previousContractId String?             @unique @map("previous_contract_id") @db.Uuid
+  previousContract   ContractorContract? @relation("ContractRenewalChain", fields: [previousContractId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  renewedBy          ContractorContract? @relation("ContractRenewalChain")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, externalWorkerId])
+  @@map("contractor_contracts")
 }
 
 /// Wave 4 W4·E21 Visitor and Workplace Management, docs/03-module-specifications/21-visitor-workplace-management.md.
@@ -4647,6 +6680,36 @@ model HealthRecord {
   @@index([tenantId])
   @@index([tenantId, employeeId])
   @@map("health_records")
+}
+
+/// "PPE management" catalog gap closure — same shape/pattern as HealthRecord
+/// above (per-employee issuance record with a next-due/expiry date), applied
+/// to protective-equipment issuance instead of medical records.
+model PpeIssuance {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  employeeId String @map("employee_id") @db.Uuid
+
+  /// Helmet | SafetyGoggles | Gloves | SafetyShoes | HighVisVest | RespiratoryMask | Other
+  ppeType String @map("ppe_type")
+
+  issuedAt   DateTime  @map("issued_at") @db.Date
+  /// Null = no scheduled replacement (e.g. a one-time-issue item).
+  expiresAt  DateTime? @map("expires_at") @db.Date
+  /// Good | Worn | Damaged | Replaced
+  condition  String    @default("Good")
+  returnedAt DateTime? @map("returned_at") @db.Date
+  notes      String?
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([tenantId, employeeId])
+  @@map("ppe_issuances")
 }
 
 /// Simple admin-managed directory — the buildable slice of "emergency
@@ -5015,9 +7078,10 @@ model LeaveEncashmentRequest {
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  tenant   Tenant      @relation(fields: [tenantId], references: [id])
-  employee Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  policy   LeavePolicy @relation(fields: [tenantId, leaveType], references: [tenantId, leaveType])
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  // leaveType is a plain field, not an FK to LeavePolicy — see the identical
+  // comment on LeaveLedgerEntry for why the compound FK is no longer legal.
 
   @@index([tenantId])
   @@index([tenantId, employeeId])
@@ -5043,6 +7107,13 @@ model LoanAdvance {
   monthlyInstallment Float   @map("monthly_installment")
   outstandingBalance Float   @map("outstanding_balance")
   reason             String?
+
+  /// "Interest-bearing loans" catalog gap closure — annual %, simple
+  /// reducing-balance interest accrued monthly on outstandingBalance before
+  /// the installment is applied. Null = interest-free (every existing row's
+  /// behavior, unchanged).
+  interestRatePercent  Float? @map("interest_rate_percent")
+  totalInterestAccrued Float  @default(0) @map("total_interest_accrued")
 
   /// Requested | Approved | Rejected | Active | Closed
   status String @default("Requested")
@@ -5292,12 +7363,37 @@ model CheckIn {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
+  tenant      Tenant              @relation(fields: [tenantId], references: [id])
+  agendaItems CheckInAgendaItem[]
 
   @@index([tenantId])
   @@index([tenantId, employeeId])
   @@index([tenantId, managerId])
   @@map("check_ins")
+}
+
+/// "Performance: dedicated 1:1 meeting agenda structure" catalog gap closure
+/// — discrete, checkable agenda items, additive alongside CheckIn's existing
+/// flat `agenda` text field (left untouched). Either participant can add an
+/// item; either can mark it discussed.
+model CheckInAgendaItem {
+  id        String  @id @default(uuid()) @db.Uuid
+  tenantId  String  @map("tenant_id") @db.Uuid
+  checkInId String  @map("check_in_id") @db.Uuid
+  checkIn   CheckIn @relation(fields: [checkInId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  topic             String
+  addedByEmployeeId String    @map("added_by_employee_id") @db.Uuid
+  isDiscussed       Boolean   @default(false) @map("is_discussed")
+  discussedAt       DateTime? @map("discussed_at") @db.Timestamptz(6)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, checkInId])
+  @@map("check_in_agenda_items")
 }
 
 /// W5·E25 Analytics and BI — the saved-report side of the custom-report
@@ -5483,6 +7579,12 @@ model FeedPost {
   communityId String? @map("community_id") @db.Uuid
   body        String
 
+  /// "Social feed media uploads" catalog gap closure — reuses the File
+  /// Storage engine exactly like EmployeeDocument/CultureLibraryItem: the
+  /// client uploads via POST /files first, then passes the returned id here.
+  fileId String?     @map("file_id") @db.Uuid
+  file   StoredFile? @relation(fields: [fileId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   tenant    Tenant        @relation(fields: [tenantId], references: [id])
@@ -5639,4 +7741,208 @@ model WellnessEnrollment {
   @@unique([tenantId, programId, employeeId])
   @@index([tenantId, programId])
   @@map("wellness_enrollments")
+}
+
+/// Batch 8 (20-partial-item closure pass, 2026-08-02) — 10 new models below,
+/// one per genuinely-missing-logic gap from the 347-item catalog's PARTIAL
+/// list. Deliberately excludes items where a PARTIAL tag flags an
+/// intentional design collapse (e.g. Business Unit/Division folded into
+/// OrgUnit) rather than a real gap — those stay as-is.
+
+/// "Recruitment screening" catalog gap closure — a real checklist replacing
+/// the bare Application.stage="Screening" enum value. Independent of
+/// BackgroundCheck (still an admin-set flag pending a real vendor).
+model ScreeningChecklistItem {
+  id                String    @id @default(uuid()) @db.Uuid
+  tenantId          String    @map("tenant_id") @db.Uuid
+  applicationId     String    @map("application_id") @db.Uuid
+  label             String
+  isComplete        Boolean   @default(false) @map("is_complete")
+  completedByUserId String?   @map("completed_by_user_id") @db.Uuid
+  completedAt       DateTime? @map("completed_at") @db.Timestamptz(6)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id])
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([tenantId])
+  @@index([tenantId, applicationId])
+  @@map("screening_checklist_items")
+}
+
+/// "Shops and establishment / Factory compliance / Country-specific
+/// compliance" catalog gap closure — one shared type-tagged model (same
+/// convention as OrgUnit's unitType) with real license lifecycle fields,
+/// replacing the plain category string on ComplianceObligation for these
+/// three catalog items specifically (recurring statutory filings like
+/// PF/ESIC/TDS stay on ComplianceObligation, unchanged — a license that's
+/// valid for a period and needs renewal is a different shape entirely).
+model StatutoryLicense {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  /// ShopsAndEstablishment | Factory | CountrySpecific
+  licenseType         String   @map("license_type")
+  registrationNumber  String   @map("registration_number")
+  issuingAuthority    String   @map("issuing_authority")
+  jurisdiction        String?
+  validFrom           DateTime @map("valid_from") @db.Date
+  validUntil          DateTime @map("valid_until") @db.Date
+  renewalReminderDays Int      @default(30) @map("renewal_reminder_days")
+  status              String   @default("Active")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, licenseType])
+  @@map("statutory_licenses")
+}
+
+/// "Employment category and worker type" catalog gap closure — admin-managed
+/// catalog, same shape as JobFunction/JobFamily.
+model WorkerTypeCatalog {
+  id           String  @id @default(uuid()) @db.Uuid
+  tenantId     String  @map("tenant_id") @db.Uuid
+  code         String
+  name         String
+  /// True for Contractor/Consultant/Intern-style non-payroll worker types.
+  isContingent Boolean @default(false) @map("is_contingent")
+  status       String  @default("Active")
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id])
+  employees Employee[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@map("worker_type_catalog")
+}
+
+/// "Organization policies" catalog gap closure — the acknowledgment side of
+/// OrgPolicy's new draft/publish/versioning workflow, same typed-full-name
+/// convention as DocumentSignature (no real e-sign/PKI vendor exists here).
+model PolicyAcknowledgment {
+  id               String   @id @default(uuid()) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  orgPolicyId      String   @map("org_policy_id") @db.Uuid
+  employeeId       String   @map("employee_id") @db.Uuid
+  acknowledgedName String   @map("acknowledged_name")
+  acknowledgedAt   DateTime @default(now()) @map("acknowledged_at") @db.Timestamptz(6)
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id])
+  orgPolicy OrgPolicy @relation(fields: [orgPolicyId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([tenantId, orgPolicyId, employeeId])
+  @@index([tenantId])
+  @@map("policy_acknowledgments")
+}
+
+/// "Fiscal calendar" catalog gap closure — a real queryable period ledger
+/// generated from Company.fiscalYearStartMonth, replacing the single flat
+/// field with actual quarter/half boundaries a report can join against.
+model FiscalPeriod {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  fiscalYear  Int      @map("fiscal_year")
+  /// Q1 | Q2 | Q3 | Q4 | H1 | H2 | FY
+  periodType  String   @map("period_type")
+  periodLabel String   @map("period_label")
+  startDate   DateTime @map("start_date") @db.Date
+  endDate     DateTime @map("end_date") @db.Date
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, fiscalYear, periodType])
+  @@index([tenantId])
+  @@map("fiscal_periods")
+}
+
+/// "Monitoring" catalog gap closure — a lightweight in-app metrics store,
+/// deliberately not a real APM/Prometheus/Datadog integration (no such
+/// vendor exists in this environment). health.controller.ts's live
+/// readiness check stays the ground truth; this adds a persisted trend plus
+/// simple threshold alerting on top of it.
+model MetricSnapshot {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  capturedAt   DateTime @default(now()) @map("captured_at") @db.Timestamptz(6)
+  errorCount   Int      @default(0) @map("error_count")
+  requestCount Int      @default(0) @map("request_count")
+  avgLatencyMs Float?   @map("avg_latency_ms")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, capturedAt])
+  @@map("metric_snapshots")
+}
+
+model AlertRule {
+  id             String  @id @default(uuid()) @db.Uuid
+  tenantId       String  @map("tenant_id") @db.Uuid
+  name           String
+  /// ErrorRate | AvgLatencyMs
+  metric         String
+  thresholdValue Float   @map("threshold_value")
+  isActive       Boolean @default(true) @map("is_active")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@map("alert_rules")
+}
+
+/// "Alumni" catalog gap closure — a real directory replacing the two bare
+/// Employee.alumniOptIn/alumniContactEmail fields (left untouched; this is
+/// populated from them at Exit time).
+model AlumniProfile {
+  id         String @id @default(uuid()) @db.Uuid
+  tenantId   String @map("tenant_id") @db.Uuid
+  employeeId String @unique @map("employee_id") @db.Uuid
+
+  lastDesignationTitle String   @map("last_designation_title")
+  lastDepartmentName   String?  @map("last_department_name")
+  exitDate             DateTime @map("exit_date") @db.Date
+  contactEmail         String   @map("contact_email")
+  rehireEligible       Boolean  @default(true) @map("rehire_eligible")
+  notes                String?
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([tenantId])
+  @@map("alumni_profiles")
+}
+
+/// "Restore" catalog gap closure — the actual restore-execute pairing with
+/// the existing "Run Backup Now" snapshot + DisasterRecoveryPlan readiness
+/// tracking. Deliberately destructive and audit-logged; BackupSnapshot
+/// itself (the file being restored from) is untouched.
+model RestoreLog {
+  id                String   @id @default(uuid()) @db.Uuid
+  tenantId          String   @map("tenant_id") @db.Uuid
+  backupSnapshotId  String   @map("backup_snapshot_id") @db.Uuid
+  reason            String
+  performedByUserId String   @map("performed_by_user_id") @db.Uuid
+  performedAt       DateTime @default(now()) @map("performed_at") @db.Timestamptz(6)
+  rowsRestored      Int      @default(0) @map("rows_restored")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@map("restore_logs")
 }
