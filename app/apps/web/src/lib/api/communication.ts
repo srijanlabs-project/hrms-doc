@@ -1,5 +1,5 @@
 import { apiRequest } from "./http";
-import type { Announcement, AnnouncementComment, CreateAnnouncementInput } from "./types";
+import type { Announcement, AnnouncementComment, ChannelMessageLog, CreateAnnouncementInput, SendChannelMessageInput } from "./types";
 
 export function createAnnouncement(input: CreateAnnouncementInput): Promise<Announcement> {
   return apiRequest<Announcement>("/communications/announcements", { method: "POST", body: JSON.stringify(input) });
@@ -31,4 +31,13 @@ export function commentOnAnnouncement(announcementId: string, body: string): Pro
     method: "POST",
     body: JSON.stringify({ body }),
   });
+}
+
+/** Multi-channel notification abstraction — one send() entrypoint regardless of Email/Sms/Push/WhatsApp. */
+export function sendChannelMessage(input: SendChannelMessageInput): Promise<ChannelMessageLog> {
+  return apiRequest<ChannelMessageLog>("/communications/channel-messages", { method: "POST", body: JSON.stringify(input) });
+}
+
+export function listChannelMessages(): Promise<ChannelMessageLog[]> {
+  return apiRequest<ChannelMessageLog[]>("/communications/channel-messages");
 }

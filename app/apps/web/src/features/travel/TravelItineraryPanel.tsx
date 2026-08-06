@@ -3,9 +3,10 @@ import { useState } from "react";
 import { Card } from "../../components/ui/Card";
 import { addItinerarySegment, listItinerarySegments, removeItinerarySegment } from "../../lib/api/travel";
 import { ApiError } from "../../lib/api/http";
-import type { TravelItinerarySegment } from "../../lib/api/types";
+import type { TravelClass, TravelItinerarySegment } from "../../lib/api/types";
 
 const MODES: TravelItinerarySegment["mode"][] = ["Flight", "Train", "Bus", "Car", "Hotel", "Other"];
+const TRAVEL_CLASSES: TravelClass[] = ["Economy", "PremiumEconomy", "Business", "First"];
 
 /** Self-service: leg-by-leg trip itinerary. Planning a trip IS building its itinerary — see schema.prisma's comment. */
 export function TravelItineraryPanel({ travelRequestId }: { travelRequestId: string }) {
@@ -20,6 +21,8 @@ export function TravelItineraryPanel({ travelRequestId }: { travelRequestId: str
   const [toLocation, setToLocation] = useState("");
   const [departAt, setDepartAt] = useState("");
   const [bookingReference, setBookingReference] = useState("");
+  const [travelClass, setTravelClass] = useState<TravelClass | "">("");
+  const [hotelStarRating, setHotelStarRating] = useState("");
 
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["travel-itinerary", travelRequestId] });
   const nextSequence = (segments.data?.length ?? 0) + 1;
@@ -33,6 +36,8 @@ export function TravelItineraryPanel({ travelRequestId }: { travelRequestId: str
         toLocation,
         departAt,
         bookingReference: bookingReference || undefined,
+        travelClass: travelClass || undefined,
+        hotelStarRating: hotelStarRating ? Number(hotelStarRating) : undefined,
       }),
     onSuccess: () => {
       invalidate();
@@ -40,14 +45,18 @@ export function TravelItineraryPanel({ travelRequestId }: { travelRequestId: str
       setToLocation("");
       setDepartAt("");
       setBookingReference("");
+      setTravelClass("");
+      setHotelStarRating("");
     },
   });
   const remove = useMutation({ mutationFn: (segmentId: string) => removeItinerarySegment(travelRequestId, segmentId), onSuccess: invalidate });
   const errorMessage = add.error instanceof ApiError ? add.error.message : undefined;
+  const policyWarning = add.data?.warning;
 
   return (
     <Card title="Itinerary">
       {errorMessage && <p className="mb-3 rounded-lg bg-negative-soft px-3 py-2 text-negative">{errorMessage}</p>}
+      {policyWarning && <p className="mb-3 rounded-lg bg-warning-soft px-3 py-2 text-warning">{policyWarning}</p>}
       <form
         className="mb-4 flex flex-wrap items-end gap-2"
         onSubmit={(e) => {
@@ -81,6 +90,32 @@ export function TravelItineraryPanel({ travelRequestId }: { travelRequestId: str
           <span className="mb-1 block text-xs font-medium text-ink-muted">Booking Ref.</span>
           <input value={bookingReference} onChange={(e) => setBookingReference(e.target.value)} className="input w-32" />
         </label>
+        {(mode === "Flight" || mode === "Train") && (
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-ink-muted">Class</span>
+            <select value={travelClass} onChange={(e) => setTravelClass(e.target.value as TravelClass)} className="input">
+              <option value="">Not specified</option>
+              {TRAVEL_CLASSES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {mode === "Hotel" && (
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-ink-muted">Star Rating</span>
+            <input
+              type="number"
+              min="1"
+              max="7"
+              value={hotelStarRating}
+              onChange={(e) => setHotelStarRating(e.target.value)}
+              className="input w-20"
+            />
+          </label>
+        )}
         <button
           type="submit"
           disabled={add.isPending}
@@ -96,6 +131,8 @@ export function TravelItineraryPanel({ travelRequestId }: { travelRequestId: str
             <div>
               <span className="font-medium">
                 {s.sequence}. {s.mode}: {s.fromLocation} → {s.toLocation}
+                {s.travelClass && ` (${s.travelClass})`}
+                {s.hotelStarRating && ` (${s.hotelStarRating}-star)`}
               </span>
               <p className="text-xs text-ink-faint">
                 {new Date(s.departAt).toLocaleString("en-IN")}

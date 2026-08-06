@@ -1,16 +1,18 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "../../components/ui/Badge";
+import { ApiError } from "../../lib/api/http";
 import { advanceApplication, rejectApplication } from "../../lib/api/recruitment";
 import type { Application } from "../../lib/api/types";
 import { AssessmentSection } from "./AssessmentSection";
 import { InterviewSection } from "./InterviewSection";
 import { OfferSection } from "./OfferSection";
+import { TestSection } from "./TestSection";
 import { applicationStageTone } from "./status-tone";
 
 const STAGES = ["Applied", "Screening", "Interview", "Offer", "Hired"] as const;
 const TERMINAL_STAGES = ["Hired", "Rejected"];
 
-export function ApplicationRow({ application }: { application: Application }) {
+export function ApplicationRow({ application, assessmentPassingScore }: { application: Application; assessmentPassingScore: number | null }) {
   const queryClient = useQueryClient();
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["applications", application.requisitionId] });
 
@@ -26,6 +28,8 @@ export function ApplicationRow({ application }: { application: Application }) {
   const isTerminal = TERMINAL_STAGES.includes(application.stage);
   const currentIndex = STAGES.indexOf(application.stage as (typeof STAGES)[number]);
   const nextStage = !isTerminal && currentIndex >= 0 && currentIndex < STAGES.length - 1 ? STAGES[currentIndex + 1] : null;
+
+  const advanceError = advanceMutation.error instanceof ApiError ? advanceMutation.error.message : undefined;
 
   return (
     <li className="rounded-lg border border-border p-3">
@@ -61,6 +65,11 @@ export function ApplicationRow({ application }: { application: Application }) {
         </div>
       </div>
 
+      {advanceError && <p className="mt-2 rounded-lg bg-negative-soft px-3 py-2 text-xs text-negative">{advanceError}</p>}
+
+      {(application.stage === "Applied" || application.stage === "Screening") && (
+        <TestSection applicationId={application.id} requisitionId={application.requisitionId} passingScore={assessmentPassingScore} />
+      )}
       {(application.stage === "Interview" || application.stage === "Offer" || application.stage === "Hired") && (
         <InterviewSection application={application} />
       )}

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Card } from "../../components/ui/Card";
 import { ApiError } from "../../lib/api/http";
-import { applyCandidate, createCandidate, listApplications, listCandidates } from "../../lib/api/recruitment";
+import { applyCandidate, createCandidate, listApplications, listCandidates, listRequisitions } from "../../lib/api/recruitment";
 import { ApplicationRow } from "./ApplicationRow";
 
 /** Pipeline for one requisition — folds screening/interview-scheduling/interview-feedback into a single `stage` field (see Application's schema.prisma comment). */
@@ -13,6 +13,9 @@ export function PipelinePanel({ requisitionId }: { requisitionId: string }) {
     queryFn: () => listApplications(requisitionId),
   });
   const candidates = useQuery({ queryKey: ["candidates"], queryFn: listCandidates });
+  /** Same queryKey as RequisitionsPanel — reuses its cache, no extra network call in the common case. */
+  const requisitions = useQuery({ queryKey: ["requisitions"], queryFn: listRequisitions });
+  const assessmentPassingScore = requisitions.data?.find((r) => r.id === requisitionId)?.assessmentPassingScore ?? null;
 
   const [candidateId, setCandidateId] = useState("");
   const [showNewCandidate, setShowNewCandidate] = useState(false);
@@ -113,7 +116,7 @@ export function PipelinePanel({ requisitionId }: { requisitionId: string }) {
 
       <ul className="space-y-2">
         {applications.data?.map((application) => (
-          <ApplicationRow key={application.id} application={application} />
+          <ApplicationRow key={application.id} application={application} assessmentPassingScore={assessmentPassingScore} />
         ))}
       </ul>
       {applications.data?.length === 0 && (

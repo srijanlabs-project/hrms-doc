@@ -8,6 +8,7 @@ import { OrgUnitSection } from "./OrgUnitSection";
 import { PolicySection } from "./PolicySection";
 import { PositionSection } from "./PositionSection";
 import { ReportingLineSection } from "./ReportingLineSection";
+import { TenantBrandingPanel } from "./TenantBrandingPanel";
 import { WorkCalendarSection } from "./WorkCalendarSection";
 
 const ADMIN_ROLES = ["org_admin", "hr_ops"];
@@ -54,6 +55,7 @@ export function OrgSettingsPage() {
       <ReportingLineSection />
       <WorkCalendarSection />
       <PolicySection />
+      <TenantBrandingPanel />
     </div>
   );
 }

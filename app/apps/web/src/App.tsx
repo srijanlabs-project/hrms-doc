@@ -50,6 +50,7 @@ import { Feedback360Page } from "./features/performance/Feedback360Page";
 import { CompetenciesPage } from "./features/performance/CompetenciesPage";
 import { CheckInsPage } from "./features/performance/CheckInsPage";
 import { GoalsPage } from "./features/performance/GoalsPage";
+import { CareerPortalPage } from "./features/recruitment/CareerPortalPage";
 import { RecruitmentPage } from "./features/recruitment/RecruitmentPage";
 import { TalentPoolPage } from "./features/recruitment/TalentPoolPage";
 import { ReferralPage } from "./features/recruitment/ReferralPage";
@@ -70,6 +71,7 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/platform/provision" element={<ProvisionTenantPage />} />
+      <Route path="/careers/:tenantCode" element={<CareerPortalPage />} />
 
       <Route element={<ProtectedRoute />}>
         <Route element={<AppShell />}>

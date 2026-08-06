@@ -18,16 +18,29 @@ export function ApplyLeaveForm() {
   const [leaveType, setLeaveType] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [halfDay, setHalfDay] = useState(false);
+  const [halfDayPortion, setHalfDayPortion] = useState<"FirstHalf" | "SecondHalf">("FirstHalf");
   const [reason, setReason] = useState("");
 
   const policies = useQuery({ queryKey: ["leave-policies"], queryFn: listLeavePolicies });
   const balances = useQuery({ queryKey: ["leave-balances"], queryFn: listLeaveBalances });
+  const isSingleDay = startDate !== "" && startDate === endDate;
 
   const mutation = useMutation({
-    mutationFn: () => createLeaveRequest({ leaveType, startDate, endDate, reason: reason || undefined }),
-    onSuccess: () => {
+    mutationFn: () =>
+      createLeaveRequest({
+        leaveType,
+        startDate,
+        endDate,
+        halfDayPortion: halfDay && isSingleDay ? halfDayPortion : undefined,
+        reason: reason || undefined,
+      }),
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["leave-requests-my"] });
       queryClient.invalidateQueries({ queryKey: ["leave-balances"] });
+      if (result.warning) {
+        window.alert(result.warning);
+      }
       navigate("/leave", { replace: true });
     },
   });
@@ -89,6 +102,25 @@ export function ApplyLeaveForm() {
               {fieldError("endDate") && <span className="mt-1 block text-xs text-negative">{fieldError("endDate")}</span>}
             </label>
           </div>
+
+          {isSingleDay && (
+            <div className="flex items-center gap-3 text-sm">
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={halfDay} onChange={(e) => setHalfDay(e.target.checked)} />
+                Half day
+              </label>
+              {halfDay && (
+                <select
+                  value={halfDayPortion}
+                  onChange={(e) => setHalfDayPortion(e.target.value as "FirstHalf" | "SecondHalf")}
+                  className="input"
+                >
+                  <option value="FirstHalf">First half</option>
+                  <option value="SecondHalf">Second half</option>
+                </select>
+              )}
+            </div>
+          )}
 
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-ink-muted">Reason for Leave</span>

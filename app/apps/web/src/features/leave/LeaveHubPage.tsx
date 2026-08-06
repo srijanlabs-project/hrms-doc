@@ -5,9 +5,11 @@ import { Card } from "../../components/ui/Card";
 import { KpiCard } from "../../components/ui/KpiCard";
 import { listLeaveBalances, listMyLeaveRequests } from "../../lib/api/leave";
 import { useAuth } from "../auth/AuthProvider";
+import { LeaveAccrualPanel } from "./LeaveAccrualPanel";
 import { LeaveAdjustmentPanel } from "./LeaveAdjustmentPanel";
 import { LeaveCarryForwardPanel } from "./LeaveCarryForwardPanel";
 import { LeaveEncashmentPanel } from "./LeaveEncashmentPanel";
+import { LeavePolicyAdminPanel } from "./LeavePolicyAdminPanel";
 import { LeaveRequestsTable } from "./LeaveRequestsTable";
 
 const ADMIN_ROLES = ["org_admin", "hr_ops"];
@@ -66,8 +68,10 @@ export function LeaveHubPage() {
 
       {isAdmin && (
         <div className="space-y-4">
+          <LeavePolicyAdminPanel />
           <LeaveAdjustmentPanel />
           <LeaveCarryForwardPanel />
+          <LeaveAccrualPanel />
         </div>
       )}
     </div>

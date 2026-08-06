@@ -1,4 +1,5 @@
 import { apiRequest } from "./http";
+import { uploadExcelFile } from "./excelUpload";
 
 export const IMPORTABLE_ENTITY_TYPES = ["Employee", "Department", "LegalEntity", "LeavePolicy"] as const;
 export type ImportableEntityType = (typeof IMPORTABLE_ENTITY_TYPES)[number];
@@ -7,6 +8,8 @@ export interface ImportRowResult {
   index: number;
   success: boolean;
   error?: string;
+  /** Plain-language, per-field messages — see BulkPreviewTable. */
+  errors?: { field: string; message: string }[];
   label?: string;
   createdEntityId?: string;
 }
@@ -35,6 +38,15 @@ export type RunImportBatchResult = { dryRun: true; results: ImportRowResult[] } 
 
 export function runImportBatch(entityType: ImportableEntityType, rows: Record<string, unknown>[], dryRun: boolean): Promise<RunImportBatchResult> {
   return apiRequest("/implementation/import-batches", { method: "POST", body: JSON.stringify({ entityType, rows, dryRun }) });
+}
+
+/** "All upload" gap closure — uploads a filled-in .xlsx template instead of pasting JSON. */
+export function runImportBatchUpload(entityType: ImportableEntityType, file: File, dryRun: boolean): Promise<RunImportBatchResult> {
+  return uploadExcelFile(`/implementation/import-batches/upload?entityType=${encodeURIComponent(entityType)}&dryRun=${dryRun}`, file);
+}
+
+export function importTemplateUrl(entityType: ImportableEntityType): string {
+  return `/api/v1/implementation/import-batches/template?entityType=${encodeURIComponent(entityType)}`;
 }
 
 export function listImportBatches(): Promise<ImportBatch[]> {

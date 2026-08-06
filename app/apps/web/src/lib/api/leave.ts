@@ -1,7 +1,9 @@
 import { apiRequest } from "./http";
 import type {
+  AccrualRunResult,
   CarryForwardRunResult,
   CreateLeaveAdjustmentInput,
+  CreateLeavePolicyInput,
   CreateLeaveRequestInput,
   LeaveBalance,
   LeaveLedgerEntry,
@@ -11,6 +13,10 @@ import type {
 
 export function listLeavePolicies(): Promise<LeavePolicy[]> {
   return apiRequest<LeavePolicy[]>("/leave/policies");
+}
+
+export function createLeavePolicy(input: CreateLeavePolicyInput): Promise<LeavePolicy> {
+  return apiRequest<LeavePolicy>("/leave/policies", { method: "POST", body: JSON.stringify(input) });
 }
 
 export function listLeaveBalances(): Promise<LeaveBalance[]> {
@@ -54,5 +60,12 @@ export function runLeaveCarryForward(fromYear: number): Promise<CarryForwardRunR
   return apiRequest<CarryForwardRunResult>("/leave/ledger/carry-forward/run", {
     method: "POST",
     body: JSON.stringify({ fromYear }),
+  });
+}
+
+export function runLeaveAccrual(periodLabel: string, frequency: "Monthly" | "Annual"): Promise<AccrualRunResult> {
+  return apiRequest<AccrualRunResult>("/leave/ledger/accrual/run", {
+    method: "POST",
+    body: JSON.stringify({ periodLabel, frequency }),
   });
 }

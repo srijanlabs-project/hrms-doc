@@ -6,18 +6,22 @@ import type {
   CandidateAssessment,
   CreateAssessmentInput,
   CreateCandidateInput,
+  CreateRecruitmentQuestionInput,
   CreateRequisitionInput,
   InternalMobilityCandidate,
   InternalOpening,
   InterviewRound,
   Offer,
   OpenRequisition,
+  RecruitmentAssessmentQuestion,
+  RecruitmentAssessmentQuestionForTest,
   ReferredCandidate,
   Requisition,
   ScheduleInterviewInput,
   SubmitInterviewFeedbackInput,
   SubmitInternalApplicationInput,
   SubmitReferralInput,
+  SubmitTestInput,
 } from "./types";
 
 export function listRequisitions(): Promise<Requisition[]> {
@@ -30,6 +34,11 @@ export function createRequisition(input: CreateRequisitionInput): Promise<Requis
 
 export function approveRequisition(id: string): Promise<Requisition> {
   return apiRequest<Requisition>(`/recruitment/requisitions/${id}/approve`, { method: "POST" });
+}
+
+/** Manager Self-Service "Hiring approvals" — only requisitions this manager is the hiring manager for. */
+export function listPendingRequisitionsForMe(): Promise<Requisition[]> {
+  return apiRequest<Requisition[]>("/recruitment/requisitions/pending-for-me");
 }
 
 export function publishRequisition(id: string): Promise<Requisition> {
@@ -171,4 +180,32 @@ export function listMyInternalApplications(): Promise<InternalMobilityCandidate[
 
 export function applyInternally(input: SubmitInternalApplicationInput) {
   return apiRequest("/recruitment/internal-mobility", { method: "POST", body: JSON.stringify(input) });
+}
+
+/** "Online screening/assessment test engine" catalog gap closure. */
+export function listQuestionsAdmin(requisitionId: string): Promise<RecruitmentAssessmentQuestion[]> {
+  return apiRequest<RecruitmentAssessmentQuestion[]>(`/recruitment/requisitions/${requisitionId}/questions/admin`);
+}
+
+export function createQuestion(requisitionId: string, input: CreateRecruitmentQuestionInput): Promise<RecruitmentAssessmentQuestion> {
+  return apiRequest<RecruitmentAssessmentQuestion>(`/recruitment/requisitions/${requisitionId}/questions`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteQuestion(id: string): Promise<void> {
+  return apiRequest(`/recruitment/questions/${id}`, { method: "DELETE" });
+}
+
+export function listQuestionsForTest(requisitionId: string): Promise<RecruitmentAssessmentQuestionForTest[]> {
+  return apiRequest<RecruitmentAssessmentQuestionForTest[]>(`/recruitment/requisitions/${requisitionId}/questions`);
+}
+
+/** "Score-based auto-filter and stage-gating" catalog gap closure. */
+export function submitTest(applicationId: string, input: SubmitTestInput): Promise<CandidateAssessment> {
+  return apiRequest<CandidateAssessment>(`/recruitment/applications/${applicationId}/submit-test`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
 }

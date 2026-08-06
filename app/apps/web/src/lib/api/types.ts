@@ -64,6 +64,20 @@ export interface LeavePolicy {
   status: string;
   carryForwardCapDays: number;
   sandwichRuleEnabled: boolean;
+  scope: PolicyScope;
+  scopeId: string | null;
+}
+
+export interface CreateLeavePolicyInput {
+  leaveType: "Annual" | "Casual" | "Sick" | "Comp Off" | "Maternity" | "Paternity";
+  name: string;
+  annualDays: number;
+  carryForwardCapDays?: number;
+  sandwichRuleEnabled?: boolean;
+  scope?: PolicyScope;
+  scopeId?: string;
+  accrualFrequency?: "Monthly" | "Annual";
+  accrualDaysPerPeriod?: number;
 }
 
 export interface LeaveBalance {
@@ -105,6 +119,14 @@ export interface CarryForwardRunResult {
   skippedExisting: number;
 }
 
+export interface AccrualRunResult {
+  periodLabel: string;
+  frequency: "Monthly" | "Annual";
+  posted: number;
+  skippedExisting: number;
+  skippedNoPolicy: number;
+}
+
 export interface LeaveRequestEmployeeRef {
   id: string;
   legalName: string;
@@ -119,12 +141,17 @@ export interface LeaveRequest {
   startDate: string;
   endDate: string;
   days: number;
+  halfDayPortion: "FirstHalf" | "SecondHalf" | null;
+  /** "LWP conversion" gap closure — the portion of `days` granted as unpaid leave because it exceeded the available balance. 0 when fully covered. */
+  lwpDays: number;
   reason: string | null;
   status: string;
   approverId: string | null;
   decisionNote: string | null;
   decidedAt: string | null;
   createdAt: string;
+  /** Only present on the create() response — e.g. a probation-eligibility notice. Not persisted, not returned by list endpoints. */
+  warning?: string;
 }
 
 export interface ExpenseClaim {
@@ -143,6 +170,8 @@ export interface ExpenseClaim {
   paidAt: string | null;
   receiptFile: StoredFileRef | null;
   createdAt: string;
+  /** Only present on the response from submitting a claim — a warn-only Grade/Designation/Department category-cap check, never blocks. */
+  warning?: string;
 }
 
 export interface CreateExpenseClaimInput {
@@ -154,17 +183,24 @@ export interface CreateExpenseClaimInput {
   receiptFileId?: string;
 }
 
+/** Tenant | Grade | Designation | Department — most-specific-wins, shared by LeavePolicy and PerDiemPolicy. */
+export type PolicyScope = "Tenant" | "Grade" | "Designation" | "Department";
+
 export interface PerDiemPolicy {
   id: string;
   category: string;
   dailyRate: number;
   active: boolean;
   createdAt: string;
+  scope: PolicyScope;
+  scopeId: string | null;
 }
 
 export interface CreatePerDiemPolicyInput {
   category: string;
   dailyRate: number;
+  scope?: PolicyScope;
+  scopeId?: string;
 }
 
 export interface PerDiemClaim {
@@ -220,6 +256,8 @@ export interface CreateTravelRequestInput {
 }
 
 /** Wave 3 W4·E16 gap closure ("trip planning" + "itinerary"). */
+export type TravelClass = "Economy" | "PremiumEconomy" | "Business" | "First";
+
 export interface TravelItinerarySegment {
   id: string;
   travelRequestId: string;
@@ -231,6 +269,10 @@ export interface TravelItinerarySegment {
   arriveAt: string | null;
   bookingReference: string | null;
   notes: string | null;
+  travelClass: TravelClass | null;
+  hotelStarRating: number | null;
+  /** Only present on the response from creating a segment — a warn-only Grade/Designation/Department policy-tier check, never blocks. */
+  warning?: string;
 }
 
 export interface CreateItinerarySegmentInput {
@@ -242,6 +284,31 @@ export interface CreateItinerarySegmentInput {
   arriveAt?: string;
   bookingReference?: string;
   notes?: string;
+  travelClass?: TravelClass;
+  hotelStarRating?: number;
+}
+
+export interface ExpensePolicyCategoryCap {
+  category: string;
+  maxAmount: number;
+}
+
+export interface ExpensePolicy {
+  id: string;
+  scope: PolicyScope;
+  scopeId: string | null;
+  maxTravelClass: TravelClass | null;
+  maxHotelStarRating: number | null;
+  status: string;
+  categoryCaps: ExpensePolicyCategoryCap[];
+}
+
+export interface CreateExpensePolicyInput {
+  scope?: PolicyScope;
+  scopeId?: string;
+  maxTravelClass?: TravelClass;
+  maxHotelStarRating?: number;
+  categoryCaps?: ExpensePolicyCategoryCap[];
 }
 
 /** Wave 3 W4·E16 gap closure ("travel advances"). */
@@ -382,6 +449,8 @@ export interface CreateLeaveRequestInput {
   leaveType: string;
   startDate: string;
   endDate: string;
+  /** Only valid when startDate === endDate — overrides the computed 1-day count to 0.5. */
+  halfDayPortion?: "FirstHalf" | "SecondHalf";
   reason?: string;
 }
 
@@ -427,7 +496,82 @@ export interface Compensation {
   employeeId: string;
   employee: LeaveRequestEmployeeRef;
   monthlyBasic: number;
+  monthlyCtc: number | null;
   effectiveFrom: string;
+}
+
+export interface CtcComponentDefinition {
+  id: string;
+  code: string;
+  name: string;
+  calculationBasis: "FlatAmount" | "PercentOfBasic" | "PercentOfCTC";
+  sequence: number;
+  isActive: boolean;
+}
+
+export interface CreateCtcComponentDefinitionInput {
+  code: string;
+  name: string;
+  calculationBasis: "FlatAmount" | "PercentOfBasic" | "PercentOfCTC";
+  sequence?: number;
+}
+
+export interface SetCtcStructureInput {
+  employeeId: string;
+  monthlyCtc: number;
+  components: { componentDefinitionId: string; amount: number }[];
+  effectiveFrom: string;
+}
+
+export interface SetCtcStructureResult extends Compensation {
+  gradeBandCheck: { severity: "ok" | "warn"; message?: string };
+  warning?: string;
+  components: { componentDefinitionId: string; amount: number }[];
+}
+
+export type CtcTemplateBasis = "PercentOfCTC" | "PercentOfBasic" | "FlatAmount" | "Balancing";
+
+export interface CtcStructureTemplateComponent {
+  id: string;
+  componentDefinitionId: string;
+  componentDefinition: CtcComponentDefinition;
+  basis: CtcTemplateBasis;
+  value: number;
+}
+
+export interface CtcStructureTemplate {
+  id: string;
+  gradeId: string;
+  name: string;
+  status: string;
+  components: CtcStructureTemplateComponent[];
+}
+
+export interface CreateCtcStructureTemplateInput {
+  gradeId: string;
+  name: string;
+  components: { componentDefinitionId: string; basis: CtcTemplateBasis; value?: number }[];
+}
+
+export interface ApplyCtcStructureTemplateInput {
+  employeeId: string;
+  monthlyCtc: number;
+  effectiveFrom: string;
+}
+
+export interface ApplyCtcStructureTemplateResult extends SetCtcStructureResult {
+  templateId: string;
+  templateName: string;
+}
+
+export interface CtcBreakdown {
+  employeeId: string;
+  monthlyCtc: number | null;
+  earningComponents: { code: string; name: string; amount: number }[];
+  grossEarnings: number;
+  employerPf: number;
+  employerEsic: number;
+  totalCtc: number;
 }
 
 export interface SetCompensationInput {
@@ -518,6 +662,8 @@ export interface FnfCase {
   leaveEncashment: number;
   arrearsIncluded: number;
   gratuityAmount: number;
+  exGratiaAmount: number;
+  ltaAmount: number;
   netPayable: number;
   status: "Draft" | "Approved" | "Released";
   calculatedAt: string;
@@ -558,6 +704,8 @@ export interface Requisition {
   isInternal: boolean;
   status: string;
   createdAt: string;
+  assessmentTimeLimitMinutes: number | null;
+  assessmentPassingScore: number | null;
 }
 
 export interface CreateRequisitionInput {
@@ -570,6 +718,31 @@ export interface CreateRequisitionInput {
   compensationMax?: number;
   targetJoinDate?: string;
   isInternal?: boolean;
+  assessmentTimeLimitMinutes?: number;
+  assessmentPassingScore?: number;
+}
+
+/** "Online screening/assessment test engine" catalog gap closure. */
+export interface RecruitmentAssessmentQuestion {
+  id: string;
+  requisitionId: string;
+  questionText: string;
+  options: string[];
+  correctOptionIndex: number;
+  points: number;
+}
+
+export type RecruitmentAssessmentQuestionForTest = Omit<RecruitmentAssessmentQuestion, "correctOptionIndex">;
+
+export interface CreateRecruitmentQuestionInput {
+  questionText: string;
+  options: string[];
+  correctOptionIndex: number;
+  points?: number;
+}
+
+export interface SubmitTestInput {
+  answers: { questionId: string; selectedOptionIndex: number }[];
 }
 
 export interface Candidate {
@@ -599,6 +772,7 @@ export interface CandidateAssessment {
   maxScore: number | null;
   notes: string | null;
   administeredAt: string;
+  autoScored?: boolean;
 }
 
 export interface CreateAssessmentInput {
@@ -787,6 +961,8 @@ export interface BulkImportRowResult {
   success: boolean;
   employeeCode?: string;
   error?: string;
+  /** Plain-language, per-field messages — see BulkPreviewTable. */
+  errors?: { field: string; message: string }[];
 }
 
 /** Wave 3 W3·E11 Performance Management deepening — a Goal doubles as an OKR "Objective" once it has KeyResults. */
@@ -1564,13 +1740,15 @@ export interface CreateBankAccountInput {
 export interface TaxProfile {
   id: string;
   panNumber: string | null;
-  taxRegime: string | null;
+  taxRegime: "Old" | "New" | null;
+  regimeElectedForFy: string | null;
   taxResidencyCountry: string | null;
 }
 
 export interface UpsertTaxProfileInput {
   panNumber?: string;
-  taxRegime?: string;
+  taxRegime?: "Old" | "New";
+  regimeElectedForFy?: string;
   taxResidencyCountry?: string;
 }
 
@@ -1578,6 +1756,54 @@ export interface IdentityFinanceBundle {
   identityDocuments: IdentityDocument[];
   bankAccounts: BankAccount[];
   taxProfile: TaxProfile | null;
+}
+
+export interface InvestmentDeclaration {
+  id: string;
+  financialYear: string;
+  section80C: number;
+  section80D: number;
+  section80G: number;
+  rentPaidMonthly: number | null;
+  isMetroCity: boolean;
+  ltaClaimedAmount: number | null;
+  status: "Declared" | "ProofSubmitted" | "Verified";
+  proofFileId: string | null;
+}
+
+export interface UpsertInvestmentDeclarationInput {
+  financialYear: string;
+  section80C?: number;
+  section80D?: number;
+  section80G?: number;
+  rentPaidMonthly?: number;
+  isMetroCity?: boolean;
+  ltaClaimedAmount?: number;
+  proofFileId?: string;
+}
+
+export interface CreateBankAccountChangeRequestInput {
+  accountHolderName: string;
+  accountNumber: string;
+  ifscCode?: string;
+  bankName: string;
+  branchName?: string;
+}
+
+export interface BankAccountChangeRequest {
+  id: string;
+  employeeId: string;
+  proposedAccountHolderName: string;
+  proposedAccountNumber: string;
+  proposedIfscCode: string | null;
+  proposedBankName: string;
+  proposedBranchName: string | null;
+  requestedByUserId: string;
+  status: "Pending" | "Approved" | "Rejected";
+  decidedByUserId: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  createdAt: string;
 }
 
 export interface EmployeeCertification {
@@ -1720,6 +1946,8 @@ export interface EmployeeDocument {
   referenceUrl: string | null;
   status: string;
   file: StoredFileRef | null;
+  accessTier: "Standard" | "Restricted" | "Confidential";
+  legalHold?: LegalHold | null;
 }
 
 export interface CreateEmployeeDocumentInput {
@@ -2011,7 +2239,7 @@ export interface ComplianceObligation {
   id: string;
   code: string;
   name: string;
-  category: "PF" | "ESIC" | "TDS" | "PT" | "Custom";
+  category: "PF" | "ESIC" | "TDS" | "PT" | "ShopsAndEstablishment" | "Factory" | "CountrySpecific" | "Custom";
   dueDayOfMonth: number;
   reminderDaysBefore: number;
   isActive: boolean;
@@ -2020,7 +2248,7 @@ export interface ComplianceObligation {
 export interface CreateObligationInput {
   code: string;
   name: string;
-  category: "PF" | "ESIC" | "TDS" | "PT" | "Custom";
+  category: "PF" | "ESIC" | "TDS" | "PT" | "ShopsAndEstablishment" | "Factory" | "CountrySpecific" | "Custom";
   dueDayOfMonth: number;
   reminderDaysBefore?: number;
 }
@@ -2760,4 +2988,159 @@ export interface NumberSeries {
 export interface UpdateNumberSeriesInput {
   prefix?: string;
   padding?: number;
+}
+
+export interface PpeIssuance {
+  id: string;
+  employeeId: string;
+  employee: { id: string; legalName: string; employeeCode: string };
+  ppeType: "Helmet" | "SafetyGoggles" | "Gloves" | "SafetyShoes" | "HighVisVest" | "RespiratoryMask" | "Other";
+  issuedAt: string;
+  expiresAt: string | null;
+  condition: "Good" | "Worn" | "Damaged" | "Replaced";
+  returnedAt: string | null;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface CreatePpeIssuanceInput {
+  employeeId: string;
+  ppeType: PpeIssuance["ppeType"];
+  issuedAt: string;
+  expiresAt?: string;
+  notes?: string;
+}
+
+export interface TenantBranding {
+  tenantId: string;
+  logoFileId: string | null;
+  faviconFileId: string | null;
+  primaryColor: string | null;
+  logoFile: { id: string; originalName: string } | null;
+  faviconFile: { id: string; originalName: string } | null;
+  updatedAt: string;
+}
+
+export interface UpdateTenantBrandingInput {
+  logoFileId?: string;
+  faviconFileId?: string;
+  primaryColor?: string;
+}
+
+export interface ReleaseRecord {
+  id: string;
+  version: string;
+  environment: "Production" | "Staging" | "UAT";
+  status: "Deployed" | "RolledBack" | "Failed";
+  notes: string | null;
+  deployedByUserId: string | null;
+  deployedAt: string;
+}
+
+export interface CreateReleaseRecordInput {
+  version: string;
+  environment: ReleaseRecord["environment"];
+  notes?: string;
+}
+
+export interface ChannelMessageLog {
+  id: string;
+  channel: "Email" | "Sms" | "Push" | "WhatsApp";
+  recipient: string;
+  subject: string | null;
+  body: string;
+  status: "Sent" | "Failed";
+  providerName: string;
+  errorMessage: string | null;
+  createdAt: string;
+}
+
+export interface SendChannelMessageInput {
+  channel: ChannelMessageLog["channel"];
+  recipient: string;
+  subject?: string;
+  body: string;
+}
+
+/** "Candidate/career portal + job board integration" catalog gap closure — public, unauthenticated. */
+export interface CareerOpening {
+  id: string;
+  title: string;
+  headcount: number;
+}
+
+export interface CareerApplyInput {
+  tenantCode: string;
+  requisitionId: string;
+  fullName: string;
+  email: string;
+}
+
+export interface CareerApplicationStatus {
+  stage: string;
+  appliedAt: string;
+  rejectionReason: string | null;
+}
+
+/** "Corporate card reconciliation" catalog gap closure. */
+export interface CorporateCard {
+  id: string;
+  employeeId: string;
+  cardLastFour: string;
+  issuer: string;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface CreateCorporateCardInput {
+  employeeId: string;
+  cardLastFour: string;
+  issuer: string;
+}
+
+export interface CorporateCardTransaction {
+  id: string;
+  cardId: string;
+  card: { id: string; cardLastFour: string; employeeId: string };
+  transactionDate: string;
+  amount: number;
+  merchant: string | null;
+  status: "Unmatched" | "Matched" | "Disputed";
+  matchedExpenseClaimId: string | null;
+  createdAt: string;
+}
+
+export interface CreateCardTransactionInput {
+  transactionDate: string;
+  amount: number;
+  merchant?: string;
+}
+
+/** "Legal hold + granular per-document access tiering" catalog gap closure. */
+export interface LegalHold {
+  id: string;
+  employeeDocumentId: string;
+  reason: string;
+  placedByUserId: string;
+  placedAt: string;
+  releasedAt: string | null;
+}
+
+/** "Disaster-recovery readiness" catalog gap closure. */
+export interface DisasterRecoveryPlan {
+  id: string;
+  name: string;
+  rpoHours: number;
+  rtoHours: number;
+  runbookNotes: string | null;
+  status: "Draft" | "Active";
+  lastTestedAt: string | null;
+  createdAt: string;
+}
+
+export interface CreateDisasterRecoveryPlanInput {
+  name: string;
+  rpoHours: number;
+  rtoHours: number;
+  runbookNotes?: string;
 }

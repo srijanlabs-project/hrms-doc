@@ -3,10 +3,12 @@ import type {
   CompleteSafetyAssessmentInput,
   CreateEmergencyResponseContactInput,
   CreateHealthRecordInput,
+  CreatePpeIssuanceInput,
   CreateSafetyAssessmentInput,
   CreateSafetyIncidentInput,
   EmergencyResponseContact,
   HealthRecord,
+  PpeIssuance,
   SafetyAssessment,
   SafetyIncident,
 } from "./types";
@@ -92,4 +94,18 @@ export function deactivateEmergencyContact(id: string): Promise<EmergencyRespons
 
 export function activateEmergencyContact(id: string): Promise<EmergencyResponseContact> {
   return apiRequest<EmergencyResponseContact>(`/health-safety/emergency-contacts/${id}/activate`, { method: "POST" });
+}
+
+// PPE issuances
+export function createPpeIssuance(input: CreatePpeIssuanceInput): Promise<PpeIssuance> {
+  return apiRequest<PpeIssuance>("/health-safety/ppe-issuances", { method: "POST", body: JSON.stringify(input) });
+}
+
+export function listPpeIssuances(employeeId?: string): Promise<PpeIssuance[]> {
+  const query = employeeId ? `?employeeId=${encodeURIComponent(employeeId)}` : "";
+  return apiRequest<PpeIssuance[]>(`/health-safety/ppe-issuances${query}`);
+}
+
+export function returnPpeIssuance(id: string): Promise<PpeIssuance> {
+  return apiRequest<PpeIssuance>(`/health-safety/ppe-issuances/${id}/return`, { method: "POST" });
 }

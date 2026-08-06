@@ -4,7 +4,7 @@ import { Badge } from "../../components/ui/Badge";
 import { Card } from "../../components/ui/Card";
 import { listEmployees } from "../../lib/api/employees";
 import { ApiError } from "../../lib/api/http";
-import { approveFnfCase, createFnfCase, listFnfCases, releaseFnfCase } from "../../lib/api/payroll";
+import { approveFnfCase, createFnfCase, fnfStatementPdfUrl, listFnfCases, releaseFnfCase } from "../../lib/api/payroll";
 
 function money(value: number): string {
   return `₹${value.toLocaleString("en-IN")}`;
@@ -24,12 +24,16 @@ export function FnfPanel() {
   const separatedEmployees = employees.data?.filter((e) => e.status === "Separated") ?? [];
 
   const [employeeId, setEmployeeId] = useState("");
+  const [exGratiaAmount, setExGratiaAmount] = useState("");
+  const [ltaAmount, setLtaAmount] = useState("");
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["fnf-cases"] });
   const createMutation = useMutation({
-    mutationFn: () => createFnfCase(employeeId),
+    mutationFn: () => createFnfCase(employeeId, Number(exGratiaAmount) || undefined, Number(ltaAmount) || undefined),
     onSuccess: () => {
       setEmployeeId("");
+      setExGratiaAmount("");
+      setLtaAmount("");
       invalidate();
     },
   });
@@ -56,6 +60,22 @@ export function FnfPanel() {
             </option>
           ))}
         </select>
+        <input
+          type="number"
+          min="0"
+          placeholder="ExGratia (optional)"
+          value={exGratiaAmount}
+          onChange={(e) => setExGratiaAmount(e.target.value)}
+          className="input w-40"
+        />
+        <input
+          type="number"
+          min="0"
+          placeholder="LTA (optional)"
+          value={ltaAmount}
+          onChange={(e) => setLtaAmount(e.target.value)}
+          className="input w-40"
+        />
         <button type="submit" className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-primary-hover">
           Calculate Settlement
         </button>
@@ -71,6 +91,12 @@ export function FnfPanel() {
                 <Badge tone={statusTone(c.status)}>{c.status}</Badge>
               </span>
               <div className="flex gap-2">
+                <a
+                  href={fnfStatementPdfUrl(c.id)}
+                  className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold hover:bg-surface-hover"
+                >
+                  Download Statement PDF
+                </a>
                 {c.status === "Draft" && (
                   <button
                     type="button"
@@ -94,7 +120,9 @@ export function FnfPanel() {
             <p className="mt-1 text-xs text-ink-faint">
               Final month net {money(c.finalMonthNetPay)} + leave encashment {money(c.leaveEncashment)} + arrears{" "}
               {money(c.arrearsIncluded)}
-              {c.gratuityAmount > 0 && <> + gratuity {money(c.gratuityAmount)}</>} ={" "}
+              {c.gratuityAmount > 0 && <> + gratuity {money(c.gratuityAmount)}</>}
+              {c.exGratiaAmount > 0 && <> + ex-gratia {money(c.exGratiaAmount)}</>}
+              {c.ltaAmount > 0 && <> + LTA {money(c.ltaAmount)}</>} ={" "}
               <span className="font-semibold text-ink">{money(c.netPayable)}</span>
             </p>
           </li>

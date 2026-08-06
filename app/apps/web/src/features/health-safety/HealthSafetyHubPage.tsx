@@ -2,6 +2,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { EmergencyContactAdminPanel } from "./EmergencyContactAdminPanel";
 import { EmergencyContactPanel } from "./EmergencyContactPanel";
 import { HealthRecordPanel } from "./HealthRecordPanel";
+import { PpeIssuancePanel } from "./PpeIssuancePanel";
 import { SafetyAssessmentPanel } from "./SafetyAssessmentPanel";
 import { SafetyIncidentAdminPanel } from "./SafetyIncidentAdminPanel";
 import { SafetyIncidentPanel } from "./SafetyIncidentPanel";
@@ -14,8 +15,8 @@ const ADMIN_ROLES = ["org_admin", "hr_ops"];
  * ActionAssigned state into UnderReview's investigationNotes field; safety
  * assessments collapse audits/risk-assessments/drills into one type-tagged
  * entity; health records mirror CertificationRecord's flat-catalog shape.
- * PPE tracking reuses Asset Management's category field rather than a new
- * entity — see Assets Hub.
+ * PPE tracking is now its own admin-managed issuance log (PpeIssuance),
+ * not a reuse of Asset Management's category field.
  */
 export function HealthSafetyHubPage() {
   const { user } = useAuth();
@@ -36,6 +37,7 @@ export function HealthSafetyHubPage() {
       {isAdmin && <SafetyAssessmentPanel />}
       <EmergencyContactPanel />
       {isAdmin && <EmergencyContactAdminPanel />}
+      {isAdmin && <PpeIssuancePanel />}
     </div>
   );
 }

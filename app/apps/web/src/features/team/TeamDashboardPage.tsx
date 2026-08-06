@@ -9,6 +9,8 @@ import { useAuth } from "../auth/AuthProvider";
 import { employeeStatusTone } from "../employees/status-tone";
 import { CareerPlanTeamPanel } from "../talent/CareerPlanTeamPanel";
 import { DepartmentBudgetPanel } from "./DepartmentBudgetPanel";
+import { ManagerHiringApprovalsPanel } from "./ManagerHiringApprovalsPanel";
+import { ManagerPerformanceReviewsPanel } from "./ManagerPerformanceReviewsPanel";
 import { PipPanel } from "./PipPanel";
 import { TransferPromotionPanel } from "./TransferPromotionPanel";
 
@@ -18,9 +20,10 @@ const ADMIN_ROLES = ["org_admin", "hr_ops"];
  * Manager Self Service (E05) — unified Team Dashboard, 05-team-dashboard.md
  * v1 slice. Aggregates the direct-report roster, pending Leave/Expense/
  * Travel approvals routed to this manager, a live attendance/approval-age
- * analytics tile, and transfer/promotion requests. Performance reviews and
- * hiring approvals tiles stay deferred — no data pipeline exists yet for
- * attrition-risk/staffing-gap alerts the fuller spec envisions.
+ * analytics tile, transfer/promotion requests, direct reports' performance
+ * reviews awaiting this manager's input, and requisitions awaiting this
+ * manager's hiring approval. Attrition-risk/staffing-gap alerts the fuller
+ * spec envisions stay deferred — no data pipeline exists for those yet.
  */
 export function TeamDashboardPage() {
   const { user } = useAuth();
@@ -92,6 +95,8 @@ export function TeamDashboardPage() {
         </Card>
       </div>
 
+      <ManagerHiringApprovalsPanel />
+      <ManagerPerformanceReviewsPanel />
       <TransferPromotionPanel roster={dashboard.data?.roster ?? []} isAdmin={isAdmin} />
       <PipPanel roster={dashboard.data?.roster ?? []} isAdmin={isAdmin} />
       <CareerPlanTeamPanel isAdmin={isAdmin} />

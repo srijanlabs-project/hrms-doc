@@ -1,6 +1,9 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { listRequisitions } from "../../lib/api/recruitment";
 import { useAuth } from "../auth/AuthProvider";
 import { PipelinePanel } from "./PipelinePanel";
+import { QuestionBankPanel } from "./QuestionBankPanel";
 import { RequisitionsPanel } from "./RequisitionsPanel";
 
 const RECRUITMENT_ADMIN_ROLES = ["org_admin", "hr_ops"];
@@ -16,6 +19,8 @@ export function RecruitmentPage() {
   const { user } = useAuth();
   const [selectedRequisitionId, setSelectedRequisitionId] = useState<string | null>(null);
   const isAdmin = RECRUITMENT_ADMIN_ROLES.some((role) => user?.roles.includes(role));
+  const requisitions = useQuery({ queryKey: ["requisitions"], queryFn: listRequisitions, enabled: isAdmin });
+  const selectedRequisition = requisitions.data?.find((r) => r.id === selectedRequisitionId) ?? null;
 
   if (!isAdmin) {
     return (
@@ -35,7 +40,10 @@ export function RecruitmentPage() {
       <div className="grid gap-4 lg:grid-cols-[380px_1fr]">
         <RequisitionsPanel selectedId={selectedRequisitionId} onSelect={setSelectedRequisitionId} />
         {selectedRequisitionId ? (
-          <PipelinePanel requisitionId={selectedRequisitionId} />
+          <div className="space-y-4">
+            <PipelinePanel requisitionId={selectedRequisitionId} />
+            {selectedRequisition && <QuestionBankPanel requisition={selectedRequisition} />}
+          </div>
         ) : (
           <div className="flex items-center justify-center rounded-(--radius-card) border border-dashed border-border p-8 text-ink-muted">
             Select a requisition to see its candidate pipeline.

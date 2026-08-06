@@ -1,64 +1,76 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { BulkPreviewTable, type BulkPreviewRow } from "../../components/BulkPreviewTable";
+import { ExcelUploadField } from "../../components/ExcelUploadField";
 import { Card } from "../../components/ui/Card";
 import { ApiError } from "../../lib/api/http";
-import { IMPORTABLE_ENTITY_TYPES, runImportBatch } from "../../lib/api/implementation";
+import {
+  IMPORTABLE_ENTITY_TYPES,
+  importTemplateUrl,
+  runImportBatchUpload,
+} from "../../lib/api/implementation";
 import type { ImportableEntityType, ImportRowResult, RunImportBatchResult } from "../../lib/api/implementation";
 
-const PLACEHOLDER: Record<ImportableEntityType, string> = {
-  Employee: '[{"legalName": "Jane Doe", "joiningDate": "2026-01-15"}]',
-  Department: '[{"code": "ENG", "name": "Engineering"}]',
-  LegalEntity: '[{"code": "SL-01", "name": "Srijan Labs Pvt Ltd"}]',
-  LeavePolicy: '[{"leaveType": "Annual", "name": "Annual Leave", "annualDays": 18}]',
-};
+function toPreviewRows(results: ImportRowResult[]): BulkPreviewRow[] {
+  return results.map((r) => ({
+    rowNumber: r.index + 2, // +1 for 0-based index, +1 for the header row
+    label: r.label,
+    status: r.success ? "Pass" : "Error",
+    messages: r.success ? [] : r.errors?.map((e) => `${e.field}: ${e.message}`) ?? [r.error ?? "This row has a problem."],
+  }));
+}
 
-/** One module's field shape, expressed as a JSON array of row objects — deliberately not CSV, since fields differ per entity and a column-mapping UI stays deferred. */
+/**
+ * "All upload across application" gap closure — a real .xlsx template
+ * download + upload, replacing JSON-paste. Preview (dry run) always runs
+ * first, showing a plain-language pass/error report per row before Import
+ * commits anything.
+ */
 export function DataImportPanel({ onCommitted }: { onCommitted: () => void }) {
   const queryClient = useQueryClient();
   const [entityType, setEntityType] = useState<ImportableEntityType>("Employee");
-  const [rowsText, setRowsText] = useState("");
-  const [results, setResults] = useState<ImportRowResult[] | null>(null);
-  const [parseError, setParseError] = useState<string | undefined>();
-
-  const parseRows = (): Record<string, unknown>[] | null => {
-    try {
-      const parsed = JSON.parse(rowsText);
-      if (!Array.isArray(parsed)) throw new Error("Input must be a JSON array of row objects.");
-      setParseError(undefined);
-      return parsed;
-    } catch (err) {
-      setParseError(err instanceof Error ? err.message : "Invalid JSON.");
-      return null;
-    }
-  };
+  const [file, setFile] = useState<File | null>(null);
+  const [previewRows, setPreviewRows] = useState<BulkPreviewRow[] | null>(null);
+  const [committed, setCommitted] = useState(false);
 
   const runMutation = useMutation({
     mutationFn: ({ dryRun }: { dryRun: boolean }) => {
-      const rows = parseRows();
-      if (!rows) throw new Error("PARSE_FAILED");
-      return runImportBatch(entityType, rows, dryRun);
+      if (!file) throw new Error("Choose a .xlsx file first.");
+      return runImportBatchUpload(entityType, file, dryRun);
     },
     onSuccess: (result: RunImportBatchResult) => {
       if (result.dryRun) {
-        setResults(result.results);
+        setPreviewRows(toPreviewRows(result.results));
+        setCommitted(false);
       } else {
-        setResults(result.batch.rows?.map((r) => ({ index: r.rowIndex, success: r.success, error: r.errorMessage ?? undefined })) ?? null);
+        setPreviewRows(
+          toPreviewRows(
+            result.batch.rows?.map((r) => ({ index: r.rowIndex, success: r.success, error: r.errorMessage ?? undefined })) ?? [],
+          ),
+        );
+        setCommitted(true);
         void queryClient.invalidateQueries({ queryKey: ["import-batches"] });
         onCommitted();
       }
     },
   });
-  const runError = runMutation.error instanceof ApiError ? runMutation.error.message : undefined;
+  const runError = runMutation.error instanceof ApiError ? runMutation.error.message : runMutation.error instanceof Error ? runMutation.error.message : undefined;
+  const cleanPreview = previewRows !== null && !committed && previewRows.every((r) => r.status === "Pass") && previewRows.length > 0;
 
   return (
     <Card title="Data Import">
       <p className="mb-3 text-sm text-ink-muted">
-        Paste a JSON array of rows for the selected module, matching that module's fields, then validate before committing.
+        Download the template for the module you want to import, fill it in, then upload it here. Preview checks every row
+        before anything is created.
       </p>
-      <div className="mb-2 flex items-center gap-2">
+      <div className="mb-3">
         <select
           value={entityType}
-          onChange={(e) => setEntityType(e.target.value as ImportableEntityType)}
+          onChange={(e) => {
+            setEntityType(e.target.value as ImportableEntityType);
+            setFile(null);
+            setPreviewRows(null);
+          }}
           className="input w-40"
         >
           {IMPORTABLE_ENTITY_TYPES.map((type) => (
@@ -68,40 +80,37 @@ export function DataImportPanel({ onCommitted }: { onCommitted: () => void }) {
           ))}
         </select>
       </div>
-      <textarea
-        value={rowsText}
-        onChange={(e) => setRowsText(e.target.value)}
-        placeholder={PLACEHOLDER[entityType]}
-        rows={6}
-        className="input w-full font-mono text-xs"
+      <ExcelUploadField
+        templateUrl={importTemplateUrl(entityType)}
+        selectedFileName={file?.name}
+        onFileSelected={(f) => {
+          setFile(f);
+          setPreviewRows(null);
+          setCommitted(false);
+        }}
       />
-      {parseError && <p className="mt-2 rounded-lg bg-negative-soft px-3 py-2 text-negative">{parseError}</p>}
       {runError && <p className="mt-2 rounded-lg bg-negative-soft px-3 py-2 text-negative">{runError}</p>}
-      <div className="mt-2 flex gap-2">
+      <div className="mt-3 flex gap-2">
         <button
+          type="button"
           onClick={() => runMutation.mutate({ dryRun: true })}
-          disabled={runMutation.isPending}
+          disabled={runMutation.isPending || !file}
           className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold hover:bg-surface-muted disabled:opacity-60"
         >
-          Validate (Dry Run)
+          Preview
         </button>
         <button
+          type="button"
           onClick={() => runMutation.mutate({ dryRun: false })}
-          disabled={runMutation.isPending}
+          disabled={runMutation.isPending || !cleanPreview}
+          title={cleanPreview ? undefined : "Run a clean Preview first"}
           className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
         >
           Import
         </button>
       </div>
-      {results && (
-        <ul className="mt-3 space-y-1 text-xs">
-          {results.map((row) => (
-            <li key={row.index} className={row.success ? "text-positive" : "text-negative"}>
-              Row {row.index + 1}: {row.success ? "OK" : row.error}
-            </li>
-          ))}
-        </ul>
-      )}
+      {previewRows && <BulkPreviewTable rows={previewRows} />}
+      {committed && <p className="mt-2 text-xs text-positive">Import committed.</p>}
     </Card>
   );
 }

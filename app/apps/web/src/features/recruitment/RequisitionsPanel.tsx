@@ -21,11 +21,22 @@ export function RequisitionsPanel({
   const [title, setTitle] = useState("");
   const [headcount, setHeadcount] = useState("1");
   const [isInternal, setIsInternal] = useState(false);
+  const [showAssessmentConfig, setShowAssessmentConfig] = useState(false);
+  const [assessmentTimeLimitMinutes, setAssessmentTimeLimitMinutes] = useState("");
+  const [assessmentPassingScore, setAssessmentPassingScore] = useState("");
 
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["requisitions"] });
 
   const createMutation = useMutation({
-    mutationFn: () => createRequisition({ code, title, headcount: Number(headcount), isInternal }),
+    mutationFn: () =>
+      createRequisition({
+        code,
+        title,
+        headcount: Number(headcount),
+        isInternal,
+        assessmentTimeLimitMinutes: assessmentTimeLimitMinutes ? Number(assessmentTimeLimitMinutes) : undefined,
+        assessmentPassingScore: assessmentPassingScore ? Number(assessmentPassingScore) : undefined,
+      }),
     onSuccess: (requisition) => {
       invalidate();
       onSelect(requisition.id);
@@ -33,6 +44,9 @@ export function RequisitionsPanel({
       setTitle("");
       setHeadcount("1");
       setIsInternal(false);
+      setAssessmentTimeLimitMinutes("");
+      setAssessmentPassingScore("");
+      setShowAssessmentConfig(false);
     },
   });
 
@@ -82,6 +96,38 @@ export function RequisitionsPanel({
           <input type="checkbox" checked={isInternal} onChange={(e) => setIsInternal(e.target.checked)} />
           Internal Mobility
         </label>
+        <button
+          type="button"
+          onClick={() => setShowAssessmentConfig((v) => !v)}
+          className="pb-2 text-xs font-medium text-primary hover:underline"
+        >
+          {showAssessmentConfig ? "Hide" : "+"} Screening test gate
+        </button>
+        {showAssessmentConfig && (
+          <>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-ink-muted">Time limit (min)</span>
+              <input
+                type="number"
+                min="1"
+                value={assessmentTimeLimitMinutes}
+                onChange={(e) => setAssessmentTimeLimitMinutes(e.target.value)}
+                className="input w-24"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-ink-muted">Passing score (%)</span>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                value={assessmentPassingScore}
+                onChange={(e) => setAssessmentPassingScore(e.target.value)}
+                className="input w-24"
+              />
+            </label>
+          </>
+        )}
         <button
           type="submit"
           disabled={createMutation.isPending}

@@ -12,6 +12,7 @@ import {
 import { ApiError } from "../../lib/api/http";
 import { useAuth } from "../auth/AuthProvider";
 import { AnnouncementCommentThread } from "./AnnouncementCommentThread";
+import { ChannelMessagesPanel } from "./ChannelMessagesPanel";
 import { announcementStatusTone, categoryTone } from "./status-tone";
 
 const ADMIN_ROLES = ["org_admin", "hr_ops"];
@@ -161,6 +162,8 @@ export function AnnouncementsPage() {
           </ul>
         </Card>
       )}
+
+      {isAdmin && <ChannelMessagesPanel />}
     </div>
   );
 }

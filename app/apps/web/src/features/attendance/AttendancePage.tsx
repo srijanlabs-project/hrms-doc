@@ -6,12 +6,16 @@ import { KpiCard } from "../../components/ui/KpiCard";
 import { listMyAttendance, markAttendance } from "../../lib/api/attendance";
 import { getMyFlexPolicy } from "../../lib/api/flex";
 import type { AttendanceDay } from "../../lib/api/types";
+import { useAuth } from "../auth/AuthProvider";
 import { AttendanceMonthCard } from "./AttendanceMonthCard";
 import { FlexHoursCheckIn } from "./FlexHoursCheckIn";
+import { QrCheckInBox } from "./QrCheckInBox";
+import { QrTokenAdminPanel } from "./QrTokenAdminPanel";
 import { TeamAttendanceCard } from "./TeamAttendanceCard";
 import { attendanceStatusTone } from "./status-tone";
 
 const MARK_STATUSES = ["Present", "Absent", "HalfDay"] as const;
+const ADMIN_ROLES = ["org_admin", "hr_ops"];
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -28,10 +32,14 @@ function buildMonthGrid(year: number, month: number): (Date | null)[] {
 
 /**
  * T-008 Calendar & Attendance Workspace -> self-service month view, v1 slice
- * of docs/08-submodule-specifications/07-workforce-management/01-attendance.md
- * (manual mark only, no punch/shift/geofence data — see AttendanceService).
+ * of docs/08-submodule-specifications/07-workforce-management/01-attendance.md.
+ * Two capture channels: manual self-mark, and QR check-in against an
+ * admin-managed kiosk token (see AttendanceService.checkInViaQr) — no
+ * shift/geofence data yet.
  */
 export function AttendancePage() {
+  const { user } = useAuth();
+  const isAdmin = ADMIN_ROLES.some((role) => user?.roles.includes(role));
   const queryClient = useQueryClient();
   const [cursor, setCursor] = useState(() => new Date());
   const today = todayIso();
@@ -102,6 +110,7 @@ export function AttendancePage() {
             flexCompliant={byDate.get(today)?.flexCompliant}
           />
         )}
+        <QrCheckInBox />
         <div className="flex flex-wrap gap-2">
           {MARK_STATUSES.map((status) => (
             <button
@@ -130,6 +139,8 @@ export function AttendancePage() {
       />
 
       <TeamAttendanceCard date={today} />
+
+      {isAdmin && <QrTokenAdminPanel />}
     </div>
   );
 }

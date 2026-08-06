@@ -7,12 +7,21 @@ import {
   applySalaryRevision,
   approveSalaryRevision,
   getIdentityFinance,
+  listInvestmentDeclarations,
   listSalaryRevisions,
   proposeSalaryRevision,
   rejectSalaryRevision,
+  requestBankAccountChange,
   revealSensitiveField,
+  upsertInvestmentDeclaration,
   upsertTaxProfile,
 } from "../../lib/api/people-extras";
+
+function currentFinancialYear(): string {
+  const now = new Date();
+  const startYear = now.getUTCMonth() >= 3 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
+  return `${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}`;
+}
 
 function statusTone(status: string) {
   if (status === "Applied") return "positive" as const;
@@ -37,8 +46,21 @@ export function CompensationTab({ employeeId, isAdmin }: { employeeId: string; i
 
   const [panNumber, setPanNumber] = useState("");
 
+  const financialYear = currentFinancialYear();
+  const declarations = useQuery({
+    queryKey: ["investment-declarations", employeeId],
+    queryFn: () => listInvestmentDeclarations(employeeId),
+  });
+  const currentDeclaration = declarations.data?.find((d) => d.financialYear === financialYear);
+  const [section80C, setSection80C] = useState("");
+  const [section80D, setSection80D] = useState("");
+  const [section80G, setSection80G] = useState("");
+  const [rentPaidMonthly, setRentPaidMonthly] = useState("");
+  const [isMetroCity, setIsMetroCity] = useState(false);
+
   const invalidateRevisions = () => queryClient.invalidateQueries({ queryKey: ["salary-revisions", employeeId] });
   const invalidateFinance = () => queryClient.invalidateQueries({ queryKey: ["identity-finance", employeeId] });
+  const invalidateDeclarations = () => queryClient.invalidateQueries({ queryKey: ["investment-declarations", employeeId] });
 
   const proposeMutation = useMutation({
     mutationFn: () => proposeSalaryRevision(employeeId, { proposedMonthlyBasic: Number(proposedMonthlyBasic), effectiveDate, reason: reason || undefined }),
@@ -69,9 +91,33 @@ export function CompensationTab({ employeeId, isAdmin }: { employeeId: string; i
     },
   });
 
+  const [changeRequestSubmitted, setChangeRequestSubmitted] = useState(false);
+  const bankChangeRequestMutation = useMutation({
+    mutationFn: () => requestBankAccountChange(employeeId, { accountHolderName, accountNumber, bankName }),
+    onSuccess: () => {
+      setAccountHolderName("");
+      setAccountNumber("");
+      setBankName("");
+      setChangeRequestSubmitted(true);
+    },
+  });
+
   const taxMutation = useMutation({
     mutationFn: () => upsertTaxProfile(employeeId, { panNumber }),
     onSuccess: invalidateFinance,
+  });
+
+  const declarationMutation = useMutation({
+    mutationFn: () =>
+      upsertInvestmentDeclaration(employeeId, {
+        financialYear,
+        section80C: section80C ? Number(section80C) : undefined,
+        section80D: section80D ? Number(section80D) : undefined,
+        section80G: section80G ? Number(section80G) : undefined,
+        rentPaidMonthly: rentPaidMonthly ? Number(rentPaidMonthly) : undefined,
+        isMetroCity,
+      }),
+    onSuccess: invalidateDeclarations,
   });
 
   return (
@@ -160,7 +206,22 @@ export function CompensationTab({ employeeId, isAdmin }: { employeeId: string; i
           <button type="submit" className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold hover:bg-surface-hover">
             Add Account
           </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => bankChangeRequestMutation.mutate()}
+              className="rounded-lg border border-dashed border-border px-3 py-1.5 text-xs font-semibold text-ink-muted hover:bg-surface-hover"
+              title="Requires a different admin to approve before it takes effect"
+            >
+              Request Change (Maker-Checker)
+            </button>
+          )}
         </form>
+        {changeRequestSubmitted && (
+          <p className="mb-3 rounded-lg bg-info-soft px-3 py-2 text-xs text-info">
+            Change request submitted — a different admin must approve it before it takes effect.
+          </p>
+        )}
         <ul className="space-y-1">
           {identityFinance.data?.bankAccounts.map((b) => (
             <li key={b.id} className="rounded-lg border border-border p-2 text-sm">
@@ -196,6 +257,69 @@ export function CompensationTab({ employeeId, isAdmin }: { employeeId: string; i
           />
           <button type="submit" className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold hover:bg-surface-hover">
             Save
+          </button>
+        </form>
+      </Card>
+
+      <Card title={`Investment Declaration (FY ${financialYear})`}>
+        {currentDeclaration && (
+          <p className="mb-3 text-xs text-ink-faint">
+            Status: <Badge tone={currentDeclaration.status === "Verified" ? "positive" : "warning"}>{currentDeclaration.status}</Badge>
+          </p>
+        )}
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            declarationMutation.mutate();
+          }}
+        >
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-ink-muted">Section 80C (₹)</span>
+            <input
+              type="number"
+              defaultValue={currentDeclaration?.section80C ?? ""}
+              onChange={(e) => setSection80C(e.target.value)}
+              className="input w-32"
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-ink-muted">Section 80D (₹)</span>
+            <input
+              type="number"
+              defaultValue={currentDeclaration?.section80D ?? ""}
+              onChange={(e) => setSection80D(e.target.value)}
+              className="input w-32"
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-ink-muted">Section 80G (₹)</span>
+            <input
+              type="number"
+              defaultValue={currentDeclaration?.section80G ?? ""}
+              onChange={(e) => setSection80G(e.target.value)}
+              className="input w-32"
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-ink-muted">Rent Paid / Month (₹)</span>
+            <input
+              type="number"
+              defaultValue={currentDeclaration?.rentPaidMonthly ?? ""}
+              onChange={(e) => setRentPaidMonthly(e.target.value)}
+              className="input w-36"
+            />
+          </label>
+          <label className="flex items-center gap-2 pb-2 text-sm">
+            <input
+              type="checkbox"
+              defaultChecked={currentDeclaration?.isMetroCity ?? false}
+              onChange={(e) => setIsMetroCity(e.target.checked)}
+            />
+            Metro city
+          </label>
+          <button type="submit" className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold hover:bg-surface-hover">
+            Save Declaration
           </button>
         </form>
       </Card>

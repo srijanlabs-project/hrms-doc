@@ -42,10 +42,12 @@ export function NewExpenseClaimForm() {
   });
 
   const errorMessage = createMutation.error instanceof ApiError ? createMutation.error.message : undefined;
+  const policyWarning = createMutation.data?.warning;
 
   return (
     <Card title="New Claim">
       {errorMessage && <p className="mb-2 rounded-lg bg-negative-soft px-3 py-2 text-negative">{errorMessage}</p>}
+      {policyWarning && <p className="mb-2 rounded-lg bg-warning-soft px-3 py-2 text-warning">{policyWarning}</p>}
       <form
         className="flex flex-wrap items-end gap-2"
         onSubmit={(e) => {

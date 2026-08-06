@@ -1,7 +1,9 @@
 import { apiRequest } from "./http";
 import type {
   BackgroundBundle,
+  BankAccountChangeRequest,
   CareerBundle,
+  CreateBankAccountChangeRequestInput,
   CreateBankAccountInput,
   CreateCertificationInput,
   CreateContractRenewalInput,
@@ -16,10 +18,12 @@ import type {
   CreateSkillInput,
   DecideProbationInput,
   IdentityFinanceBundle,
+  InvestmentDeclaration,
   MedicalField,
   PersonalDetailBundle,
   SalaryRevision,
   TimelineEvent,
+  UpsertInvestmentDeclarationInput,
   UpsertPersonalDetailInput,
   UpsertTaxProfileInput,
 } from "./types";
@@ -59,6 +63,24 @@ export function addBankAccount(employeeId: string, input: CreateBankAccountInput
 }
 export function upsertTaxProfile(employeeId: string, input: UpsertTaxProfileInput) {
   return apiRequest(`${base(employeeId)}/tax-profile`, { method: "PUT", body: JSON.stringify(input) });
+}
+export function listInvestmentDeclarations(employeeId: string): Promise<InvestmentDeclaration[]> {
+  return apiRequest<InvestmentDeclaration[]>(`${base(employeeId)}/investment-declarations`);
+}
+export function upsertInvestmentDeclaration(employeeId: string, input: UpsertInvestmentDeclarationInput) {
+  return apiRequest(`${base(employeeId)}/investment-declarations`, { method: "PUT", body: JSON.stringify(input) });
+}
+export function requestBankAccountChange(employeeId: string, input: CreateBankAccountChangeRequestInput) {
+  return apiRequest(`${base(employeeId)}/bank-account-change-requests`, { method: "POST", body: JSON.stringify(input) });
+}
+export function listPendingBankAccountChangeRequests(): Promise<BankAccountChangeRequest[]> {
+  return apiRequest<BankAccountChangeRequest[]>("/people/bank-account-change-requests/pending");
+}
+export function approveBankAccountChangeRequest(id: string, note?: string) {
+  return apiRequest(`/people/bank-account-change-requests/${id}/approve`, { method: "POST", body: JSON.stringify({ note }) });
+}
+export function rejectBankAccountChangeRequest(id: string, note?: string) {
+  return apiRequest(`/people/bank-account-change-requests/${id}/reject`, { method: "POST", body: JSON.stringify({ note }) });
 }
 export function revealSensitiveField(
   employeeId: string,
@@ -104,6 +126,25 @@ export function createContractRenewal(employeeId: string, input: CreateContractR
 }
 export function addEmployeeDocument(employeeId: string, input: CreateEmployeeDocumentInput) {
   return apiRequest(`${base(employeeId)}/documents`, { method: "POST", body: JSON.stringify(input) });
+}
+
+/** "Legal hold + granular per-document access tiering" catalog gap closure. */
+export function setDocumentAccessTier(employeeId: string, documentId: string, accessTier: string) {
+  return apiRequest(`${base(employeeId)}/documents/${documentId}/access-tier`, {
+    method: "POST",
+    body: JSON.stringify({ accessTier }),
+  });
+}
+
+export function placeLegalHold(employeeId: string, documentId: string, reason: string) {
+  return apiRequest(`${base(employeeId)}/documents/${documentId}/legal-hold`, {
+    method: "POST",
+    body: JSON.stringify({ reason }),
+  });
+}
+
+export function releaseLegalHold(employeeId: string, documentId: string) {
+  return apiRequest(`${base(employeeId)}/documents/${documentId}/legal-hold/release`, { method: "POST" });
 }
 
 export function listSalaryRevisions(employeeId: string): Promise<SalaryRevision[]> {

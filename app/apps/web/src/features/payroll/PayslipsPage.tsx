@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Card } from "../../components/ui/Card";
 import { KpiCard } from "../../components/ui/KpiCard";
-import { listMyPayslips } from "../../lib/api/payroll";
+import { listMyPayslips, payslipPdfUrl } from "../../lib/api/payroll";
 import type { Payslip } from "../../lib/api/types";
 import { IncentiveBonusPanel } from "./IncentiveBonusPanel";
 import { LoanAdvancePanel } from "./LoanAdvancePanel";
@@ -31,6 +31,14 @@ function PayslipDetail({ payslip }: { payslip: Payslip }) {
   return (
     <Card
       title={`${MONTH_NAMES[payslip.payrollRun.periodMonth - 1]} ${payslip.payrollRun.periodYear}`}
+      action={
+        <a
+          href={payslipPdfUrl(payslip.payrollRun.periodYear, payslip.payrollRun.periodMonth)}
+          className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold hover:bg-surface-hover"
+        >
+          Download PDF
+        </a>
+      }
     >
       <dl className="divide-y divide-border text-sm">
         {rows.map(([label, value]) => (

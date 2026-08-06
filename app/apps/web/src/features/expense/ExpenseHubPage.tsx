@@ -11,6 +11,8 @@ import {
   rejectExpenseClaim,
 } from "../../lib/api/expense";
 import { ClaimRow } from "./ClaimRow";
+import { CorporateCardPanel } from "./CorporateCardPanel";
+import { ExpensePolicyAdminPanel } from "./ExpensePolicyAdminPanel";
 import { NewExpenseClaimForm } from "./NewExpenseClaimForm";
 import { PerDiemPanel } from "./PerDiemPanel";
 
@@ -85,6 +87,9 @@ export function ExpenseHubPage() {
         <p className="text-ink-muted">Claim daily allowances against configured per diem policies.</p>
       </header>
       <PerDiemPanel />
+
+      {isAdmin && <ExpensePolicyAdminPanel />}
+      {isAdmin && <CorporateCardPanel />}
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { Card } from "../../components/ui/Card";
 import { createObligation, generateNow, listObligations } from "../../lib/api/compliance";
 import { ApiError } from "../../lib/api/http";
 
-const CATEGORIES = ["PF", "ESIC", "TDS", "PT", "Custom"] as const;
+const CATEGORIES = ["PF", "ESIC", "TDS", "PT", "ShopsAndEstablishment", "Factory", "CountrySpecific", "Custom"] as const;
 
 /** Admin-only: monthly statutory obligation catalog. 05-compliance-calendar.md v1 slice. */
 export function ComplianceObligationsPanel() {

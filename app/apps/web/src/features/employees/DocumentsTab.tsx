@@ -3,16 +3,46 @@ import { useRef, useState } from "react";
 import { Badge } from "../../components/ui/Badge";
 import { Card } from "../../components/ui/Card";
 import { fileDownloadUrl, uploadFile } from "../../lib/api/files";
-import { addEmployeeDocument, addIdentityDocument, getCareer, getIdentityFinance, revealSensitiveField } from "../../lib/api/people-extras";
+import {
+  addEmployeeDocument,
+  addIdentityDocument,
+  getCareer,
+  getIdentityFinance,
+  placeLegalHold,
+  releaseLegalHold,
+  revealSensitiveField,
+  setDocumentAccessTier,
+} from "../../lib/api/people-extras";
+import { useAuth } from "../auth/AuthProvider";
 
 const DOCUMENT_TYPES = ["OfferLetter", "Payslip", "Certificate", "IdProof", "Contract", "Other"];
 const IDENTITY_TYPES = ["PAN", "Aadhaar", "Passport", "DrivingLicense", "VoterID", "NationalID", "Visa", "Other"];
+const ACCESS_TIERS = ["Standard", "Restricted", "Confidential"] as const;
+const ADMIN_ROLES = ["org_admin", "hr_ops"];
 
 /** Consolidates employee documents and national identity/passport/visa/driving-license records, both backed by the File Storage engine. No digital-signature capability. */
 export function DocumentsTab({ employeeId }: { employeeId: string }) {
+  const { user } = useAuth();
+  const isAdmin = ADMIN_ROLES.some((role) => user?.roles.includes(role));
   const queryClient = useQueryClient();
   const career = useQuery({ queryKey: ["career", employeeId], queryFn: () => getCareer(employeeId) });
   const identityFinance = useQuery({ queryKey: ["identity-finance", employeeId], queryFn: () => getIdentityFinance(employeeId) });
+
+  const invalidateCareer = () => void queryClient.invalidateQueries({ queryKey: ["career", employeeId] });
+  const accessTierMutation = useMutation({
+    mutationFn: ({ documentId, accessTier }: { documentId: string; accessTier: string }) =>
+      setDocumentAccessTier(employeeId, documentId, accessTier),
+    onSuccess: invalidateCareer,
+  });
+  const [holdReason, setHoldReason] = useState<Record<string, string>>({});
+  const placeHoldMutation = useMutation({
+    mutationFn: ({ documentId, reason }: { documentId: string; reason: string }) => placeLegalHold(employeeId, documentId, reason),
+    onSuccess: invalidateCareer,
+  });
+  const releaseHoldMutation = useMutation({
+    mutationFn: (documentId: string) => releaseLegalHold(employeeId, documentId),
+    onSuccess: invalidateCareer,
+  });
 
   const [documentType, setDocumentType] = useState("Certificate");
   const [title, setTitle] = useState("");
@@ -89,20 +119,69 @@ export function DocumentsTab({ employeeId }: { employeeId: string }) {
           </button>
         </form>
         <ul className="space-y-1">
-          {career.data?.documents.map((d) => (
-            <li key={d.id} className="rounded-lg border border-border p-2 text-sm">
-              <span className="font-medium">{d.title}</span> <Badge tone="neutral">{d.documentType}</Badge>{" "}
-              <Badge tone="positive">{d.status}</Badge>
-              {d.file && (
-                <>
-                  {" · "}
-                  <a href={fileDownloadUrl(d.file.id)} target="_blank" rel="noreferrer" className="text-primary hover:underline">
-                    {d.file.originalName}
-                  </a>
-                </>
-              )}
-            </li>
-          ))}
+          {career.data?.documents.map((d) => {
+            const held = d.legalHold && !d.legalHold.releasedAt;
+            return (
+              <li key={d.id} className="rounded-lg border border-border p-2 text-sm">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-medium">{d.title}</span> <Badge tone="neutral">{d.documentType}</Badge>{" "}
+                  <Badge tone="positive">{d.status}</Badge>
+                  <Badge tone={d.accessTier === "Confidential" ? "negative" : d.accessTier === "Restricted" ? "warning" : "neutral"}>
+                    {d.accessTier}
+                  </Badge>
+                  {held && <Badge tone="negative">Legal Hold</Badge>}
+                  {d.file && (
+                    <>
+                      <a href={fileDownloadUrl(d.file.id)} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                        {d.file.originalName}
+                      </a>
+                    </>
+                  )}
+                </div>
+                {isAdmin && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <select
+                      value={d.accessTier}
+                      onChange={(e) => accessTierMutation.mutate({ documentId: d.id, accessTier: e.target.value })}
+                      className="input h-7 py-0 text-xs"
+                    >
+                      {ACCESS_TIERS.map((tier) => (
+                        <option key={tier} value={tier}>
+                          {tier}
+                        </option>
+                      ))}
+                    </select>
+                    {held ? (
+                      <button
+                        type="button"
+                        onClick={() => releaseHoldMutation.mutate(d.id)}
+                        className="rounded-lg border border-border px-2 py-1 text-xs hover:bg-surface-hover"
+                      >
+                        Release Hold
+                      </button>
+                    ) : (
+                      <>
+                        <input
+                          placeholder="Hold reason"
+                          value={holdReason[d.id] ?? ""}
+                          onChange={(e) => setHoldReason((prev) => ({ ...prev, [d.id]: e.target.value }))}
+                          className="input h-7 w-40 py-0 text-xs"
+                        />
+                        <button
+                          type="button"
+                          disabled={!holdReason[d.id]}
+                          onClick={() => placeHoldMutation.mutate({ documentId: d.id, reason: holdReason[d.id] })}
+                          className="rounded-lg border border-border px-2 py-1 text-xs hover:bg-surface-hover disabled:opacity-50"
+                        >
+                          Place Legal Hold
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
           {career.data?.documents.length === 0 && <p className="text-xs text-ink-faint">No documents uploaded.</p>}
         </ul>
       </Card>

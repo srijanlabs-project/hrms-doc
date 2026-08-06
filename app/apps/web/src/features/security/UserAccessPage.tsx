@@ -13,6 +13,7 @@ import {
   type ProvisionResult,
 } from "../../lib/api/user-access";
 import { useAuth } from "../auth/AuthProvider";
+import { BankAccountChangeRequestPanel } from "./BankAccountChangeRequestPanel";
 import { UserAccessRow } from "./UserAccessRow";
 
 const ADMIN_ROLES = ["org_admin", "hr_ops"];
@@ -132,6 +133,8 @@ export function UserAccessPage() {
           {data.length === 0 && <p className="text-ink-muted">No employees yet.</p>}
         </ul>
       </Card>
+
+      <BankAccountChangeRequestPanel />
     </div>
   );
 }

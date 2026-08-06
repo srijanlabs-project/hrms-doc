@@ -1,4 +1,5 @@
 import { apiRequest } from "./http";
+import type { CreateDisasterRecoveryPlanInput, CreateReleaseRecordInput, DisasterRecoveryPlan, ReleaseRecord } from "./types";
 
 export interface BackupRecord {
   id: string;
@@ -42,4 +43,33 @@ export async function getSystemHealth(): Promise<SystemHealth> {
   const res = await fetch("/api/v1/health");
   const body = (await res.json()) as { data: SystemHealth };
   return body.data;
+}
+
+export function createReleaseRecord(input: CreateReleaseRecordInput): Promise<ReleaseRecord> {
+  return apiRequest<ReleaseRecord>("/ops/releases", { method: "POST", body: JSON.stringify(input) });
+}
+
+export function listReleaseRecords(): Promise<ReleaseRecord[]> {
+  return apiRequest<ReleaseRecord[]>("/ops/releases");
+}
+
+export function rollbackReleaseRecord(id: string): Promise<ReleaseRecord> {
+  return apiRequest<ReleaseRecord>(`/ops/releases/${id}/rollback`, { method: "POST" });
+}
+
+/** "Disaster-recovery readiness" catalog gap closure. */
+export function createDisasterRecoveryPlan(input: CreateDisasterRecoveryPlanInput): Promise<DisasterRecoveryPlan> {
+  return apiRequest<DisasterRecoveryPlan>("/ops/disaster-recovery-plans", { method: "POST", body: JSON.stringify(input) });
+}
+
+export function listDisasterRecoveryPlans(): Promise<DisasterRecoveryPlan[]> {
+  return apiRequest<DisasterRecoveryPlan[]>("/ops/disaster-recovery-plans");
+}
+
+export function activateDisasterRecoveryPlan(id: string): Promise<DisasterRecoveryPlan> {
+  return apiRequest<DisasterRecoveryPlan>(`/ops/disaster-recovery-plans/${id}/activate`, { method: "POST" });
+}
+
+export function recordDisasterRecoveryTest(id: string): Promise<DisasterRecoveryPlan> {
+  return apiRequest<DisasterRecoveryPlan>(`/ops/disaster-recovery-plans/${id}/record-test`, { method: "POST" });
 }

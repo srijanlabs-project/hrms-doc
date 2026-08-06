@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useAuth } from "../auth/AuthProvider";
 import { CompensationPanel } from "./CompensationPanel";
+import { CtcComponentCatalogPanel } from "./CtcComponentCatalogPanel";
+import { CtcStructureTemplatePanel } from "./CtcStructureTemplatePanel";
 import { FnfPanel } from "./FnfPanel";
 import { IncentiveBonusPanel } from "./IncentiveBonusPanel";
 import { LoanAdvancePanel } from "./LoanAdvancePanel";
@@ -39,6 +41,8 @@ export function PayrollWorkspacePage() {
       </header>
 
       <CompensationPanel />
+      <CtcComponentCatalogPanel />
+      <CtcStructureTemplatePanel />
 
       <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
         <PayrollRunsPanel selectedRunId={selectedRunId} onSelect={setSelectedRunId} />
