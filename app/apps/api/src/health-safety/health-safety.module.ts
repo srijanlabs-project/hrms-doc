@@ -7,6 +7,9 @@ import { EmergencyResponseContactService } from "./emergency-contact/emergency-r
 import { HealthRecordController } from "./health-record/health-record.controller";
 import { HealthRecordRepository } from "./health-record/health-record.repository";
 import { HealthRecordService } from "./health-record/health-record.service";
+import { PpeIssuanceController } from "./ppe-issuance/ppe-issuance.controller";
+import { PpeIssuanceRepository } from "./ppe-issuance/ppe-issuance.repository";
+import { PpeIssuanceService } from "./ppe-issuance/ppe-issuance.service";
 import { SafetyAssessmentController } from "./safety-assessment/safety-assessment.controller";
 import { SafetyAssessmentRepository } from "./safety-assessment/safety-assessment.repository";
 import { SafetyAssessmentService } from "./safety-assessment/safety-assessment.service";
@@ -20,11 +23,11 @@ import { SafetyIncidentService } from "./safety-incident/safety-incident.service
  * reporting (real 4-state machine, collapsed from spec's 5), safety
  * assessments (type-tagged Audit|RiskAssessment|Drill), health records
  * (type-tagged, mirrors CertificationRecord), and an admin-managed
- * emergency-response directory. Wellness programs/EAP, ergonomic
+ * emergency-response directory, and a PPE issuance log (type-tagged,
+ * per-employee, admin-managed). Wellness programs/EAP, ergonomic
  * assessments, and any real alert-broadcast channel stay deliberately
  * deferred — no vendor/hardware integration in this environment to justify
- * them. PPE tracking reuses Asset Management's category field (see
- * asset/dto/create-asset.dto.ts) rather than a new entity.
+ * them.
  */
 @Module({
   imports: [AuthModule, PeopleModule],
@@ -33,6 +36,7 @@ import { SafetyIncidentService } from "./safety-incident/safety-incident.service
     SafetyAssessmentController,
     HealthRecordController,
     EmergencyResponseContactController,
+    PpeIssuanceController,
   ],
   providers: [
     SafetyIncidentRepository,
@@ -43,6 +47,8 @@ import { SafetyIncidentService } from "./safety-incident/safety-incident.service
     HealthRecordService,
     EmergencyResponseContactRepository,
     EmergencyResponseContactService,
+    PpeIssuanceRepository,
+    PpeIssuanceService,
   ],
 })
 export class HealthSafetyModule {}

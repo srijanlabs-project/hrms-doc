@@ -21,6 +21,11 @@ export class CandidateRepository {
     return this.prisma.withTenant(tenantId, (tx) => tx.candidate.findFirst({ where: { id, tenantId } }));
   }
 
+  /** "Candidate/career portal" gap closure — a returning external applicant is looked up by email before creating a new row. */
+  findByEmail(tenantId: string, email: string): Promise<Candidate | null> {
+    return this.prisma.withTenant(tenantId, (tx) => tx.candidate.findFirst({ where: { tenantId, email } }));
+  }
+
   /** Employee Referrals "my referrals" list, with each candidate's applications rolled up. */
   findReferredByEmployee(tenantId: string, employeeId: string) {
     return this.prisma.withTenant(tenantId, (tx) =>

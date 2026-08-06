@@ -146,6 +146,83 @@ describe("computeGrossToNet", () => {
     expect(result.esicEmployee).toBe(0);
     expect(result.esicEmployer).toBe(0);
   });
+
+  describe("CTC structuring backward compatibility", () => {
+    it("ignores an empty ctcComponents array and falls back to the flat monthlyBasic formula", () => {
+      const flat = computeGrossToNet({ monthlyBasic: 30_000, payableDays: 30, totalWorkingDays: 30 });
+      const withEmptyArray = computeGrossToNet({
+        monthlyBasic: 30_000,
+        payableDays: 30,
+        totalWorkingDays: 30,
+        ctcComponents: [],
+      });
+      expect(withEmptyArray).toEqual(flat);
+    });
+
+    it("reproduces the hardcoded 40%-of-Basic HRA formula exactly when components mirror it", () => {
+      const flat = computeGrossToNet({ monthlyBasic: 30_000, payableDays: 30, totalWorkingDays: 30 });
+      const withCtc = computeGrossToNet({
+        monthlyBasic: 30_000,
+        payableDays: 30,
+        totalWorkingDays: 30,
+        ctcComponents: [
+          { code: "BASIC", amount: 30_000 },
+          { code: "HRA", amount: 12_000 }, // 40% of 30,000, same as HRA_RATE
+        ],
+      });
+      expect(withCtc.basic).toBe(flat.basic);
+      expect(withCtc.hra).toBe(flat.hra);
+      expect(withCtc.grossEarnings).toBe(flat.grossEarnings);
+      expect(withCtc.netPay).toBe(flat.netPay);
+    });
+
+    it("uses the real component amounts instead of the hardcoded 40% once a CTC structure is set", () => {
+      const result = computeGrossToNet({
+        monthlyBasic: 40_000,
+        payableDays: 30,
+        totalWorkingDays: 30,
+        ctcComponents: [
+          { code: "BASIC", amount: 40_000 },
+          { code: "HRA", amount: 16_000 }, // still 40%, kept simple
+          { code: "LTA", amount: 2_000 },
+          { code: "CONVEYANCE", amount: 1_600 },
+          { code: "MEDICAL", amount: 1_250 },
+          { code: "SPECIAL_ALLOWANCE", amount: 3_000 },
+        ],
+      });
+      expect(result.basic).toBe(40_000);
+      expect(result.hra).toBe(16_000);
+      // specialAllowance carries every non-Basic/HRA CTC component summed together
+      expect(result.specialAllowance).toBe(2_000 + 1_600 + 1_250 + 3_000);
+      expect(result.grossEarnings).toBe(40_000 + 16_000 + 2_000 + 1_600 + 1_250 + 3_000);
+    });
+
+    it("prorates every CTC component for loss-of-pay days, same as the flat path prorates Basic/HRA", () => {
+      const full = computeGrossToNet({
+        monthlyBasic: 30_000,
+        payableDays: 30,
+        totalWorkingDays: 30,
+        ctcComponents: [
+          { code: "BASIC", amount: 30_000 },
+          { code: "HRA", amount: 12_000 },
+          { code: "LTA", amount: 2_000 },
+        ],
+      });
+      const halfAbsent = computeGrossToNet({
+        monthlyBasic: 30_000,
+        payableDays: 15,
+        totalWorkingDays: 30,
+        ctcComponents: [
+          { code: "BASIC", amount: 30_000 },
+          { code: "HRA", amount: 12_000 },
+          { code: "LTA", amount: 2_000 },
+        ],
+      });
+      expect(halfAbsent.basic).toBeCloseTo(full.basic / 2, 2);
+      expect(halfAbsent.hra).toBeCloseTo(full.hra / 2, 2);
+      expect(halfAbsent.specialAllowance).toBeCloseTo(full.specialAllowance / 2, 2);
+    });
+  });
 });
 
 function round(value: number): number {

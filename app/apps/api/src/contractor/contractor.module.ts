@@ -1,6 +1,9 @@
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module";
 import { NotificationsModule } from "../notifications/notifications.module";
+import { ContractorPaymentController } from "./payment/contractor-payment.controller";
+import { ContractorPaymentRepository } from "./payment/contractor-payment.repository";
+import { ContractorPaymentService } from "./payment/contractor-payment.service";
 import { VendorController } from "./vendor/vendor.controller";
 import { VendorRepository } from "./vendor/vendor.repository";
 import { VendorService } from "./vendor/vendor.service";
@@ -19,7 +22,14 @@ import { WorkerService } from "./worker/worker.service";
  */
 @Module({
   imports: [AuthModule, NotificationsModule],
-  controllers: [VendorController, WorkerController],
-  providers: [VendorService, VendorRepository, WorkerService, WorkerRepository],
+  controllers: [VendorController, WorkerController, ContractorPaymentController],
+  providers: [
+    VendorService,
+    VendorRepository,
+    WorkerService,
+    WorkerRepository,
+    ContractorPaymentService,
+    ContractorPaymentRepository,
+  ],
 })
 export class ContractorModule {}

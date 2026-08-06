@@ -69,7 +69,61 @@ export class SuccessionService {
   async listRoles(activeOnly = true) {
     const { tenantId } = this.requireAuthenticated();
     const roles = await this.repository.findRoles(tenantId, activeOnly);
-    return roles.map((role) => ({ ...role, hasReadyCoverage: hasReadyCoverage(role.successors) }));
+    return roles.map((role) => {
+      const covered = hasReadyCoverage(role.successors);
+      return { ...role, hasReadyCoverage: covered, riskLevel: computeRiskLevel(role.criticalityTier, covered) };
+    });
+  }
+
+  async createReviewCycle(dto: { name: string; periodLabel: string }) {
+    const { tenantId, userId } = this.requireAuthenticated();
+    return this.repository.createReviewCycle(tenantId, { ...dto, createdByUserId: userId });
+  }
+
+  async listReviewCycles() {
+    const { tenantId } = this.requireAuthenticated();
+    return this.repository.findReviewCycles(tenantId);
+  }
+
+  async finalizeReviewCycle(id: string) {
+    const { tenantId } = this.requireAuthenticated();
+    const cycle = await this.repository.findReviewCycleById(tenantId, id);
+    if (!cycle) {
+      throw new NotFoundAppError("OBJ-SUCCESSION-REVIEW-CYCLE", "Succession review cycle not found.");
+    }
+    if (cycle.status !== "Open") {
+      throw stateConflict("This review cycle is already finalized.", cycle.status);
+    }
+    return this.repository.finalizeReviewCycle(tenantId, id);
+  }
+
+  async assignRoleToReviewCycle(roleId: string, reviewCycleId: string) {
+    const { tenantId } = this.requireAuthenticated();
+    await this.findRoleOrThrow(tenantId, roleId);
+    const cycle = await this.repository.findReviewCycleById(tenantId, reviewCycleId);
+    if (!cycle) {
+      throw new NotFoundAppError("OBJ-SUCCESSION-REVIEW-CYCLE", "Succession review cycle not found.");
+    }
+    return this.repository.assignRoleToReviewCycle(tenantId, roleId, reviewCycleId);
+  }
+
+  /**
+   * "Bench strength" catalog gap closure — a computed coverage ratio over
+   * the existing critical-role/successor data (listRoles already computes
+   * hasReadyCoverage per role), not a new stored metric. coveragePct is the
+   * share of active critical roles with at least a ReadyNow or emergency
+   * successor identified.
+   */
+  async getBenchStrength() {
+    const roles = await this.listRoles(true);
+    const coveredCount = roles.filter((r) => r.hasReadyCoverage).length;
+    const coveragePct = roles.length > 0 ? Math.round((coveredCount / roles.length) * 100) : 0;
+    return {
+      totalCriticalRoles: roles.length,
+      coveredCount,
+      uncoveredCount: roles.length - coveredCount,
+      coveragePct,
+    };
   }
 
   /**
@@ -191,4 +245,17 @@ export class SuccessionService {
 
 function hasReadyCoverage(successors: Array<{ readiness: string; isEmergency: boolean }>): boolean {
   return successors.some((s) => COVERED_READINESS.includes(s.readiness) || s.isEmergency);
+}
+
+/**
+ * "Succession-plan risk indicators" catalog gap closure — computed at read
+ * time from criticalityTier x coverage gap (no flight-risk/retirement-risk
+ * data source exists in this build, per the module comment above), not a
+ * stored field. A High-criticality role with no ready successor is the
+ * clearest vacancy-risk signal available from existing data.
+ */
+function computeRiskLevel(criticalityTier: string, covered: boolean): "High" | "Medium" | "Low" {
+  if (criticalityTier === "High") return covered ? "Medium" : "High";
+  if (criticalityTier === "Medium") return covered ? "Low" : "Medium";
+  return covered ? "Low" : "Medium";
 }

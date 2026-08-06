@@ -4,12 +4,14 @@ import { PrismaService } from "../../platform/prisma/prisma.service";
 
 export type FeedPostWithDetail = FeedPost & {
   employee: { id: string; legalName: string };
+  file: { id: string; originalName: string; mimeType: string } | null;
   comments: (FeedComment & { employee: { id: string; legalName: string } })[];
   _count: { likes: number };
 };
 
 const includeDetail = {
   employee: { select: { id: true, legalName: true } },
+  file: { select: { id: true, originalName: true, mimeType: true } },
   comments: { include: { employee: { select: { id: true, legalName: true } } }, orderBy: { createdAt: "asc" } },
   _count: { select: { likes: true } },
 } satisfies Prisma.FeedPostInclude;
@@ -19,7 +21,7 @@ const includeDetail = {
 export class FeedRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  createPost(tenantId: string, data: { employeeId: string; body: string; communityId?: string }): Promise<FeedPost> {
+  createPost(tenantId: string, data: { employeeId: string; body: string; communityId?: string; fileId?: string }): Promise<FeedPost> {
     return this.prisma.withTenant(tenantId, (tx) => tx.feedPost.create({ data: { ...data, tenantId } }));
   }
 

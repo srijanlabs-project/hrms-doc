@@ -1,7 +1,10 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put } from "@nestjs/common";
+import { CreateBankAccountChangeRequestDto } from "./dto/create-bank-account-change-request.dto";
 import { CreateBankAccountDto } from "./dto/create-bank-account.dto";
+import { CreateIdentityDocumentChangeRequestDto } from "./dto/create-identity-document-change-request.dto";
 import { CreateIdentityDocumentDto } from "./dto/create-identity-document.dto";
 import { RevealSensitiveFieldDto } from "./dto/reveal-sensitive-field.dto";
+import { UpsertInvestmentDeclarationDto } from "./dto/upsert-investment-declaration.dto";
 import { UpsertTaxProfileDto } from "./dto/upsert-tax-profile.dto";
 import { IdentityFinanceService } from "./identity-finance.service";
 
@@ -41,6 +44,33 @@ export class IdentityFinanceController {
   @HttpCode(200)
   async reveal(@Param("employeeId") employeeId: string, @Body() dto: RevealSensitiveFieldDto) {
     const data = await this.service.reveal(employeeId, dto);
+    return { data };
+  }
+
+  @Get("investment-declarations")
+  async listInvestmentDeclarations(@Param("employeeId") employeeId: string) {
+    const data = await this.service.listInvestmentDeclarations(employeeId);
+    return { data };
+  }
+
+  @Put("investment-declarations")
+  @HttpCode(200)
+  async upsertInvestmentDeclaration(@Param("employeeId") employeeId: string, @Body() dto: UpsertInvestmentDeclarationDto) {
+    const data = await this.service.upsertInvestmentDeclaration(employeeId, dto);
+    return { data };
+  }
+
+  @Post("bank-account-change-requests")
+  @HttpCode(201)
+  async requestBankAccountChange(@Param("employeeId") employeeId: string, @Body() dto: CreateBankAccountChangeRequestDto) {
+    const data = await this.service.requestBankAccountChange(employeeId, dto);
+    return { data };
+  }
+
+  @Post("identity-document-change-requests")
+  @HttpCode(201)
+  async requestIdentityDocumentChange(@Param("employeeId") employeeId: string, @Body() dto: CreateIdentityDocumentChangeRequestDto) {
+    const data = await this.service.requestIdentityDocumentChange(employeeId, dto);
     return { data };
   }
 }

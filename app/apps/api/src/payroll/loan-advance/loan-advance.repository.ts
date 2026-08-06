@@ -34,7 +34,7 @@ export class LoanAdvanceRepository {
   async decide(
     tenantId: string,
     id: string,
-    data: { status: string; outstandingBalance?: number; decisionNote?: string; decidedByUserId: string },
+    data: { status: string; outstandingBalance?: number; interestRatePercent?: number; decisionNote?: string; decidedByUserId: string },
   ): Promise<number> {
     const result = await this.prisma.withTenant(tenantId, (tx) =>
       tx.loanAdvance.updateMany({ where: { id, tenantId, status: "Requested" }, data: { ...data, decidedAt: new Date() } }),
@@ -50,15 +50,17 @@ export class LoanAdvanceRepository {
     );
   }
 
-  /** Commits one installment's worth of repayment on run approval — auto-closes at zero balance. */
-  async applyInstallment(tenantId: string, id: string, newBalance: number): Promise<void> {
+  /** Commits one installment's worth of repayment on run approval — auto-closes at zero balance. interestAccrued (this period's interest) is added to the running totalInterestAccrued for statement purposes. */
+  async applyInstallment(tenantId: string, id: string, newBalance: number, interestAccrued = 0): Promise<void> {
     await this.prisma.withTenant(tenantId, (tx) =>
       tx.loanAdvance.update({
         where: { id },
-        data:
-          newBalance <= 0
+        data: {
+          totalInterestAccrued: { increment: interestAccrued },
+          ...(newBalance <= 0
             ? { outstandingBalance: 0, status: "Closed", closedAt: new Date() }
-            : { outstandingBalance: newBalance },
+            : { outstandingBalance: newBalance }),
+        },
       }),
     );
   }

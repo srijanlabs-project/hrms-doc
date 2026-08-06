@@ -1,7 +1,11 @@
 import { Injectable } from "@nestjs/common";
+import { ApprovalMatrixRunnerService } from "../approval-matrix/approval-matrix-runner.service";
+import { ApprovalInstanceRepository } from "../approval-matrix/instance/approval-instance.repository";
+import { ApprovalMatrixRuleRepository } from "../approval-matrix/rule/approval-matrix-rule.repository";
 import { AuthRepository } from "../auth/auth.repository";
 import { DelegationService } from "../auth/delegation/delegation.service";
 import { NotificationService } from "../notifications/notification.service";
+import { DepartmentBudgetRepository } from "../mss/budget/department-budget.repository";
 import { CurrentEmployeeService } from "../people/current-employee.service";
 import { EmployeeRepository } from "../people/employee/employee.repository";
 import { RequestContextService } from "../platform/context/request-context.service";
@@ -11,11 +15,16 @@ import {
   ForbiddenAppError,
   NotFoundAppError,
 } from "../platform/errors/errors";
+import { violatesSegregationOfDuties } from "../platform/security/segregation-of-duties";
 import { WebhookDispatchService } from "../webhook/webhook.service";
 import { ExpenseClaimRepository } from "./expense-claim.repository";
 import type { CreateExpenseClaimDto } from "./dto/create-expense-claim.dto";
+import { checkCategoryCap } from "./expense-policy/expense-policy-check";
+import { ExpensePolicyRepository } from "./expense-policy/expense-policy.repository";
+import { MileageRateRepository } from "./mileage/mileage-rate.repository";
 
 type Decision = "Approved" | "Rejected";
+const WORKFLOW_TYPE = "ExpenseApproval";
 
 function stateConflict(message: string, currentState: string) {
   return new AppError({
@@ -48,35 +57,133 @@ export class ExpenseClaimService {
     private readonly requestContext: RequestContextService,
     private readonly delegationService: DelegationService,
     private readonly webhookDispatchService: WebhookDispatchService,
+    private readonly approvalMatrixRunner: ApprovalMatrixRunnerService,
+    private readonly approvalInstanceRepository: ApprovalInstanceRepository,
+    private readonly approvalMatrixRuleRepository: ApprovalMatrixRuleRepository,
+    private readonly expensePolicyRepository: ExpensePolicyRepository,
+    private readonly mileageRateRepository: MileageRateRepository,
+    private readonly departmentBudgetRepository: DepartmentBudgetRepository,
   ) {}
 
   async create(dto: CreateExpenseClaimDto) {
     const { tenantId, employee } = await this.currentEmployee.resolve();
 
-    const { approverEmployeeId, approverUserId } = await this.resolveApprover(tenantId, employee.managerId);
+    // "Mileage/fuel rules" catalog gap closure — self-driven vehicle claims
+    // compute `amount` server-side from an active MileageRate, the same
+    // "computed once at submission" convention as PerDiemClaim.computedAmount.
+    // Falls back to the client-submitted amount when no rate is configured
+    // (today's state for every tenant) — never blocks submission.
+    let amount = dto.amount;
+    if (dto.category === "Mileage" && dto.distanceKm && dto.vehicleType) {
+      const rate = await this.mileageRateRepository.findActiveForVehicleType(tenantId, dto.vehicleType);
+      if (rate) {
+        amount = Math.round(dto.distanceKm * rate.ratePerKm * 100) / 100;
+      }
+    }
 
+    // Grade/Designation/Department-scoped category-cap check — warn-only,
+    // never blocks (no live tenant has an ExpensePolicy configured today).
+    const expensePolicy = await this.expensePolicyRepository.findEffective(tenantId, {
+      gradeId: employee.gradeId,
+      designationId: employee.designationId,
+      departmentId: employee.departmentId,
+    });
+    const warning = checkCategoryCap({ category: dto.category, amount }, expensePolicy);
+
+    // Tenants with no configured Approval Matrix rule (every tenant today) fall straight
+    // through to the original single-hop resolveApprover() — zero behavior change.
+    const matchedRule = await this.approvalMatrixRunner.findEffectiveRule(
+      tenantId,
+      WORKFLOW_TYPE,
+      { gradeId: employee.gradeId, designationId: employee.designationId },
+      amount,
+    );
+
+    if (!matchedRule) {
+      const { approverEmployeeId, approverUserId } = await this.resolveApprover(tenantId, employee.managerId);
+
+      const claim = await this.repository.create(tenantId, {
+        employeeId: employee.id,
+        category: dto.category,
+        amount,
+        expenseDate: new Date(dto.expenseDate),
+        merchant: dto.merchant,
+        businessPurpose: dto.businessPurpose,
+        approverId: approverEmployeeId,
+        travelRequestId: dto.travelRequestId,
+        receiptFileId: dto.receiptFileId,
+        distanceKm: dto.distanceKm,
+        vehicleType: dto.vehicleType,
+        gstAmount: dto.gstAmount,
+        gstNumber: dto.gstNumber,
+        policyViolation: warning,
+      });
+
+      if (approverUserId) {
+        await this.notificationService.notify(tenantId, approverUserId, {
+          type: "expense.claim.submitted",
+          title: "New expense claim",
+          body: `${employee.legalName} submitted a ${dto.category} claim for ₹${amount.toLocaleString("en-IN")}.`,
+          linkPath: "/expenses",
+        });
+      }
+
+      return { ...claim, warning };
+    }
+
+    // Matrix-driven: create the claim first (approverId starts null), then resolve the
+    // chain's first step against it as the ApprovalInstance's polymorphic sourceId.
     const claim = await this.repository.create(tenantId, {
       employeeId: employee.id,
       category: dto.category,
-      amount: dto.amount,
+      amount,
       expenseDate: new Date(dto.expenseDate),
       merchant: dto.merchant,
       businessPurpose: dto.businessPurpose,
-      approverId: approverEmployeeId,
+      approverId: null,
       travelRequestId: dto.travelRequestId,
       receiptFileId: dto.receiptFileId,
+      distanceKm: dto.distanceKm,
+      vehicleType: dto.vehicleType,
+      gstAmount: dto.gstAmount,
+      gstNumber: dto.gstNumber,
+      policyViolation: warning,
     });
 
-    if (approverUserId) {
-      await this.notificationService.notify(tenantId, approverUserId, {
-        type: "expense.claim.submitted",
-        title: "New expense claim",
-        body: `${employee.legalName} submitted a ${dto.category} claim for ₹${dto.amount.toLocaleString("en-IN")}.`,
-        linkPath: "/expenses",
-      });
+    const runnerEmployee = { id: employee.id, managerId: employee.managerId, gradeId: employee.gradeId, designationId: employee.designationId };
+    const result = await this.approvalMatrixRunner.startInstance(tenantId, WORKFLOW_TYPE, claim.id, matchedRule, runnerEmployee);
+
+    if (result.finalStatus === "Approved") {
+      // Every step in the matched rule resolved to Skipped — no possible approver.
+      await this.repository.finalizeAuto(tenantId, claim.id, "Approved");
+      return { ...claim, status: "Approved" as const, warning };
     }
 
-    return claim;
+    const currentStep = result.currentStep!;
+    await this.repository.updateApprover(tenantId, claim.id, currentStep.approverEmployeeId);
+
+    if (currentStep.approverUserId) {
+      await this.notificationService.notify(tenantId, currentStep.approverUserId, {
+        type: "expense.claim.submitted",
+        title: "New expense claim",
+        body: `${employee.legalName} submitted a ${dto.category} claim for ₹${amount.toLocaleString("en-IN")}.`,
+        linkPath: "/expenses",
+      });
+    } else if (currentStep.roleName) {
+      const roleUsers = await this.authRepository.findUsersWithAnyRole(tenantId, [currentStep.roleName]);
+      await Promise.all(
+        roleUsers.map((u) =>
+          this.notificationService.notify(tenantId, u.id, {
+            type: "expense.claim.submitted",
+            title: "New expense claim",
+            body: `${employee.legalName} submitted a ${dto.category} claim for ₹${amount.toLocaleString("en-IN")}.`,
+            linkPath: "/expenses",
+          }),
+        ),
+      );
+    }
+
+    return { ...claim, approverId: currentStep.approverEmployeeId, warning };
   }
 
   async listMine() {
@@ -102,15 +209,25 @@ export class ExpenseClaimService {
       throw new NotFoundAppError("OBJ-EXPENSE-CLAIM", "Expense claim not found.");
     }
 
+    const instance = await this.approvalInstanceRepository.findBySource(tenantId, WORKFLOW_TYPE, id);
+    const currentStep = instance?.steps.find((s) => s.stepOrder === instance.currentStepOrder && s.status === "Pending");
+
     const user = await this.authRepository.findUserById(tenantId, userId);
-    const isAssignedApprover = !!user?.employeeId && user.employeeId === claim.approverId;
+    if (violatesSegregationOfDuties(claim.employeeId, user?.employeeId)) {
+      throw new ForbiddenAppError(this.requestContext.correlationId);
+    }
+    const isAssignedApprover = currentStep
+      ? currentStep.stepType !== "Role" && !!user?.employeeId && user.employeeId === currentStep.approverEmployeeId
+      : !!user?.employeeId && user.employeeId === claim.approverId;
+    const isRoleAuthorized = !!currentStep?.roleName && !!user?.roles.includes(currentStep.roleName);
     const isAdminOverride = !!user?.roles.some((role) => role === "org_admin" || role === "hr_ops");
+    const assignedApproverId = currentStep ? currentStep.approverEmployeeId : claim.approverId;
     let isDelegatedApprover = false;
-    if (!isAssignedApprover && !isAdminOverride && claim.approverId) {
-      const approverUser = await this.authRepository.findUserByEmployeeId(tenantId, claim.approverId);
+    if (!isAssignedApprover && !isRoleAuthorized && !isAdminOverride && assignedApproverId) {
+      const approverUser = await this.authRepository.findUserByEmployeeId(tenantId, assignedApproverId);
       isDelegatedApprover = !!approverUser && (await this.delegationService.isDelegated(tenantId, userId, approverUser.id, "ExpenseApproval"));
     }
-    if (!isAssignedApprover && !isAdminOverride && !isDelegatedApprover) {
+    if (!isAssignedApprover && !isRoleAuthorized && !isAdminOverride && !isDelegatedApprover) {
       throw new ForbiddenAppError(this.requestContext.correlationId);
     }
 
@@ -118,27 +235,104 @@ export class ExpenseClaimService {
       throw stateConflict(`This claim is already ${claim.status.toLowerCase()}.`, claim.status);
     }
 
-    await this.repository.decide(tenantId, id, { status: decision, decisionNote: note, decidedByUserId: userId });
+    let finalDecision: Decision = decision;
+    if (instance && currentStep && decision === "Approved") {
+      const rule = await this.approvalMatrixRuleRepository.findById(tenantId, instance.ruleId!);
+      const requester = await this.employeeRepository.findById(tenantId, claim.employeeId);
+      const runnerEmployee = {
+        id: claim.employeeId,
+        managerId: requester?.managerId ?? null,
+        gradeId: requester?.gradeId ?? null,
+        designationId: requester?.designationId ?? null,
+      };
+      const result = await this.approvalMatrixRunner.advanceStep(
+        tenantId,
+        instance.id,
+        currentStep.id,
+        currentStep.stepOrder,
+        rule!,
+        runnerEmployee,
+        userId,
+        note,
+      );
+
+      if (result.finalStatus === "Pending") {
+        await this.repository.updateApprover(tenantId, id, result.currentStep!.approverEmployeeId);
+        const nextStep = result.currentStep!;
+        if (nextStep.approverUserId) {
+          await this.notificationService.notify(tenantId, nextStep.approverUserId, {
+            type: "expense.claim.submitted",
+            title: "Expense claim awaiting your approval",
+            body: `A ${claim.category} claim for ₹${claim.amount.toLocaleString("en-IN")} needs your approval.`,
+            linkPath: "/expenses",
+          });
+        } else if (nextStep.roleName) {
+          const roleUsers = await this.authRepository.findUsersWithAnyRole(tenantId, [nextStep.roleName]);
+          await Promise.all(
+            roleUsers.map((u) =>
+              this.notificationService.notify(tenantId, u.id, {
+                type: "expense.claim.submitted",
+                title: "Expense claim awaiting your approval",
+                body: `A ${claim.category} claim for ₹${claim.amount.toLocaleString("en-IN")} needs your approval.`,
+                linkPath: "/expenses",
+              }),
+            ),
+          );
+        }
+        return this.repository.findById(tenantId, id);
+      }
+      // finalStatus === "Approved" — last step decided, fall through to finalize below.
+    } else if (instance && currentStep && decision === "Rejected") {
+      // One rejection kills the whole chain.
+      await this.approvalInstanceRepository.decideStep(tenantId, currentStep.id, { status: "Rejected", decidedByUserId: userId, decisionNote: note });
+      await this.approvalInstanceRepository.finalizeInstance(tenantId, instance.id, "Rejected");
+    }
+
+    await this.repository.decide(tenantId, id, { status: finalDecision, decisionNote: note, decidedByUserId: userId });
 
     const employeeUser = await this.authRepository.findUserByEmployeeId(tenantId, claim.employeeId);
     if (employeeUser) {
       await this.notificationService.notify(tenantId, employeeUser.id, {
-        type: `expense.claim.${decision.toLowerCase()}`,
-        title: `Expense claim ${decision.toLowerCase()}`,
-        body: `Your ${claim.category} claim for ₹${claim.amount.toLocaleString("en-IN")} was ${decision.toLowerCase()}.`,
+        type: `expense.claim.${finalDecision.toLowerCase()}`,
+        title: `Expense claim ${finalDecision.toLowerCase()}`,
+        body: `Your ${claim.category} claim for ₹${claim.amount.toLocaleString("en-IN")} was ${finalDecision.toLowerCase()}.`,
         linkPath: "/expenses",
       });
     }
 
-    await this.webhookDispatchService.dispatch(tenantId, `expense.claim.${decision.toLowerCase()}`, {
+    await this.webhookDispatchService.dispatch(tenantId, `expense.claim.${finalDecision.toLowerCase()}`, {
       claimId: id,
       employeeId: claim.employeeId,
       category: claim.category,
       amount: claim.amount,
-      status: decision,
+      status: finalDecision,
     });
 
-    return this.repository.findById(tenantId, id);
+    const decided = await this.repository.findById(tenantId, id);
+
+    // "Budget approvals" catalog gap closure — warn-never-block, same
+    // convention as ExpensePolicyCategoryCap: approving this claim still
+    // succeeds even if it pushes the department over its allocated budget,
+    // but the approver now sees that it did.
+    let budgetWarning: string | undefined;
+    if (finalDecision === "Approved") {
+      const requester = await this.employeeRepository.findById(tenantId, claim.employeeId);
+      if (requester?.departmentId) {
+        const periodYear = new Date().getUTCFullYear();
+        const [allocation, spend] = await Promise.all([
+          this.departmentBudgetRepository.findAllocation(tenantId, requester.departmentId, periodYear),
+          this.departmentBudgetRepository.getSpend(tenantId, requester.departmentId, periodYear),
+        ]);
+        if (allocation) {
+          const spentTotal = spend.expenseTotal + spend.perDiemTotal + spend.travelAdvanceTotal;
+          if (spentTotal > allocation.allocatedAmount) {
+            budgetWarning = `Approving this claim brings ${requester.department?.name ?? "this department"}'s ${periodYear} spend to ₹${spentTotal.toLocaleString("en-IN")}, over its ₹${allocation.allocatedAmount.toLocaleString("en-IN")} allocation.`;
+          }
+        }
+      }
+    }
+
+    return { ...decided, budgetWarning };
   }
 
   async cancel(id: string) {
@@ -159,6 +353,21 @@ export class ExpenseClaimService {
     const count = await this.repository.markPaid(tenantId, id);
     if (count === 0) {
       throw stateConflict("Only an Approved claim can be marked as paid.", claim.status);
+    }
+    return this.repository.findById(tenantId, id);
+  }
+
+  /** org_admin/hr_ops only — see controller's @Roles guard. */
+  async listViolations() {
+    const { tenantId } = this.requireAuthenticated();
+    return this.repository.findViolations(tenantId);
+  }
+
+  async acknowledgeViolation(id: string) {
+    const { tenantId, userId } = this.requireAuthenticated();
+    const count = await this.repository.acknowledgeViolation(tenantId, id, userId);
+    if (count === 0) {
+      throw new NotFoundAppError("OBJ-EXPENSE-CLAIM", "Expense claim not found or has no policy violation.");
     }
     return this.repository.findById(tenantId, id);
   }

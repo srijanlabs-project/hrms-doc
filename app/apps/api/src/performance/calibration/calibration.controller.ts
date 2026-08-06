@@ -23,6 +23,12 @@ export class CalibrationController {
     return { data };
   }
 
+  @Get("sessions/:id/bell-curve")
+  async getBellCurveReport(@Param("id") id: string) {
+    const data = await this.service.getBellCurveReport(id);
+    return { data };
+  }
+
   @Post("sessions")
   @HttpCode(201)
   async create(@Body() dto: CreateCalibrationSessionDto) {

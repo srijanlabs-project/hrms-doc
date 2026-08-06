@@ -21,4 +21,10 @@ export class VendorController {
     const data = await this.service.listAll();
     return { data };
   }
+
+  @Get("agencies")
+  async listAgencies() {
+    const data = await this.service.listAgencies();
+    return { data };
+  }
 }

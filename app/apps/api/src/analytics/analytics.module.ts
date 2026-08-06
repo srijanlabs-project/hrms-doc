@@ -3,6 +3,10 @@ import { PeopleModule } from "../people/people.module";
 import { CustomReportController } from "./custom-report/custom-report.controller";
 import { CustomReportRepository } from "./custom-report/custom-report.repository";
 import { CustomReportService } from "./custom-report/custom-report.service";
+import { PayrollAnalyticsController } from "./payroll/payroll-analytics.controller";
+import { PayrollAnalyticsService } from "./payroll/payroll-analytics.service";
+import { RecruitmentAnalyticsController } from "./recruitment/recruitment-analytics.controller";
+import { RecruitmentAnalyticsService } from "./recruitment/recruitment-analytics.service";
 import { WorkforceAnalyticsController } from "./workforce/workforce-analytics.controller";
 import { WorkforceAnalyticsService } from "./workforce/workforce-analytics.service";
 
@@ -16,8 +20,14 @@ import { WorkforceAnalyticsService } from "./workforce/workforce-analytics.servi
  */
 @Module({
   imports: [PeopleModule],
-  controllers: [WorkforceAnalyticsController, CustomReportController],
-  providers: [WorkforceAnalyticsService, CustomReportRepository, CustomReportService],
+  controllers: [WorkforceAnalyticsController, CustomReportController, RecruitmentAnalyticsController, PayrollAnalyticsController],
+  providers: [
+    WorkforceAnalyticsService,
+    CustomReportRepository,
+    CustomReportService,
+    RecruitmentAnalyticsService,
+    PayrollAnalyticsService,
+  ],
   exports: [WorkforceAnalyticsService],
 })
 export class AnalyticsModule {}

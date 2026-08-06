@@ -50,6 +50,34 @@ export class LeaveRequestRepository {
     );
   }
 
+  /**
+   * "Leave calendar" + "Team leave planning" catalog gap closure — every
+   * Approved request for a set of employees (a manager's direct reports)
+   * that overlaps [from, to], used for both the team-wide calendar view and
+   * overlap detection. Shared by both gaps since they're the same query.
+   */
+  findApprovedForEmployeesInRange(
+    tenantId: string,
+    employeeIds: string[],
+    from: Date,
+    to: Date,
+  ): Promise<LeaveRequestWithEmployee[]> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.leaveRequest.findMany({
+        where: {
+          tenantId,
+          deletedAt: null,
+          status: "Approved",
+          employeeId: { in: employeeIds },
+          startDate: { lte: to },
+          endDate: { gte: from },
+        },
+        include: includeEmployee,
+        orderBy: { startDate: "asc" },
+      }),
+    );
+  }
+
   async decide(
     tenantId: string,
     id: string,
@@ -60,6 +88,18 @@ export class LeaveRequestRepository {
         where: { id, tenantId },
         data: { ...data, decidedAt: new Date() },
       }),
+    );
+  }
+
+  /** Keeps approverId in sync with an ApprovalInstance's current step — null for a Role-type step, where no single employee is "the" approver. */
+  async updateApprover(tenantId: string, id: string, approverId: string | null): Promise<void> {
+    await this.prisma.withTenant(tenantId, (tx) => tx.leaveRequest.updateMany({ where: { id, tenantId }, data: { approverId } }));
+  }
+
+  /** An ApprovalMatrixRule whose every step resolved to Skipped (e.g. SkipLevelManager with no skip-level manager) — the request shouldn't be stuck pending forever with no possible approver. */
+  async finalizeAuto(tenantId: string, id: string, status: "Approved"): Promise<void> {
+    await this.prisma.withTenant(tenantId, (tx) =>
+      tx.leaveRequest.updateMany({ where: { id, tenantId }, data: { status, decidedAt: new Date() } }),
     );
   }
 

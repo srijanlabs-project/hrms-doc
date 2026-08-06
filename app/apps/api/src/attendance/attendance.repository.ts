@@ -7,13 +7,15 @@ import { PrismaService } from "../platform/prisma/prisma.service";
 export class AttendanceRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** source defaults to "Manual" (today's only capture channel) — QR check-in is now a second real channel, passed explicitly. */
   mark(
     tenantId: string,
     employeeId: string,
     date: Date,
     status: string,
-    flex?: { checkInTime?: string; checkOutTime?: string; flexCompliant?: boolean },
+    flex?: { checkInTime?: string; checkOutTime?: string; flexCompliant?: boolean; source?: string },
   ): Promise<AttendanceDay> {
+    const source = flex?.source ?? "Manual";
     const flexFields = {
       checkInTime: flex?.checkInTime,
       checkOutTime: flex?.checkOutTime,
@@ -22,8 +24,8 @@ export class AttendanceRepository {
     return this.prisma.withTenant(tenantId, (tx) =>
       tx.attendanceDay.upsert({
         where: { tenantId_employeeId_date: { tenantId, employeeId, date } },
-        create: { tenantId, employeeId, date, status, source: "Manual", ...flexFields },
-        update: { status, source: "Manual", ...flexFields },
+        create: { tenantId, employeeId, date, status, source, ...flexFields },
+        update: { status, source, ...flexFields },
       }),
     );
   }

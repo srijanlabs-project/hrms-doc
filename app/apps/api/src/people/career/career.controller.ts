@@ -6,6 +6,9 @@ import { CreateEmployeeDocumentDto } from "./dto/create-employee-document.dto";
 import { CreateMovementDto } from "./dto/create-movement.dto";
 import { CreateProbationDto } from "./dto/create-probation.dto";
 import { DecideProbationDto } from "./dto/decide-probation.dto";
+import { PlaceLegalHoldDto } from "./dto/place-legal-hold.dto";
+import { SetDocumentAccessTierDto } from "./dto/set-document-access-tier.dto";
+import { SignEmployeeDocumentDto } from "./dto/sign-employee-document.dto";
 
 /** HTTP only — no business logic. Covers employment info/promotion-demotion-transfer/deputation, probation, contract renewal, and employee documents. */
 @Controller("people/employees/:employeeId")
@@ -54,6 +57,38 @@ export class CareerController {
   @HttpCode(201)
   async addDocument(@Param("employeeId") employeeId: string, @Body() dto: CreateEmployeeDocumentDto) {
     const data = await this.service.addDocument(employeeId, dto);
+    return { data };
+  }
+
+  @Post("documents/:id/sign")
+  @HttpCode(201)
+  async signDocument(@Param("id") id: string, @Body() dto: SignEmployeeDocumentDto) {
+    const data = await this.service.signDocument(id, dto);
+    return { data };
+  }
+
+  /** "Legal hold + granular per-document access tiering" catalog gap closure. */
+  @Roles("org_admin", "hr_ops")
+  @Post("documents/:id/access-tier")
+  @HttpCode(200)
+  async setDocumentAccessTier(@Param("id") id: string, @Body() dto: SetDocumentAccessTierDto) {
+    const data = await this.service.setDocumentAccessTier(id, dto);
+    return { data };
+  }
+
+  @Roles("org_admin", "hr_ops")
+  @Post("documents/:id/legal-hold")
+  @HttpCode(201)
+  async placeLegalHold(@Param("id") id: string, @Body() dto: PlaceLegalHoldDto) {
+    const data = await this.service.placeLegalHold(id, dto);
+    return { data };
+  }
+
+  @Roles("org_admin", "hr_ops")
+  @Post("documents/:id/legal-hold/release")
+  @HttpCode(200)
+  async releaseLegalHold(@Param("id") id: string) {
+    const data = await this.service.releaseLegalHold(id);
     return { data };
   }
 }

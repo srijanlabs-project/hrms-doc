@@ -15,6 +15,13 @@ export class RequisitionController {
     return { data };
   }
 
+  @Get("pending-for-me")
+  @Roles("org_admin", "hr_ops", "manager")
+  async listPendingForMe() {
+    const data = await this.service.listPendingForMe();
+    return { data };
+  }
+
   @Get(":id")
   async getById(@Param("id") id: string) {
     const data = await this.service.getById(id);
@@ -30,6 +37,7 @@ export class RequisitionController {
 
   @Post(":id/approve")
   @HttpCode(200)
+  @Roles("org_admin", "hr_ops", "manager")
   async approve(@Param("id") id: string) {
     const data = await this.service.approve(id);
     return { data };

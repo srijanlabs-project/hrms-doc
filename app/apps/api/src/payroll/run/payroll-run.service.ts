@@ -3,12 +3,17 @@ import { AuthRepository } from "../../auth/auth.repository";
 import { AttendanceRepository } from "../../attendance/attendance.repository";
 import { NotificationService } from "../../notifications/notification.service";
 import { EmployeeRepository } from "../../people/employee/employee.repository";
+import { PersonalDetailRepository } from "../../people/personal-detail/personal-detail.repository";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { AppError } from "../../platform/errors/app-error";
-import { AuthenticationAppError, NotFoundAppError } from "../../platform/errors/errors";
+import { AuthenticationAppError, ForbiddenAppError, NotFoundAppError } from "../../platform/errors/errors";
 import { ArrearService } from "../arrear/arrear.service";
-import { computeGrossToNet, round2 } from "../calc/payroll-calculator";
+import { computeGrossToNet, esicContributionPeriodEnd, round2 } from "../calc/payroll-calculator";
+import { computeMonthlyInterest } from "../calc/loan-interest";
+import { resolveStatutorySlab } from "../calc/statutory-slab-resolver";
 import { CompensationRepository } from "../compensation/compensation.repository";
+import { EsicContributionStatusRepository } from "../esic/esic-contribution-status.repository";
+import { StatutorySlabRepository } from "../../compliance/statutory-slab.repository";
 import { LoanAdvanceRepository } from "../loan-advance/loan-advance.repository";
 import { PayComponentService } from "../pay-component/pay-component.service";
 import { WebhookDispatchService } from "../../webhook/webhook.service";
@@ -48,6 +53,9 @@ export class PayrollRunService {
     private readonly payComponentService: PayComponentService,
     private readonly arrearService: ArrearService,
     private readonly loanAdvanceRepository: LoanAdvanceRepository,
+    private readonly esicContributionStatusRepository: EsicContributionStatusRepository,
+    private readonly personalDetailRepository: PersonalDetailRepository,
+    private readonly statutorySlabRepository: StatutorySlabRepository,
     private readonly webhookDispatchService: WebhookDispatchService,
     private readonly requestContext: RequestContextService,
   ) {}
@@ -65,11 +73,14 @@ export class PayrollRunService {
 
   async create(dto: CreatePayrollRunDto) {
     const { tenantId } = this.requireAuthenticated();
-    try {
-      return await this.repository.create(tenantId, dto.periodYear, dto.periodMonth);
-    } catch {
-      throw stateConflict(`A payroll run for ${dto.periodYear}-${dto.periodMonth} already exists.`, "Duplicate");
+    const runType = dto.runType ?? "Regular";
+    if (runType === "Regular") {
+      const existing = await this.repository.findRegularRunForPeriod(tenantId, dto.periodYear, dto.periodMonth);
+      if (existing) {
+        throw stateConflict(`A payroll run for ${dto.periodYear}-${dto.periodMonth} already exists.`, "Duplicate");
+      }
     }
+    return this.repository.create(tenantId, dto.periodYear, dto.periodMonth, runType);
   }
 
   /**
@@ -81,7 +92,7 @@ export class PayrollRunService {
    * Re-runnable while Draft/Processed (full result replace each time).
    */
   async process(id: string) {
-    const { tenantId } = this.requireAuthenticated();
+    const { tenantId, userId } = this.requireAuthenticated();
     const run = await this.findRunOrThrow(tenantId, id);
     if (run.status !== "Draft" && run.status !== "Processed") {
       throw stateConflict("Only Draft or Processed runs can be (re)processed.", run.status);
@@ -94,18 +105,38 @@ export class PayrollRunService {
     // Reprocessing must not double-claim arrears this same run already consumed on a prior pass.
     await this.arrearService.revertForRun(tenantId, id);
 
-    const [compensations, attendance, componentAssignments, pendingArrears, activeLoans] = await Promise.all([
-      this.compensationRepository.findForEmployeeIds(tenantId, employeeIds),
+    const [compensations, attendance, componentAssignments, pendingArrears, activeLoans, esicStatuses, personalStates, ptSlabs] = await Promise.all([
+      this.compensationRepository.findCurrentForEmployeeIds(tenantId, employeeIds),
       this.attendanceRepository.findForEmployeesRange(tenantId, employeeIds, start, end),
       this.payComponentService.findActiveForEmployeeIds(tenantId, employeeIds),
       this.arrearService.findPendingForEmployeeIds(tenantId, employeeIds),
       this.loanAdvanceRepository.findActiveForEmployeeIds(tenantId, employeeIds),
+      this.esicContributionStatusRepository.findForEmployeeIds(tenantId, employeeIds),
+      this.personalDetailRepository.findStatesForEmployeeIds(tenantId, employeeIds),
+      this.statutorySlabRepository.findAllForType(tenantId, "ProfessionalTax"),
     ]);
     const compensationByEmployeeId = new Map(compensations.map((c) => [c.employeeId, c]));
+    const esicStatusByEmployeeId = new Map(esicStatuses.map((s) => [s.employeeId, s]));
+    const periodEnd = esicContributionPeriodEnd(run.periodYear, run.periodMonth);
+    const stateByEmployeeId = new Map(personalStates.map((p) => [p.employeeId, p.currentState]));
+
+    // CTC structuring: batch-fetch every current compensation row's component
+    // breakdown in one query. Only populated for compensation rows with
+    // monthlyCtc set — empty for every currently-flat employee, so the
+    // computeGrossToNet ctcComponents branch never fires for them.
+    const ctcCompensationIds = compensations.filter((c) => c.monthlyCtc != null).map((c) => c.id);
+    const ctcComponentRows = await this.compensationRepository.findComponentsForCompensationIds(tenantId, ctcCompensationIds);
+    const ctcComponentsByCompensationId = new Map<string, { code: string; amount: number }[]>();
+    for (const row of ctcComponentRows) {
+      const list = ctcComponentsByCompensationId.get(row.compensationId) ?? [];
+      list.push({ code: row.componentDefinition.code, amount: row.amount });
+      ctcComponentsByCompensationId.set(row.compensationId, list);
+    }
 
     const loanInstallmentByEmployeeId = new Map<string, number>();
     for (const loan of activeLoans) {
-      const installment = Math.min(loan.monthlyInstallment, loan.outstandingBalance);
+      const monthlyInterest = computeMonthlyInterest(loan.outstandingBalance, loan.interestRatePercent);
+      const installment = Math.min(loan.monthlyInstallment, loan.outstandingBalance + monthlyInterest);
       loanInstallmentByEmployeeId.set(loan.employeeId, round2((loanInstallmentByEmployeeId.get(loan.employeeId) ?? 0) + installment));
     }
 
@@ -148,6 +179,14 @@ export class PayrollRunService {
       );
       const arrearsIncluded = await this.arrearService.consumeForEmployee(tenantId, employee.id, id, pendingArrears);
       const loanInstallment = loanInstallmentByEmployeeId.get(employee.id) ?? 0;
+      const ctcComponents = ctcComponentsByCompensationId.get(compensation.id);
+      const esicStatus = esicStatusByEmployeeId.get(employee.id);
+      const esicLockedIn = !!esicStatus && esicStatus.lockedInUntil >= start;
+      const employeeState = stateByEmployeeId.get(employee.id);
+      const resolvedPtSlab = resolveStatutorySlab(ptSlabs, employeeState);
+      const ptSlab = resolvedPtSlab?.threshold != null && resolvedPtSlab?.amount != null
+        ? { threshold: resolvedPtSlab.threshold, amount: resolvedPtSlab.amount }
+        : undefined;
 
       const calc = computeGrossToNet({
         monthlyBasic: compensation.monthlyBasic,
@@ -156,19 +195,43 @@ export class PayrollRunService {
         componentEarnings: earnings,
         componentDeductions: round2(deductions + loanInstallment),
         arrearsIncluded,
+        ctcComponents,
+        esicLockedIn,
+        ptSlab,
       });
-      rows.push({ employeeId: employee.id, payableDays, totalWorkingDays, hasException: false, ...calc });
+      if (calc.esicEmployee > 0 || calc.esicEmployer > 0) {
+        await this.esicContributionStatusRepository.upsertLockedInUntil(tenantId, employee.id, periodEnd);
+      }
+      rows.push({
+        employeeId: employee.id,
+        payableDays,
+        totalWorkingDays,
+        hasException: false,
+        ...calc,
+        componentBreakdown: ctcComponents ?? undefined,
+      });
     }
 
     await this.repository.replaceResults(tenantId, id, rows);
-    return this.repository.updateStatus(tenantId, id, { status: "Processed", processedAt: new Date() });
+    return this.repository.updateStatus(tenantId, id, { status: "Processed", processedAt: new Date(), processedByUserId: userId });
   }
 
+  /**
+   * "Payroll run governance sign-off" catalog gap closure — the approving
+   * user must differ from whoever last processed this run (maker-checker at
+   * the user level; both actors are always org_admin/hr_ops here, so unlike
+   * Leave/Expense SoD there's no separate admin-override case to preserve).
+   * A run processed before this column existed has processedByUserId null,
+   * so approve() only enforces the check once a run has one.
+   */
   async approve(id: string) {
     const { tenantId, userId } = this.requireAuthenticated();
     const run = await this.findRunOrThrow(tenantId, id);
     if (run.status !== "Processed") {
       throw stateConflict("Only Processed runs can be approved.", run.status);
+    }
+    if (run.processedByUserId && run.processedByUserId === userId) {
+      throw new ForbiddenAppError(this.requestContext.correlationId);
     }
 
     const updated = await this.repository.updateStatus(tenantId, id, {
@@ -181,8 +244,10 @@ export class PayrollRunService {
     const activeLoans = await this.loanAdvanceRepository.findActiveForEmployeeIds(tenantId, payableEmployeeIds);
     await Promise.all(
       activeLoans.map((loan) => {
-        const installment = Math.min(loan.monthlyInstallment, loan.outstandingBalance);
-        return this.loanAdvanceRepository.applyInstallment(tenantId, loan.id, round2(loan.outstandingBalance - installment));
+        const monthlyInterest = computeMonthlyInterest(loan.outstandingBalance, loan.interestRatePercent);
+        const installment = Math.min(loan.monthlyInstallment, loan.outstandingBalance + monthlyInterest);
+        const newBalance = round2(loan.outstandingBalance + monthlyInterest - installment);
+        return this.loanAdvanceRepository.applyInstallment(tenantId, loan.id, newBalance, monthlyInterest);
       }),
     );
 

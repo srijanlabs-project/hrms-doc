@@ -5,16 +5,28 @@ import { ArrearService } from "../payroll/arrear/arrear.service";
 import { CompensationRepository } from "../payroll/compensation/compensation.repository";
 import { PayrollRunRepository } from "../payroll/run/payroll-run.repository";
 import { OrgModule } from "../org/org.module";
+import { ExcelModule } from "../platform/excel/excel.module";
+import { EncryptionService } from "../platform/security/encryption.service";
 import { BackgroundController } from "./background/background.controller";
 import { BackgroundRepository } from "./background/background.repository";
 import { BackgroundService } from "./background/background.service";
 import { CareerController } from "./career/career.controller";
 import { CareerRepository } from "./career/career.repository";
 import { CareerService } from "./career/career.service";
+import { EmployeeDocumentReviewController } from "./career/employee-document-review.controller";
 import { CurrentEmployeeService } from "./current-employee.service";
+import { DependentController } from "./dependent/dependent.controller";
+import { DependentRepository } from "./dependent/dependent.repository";
+import { DependentService } from "./dependent/dependent.service";
 import { EmployeeController } from "./employee/employee.controller";
+import { EmployeeCodeResolverService } from "./employee/employee-code-resolver.service";
 import { EmployeeRepository } from "./employee/employee.repository";
 import { EmployeeService } from "./employee/employee.service";
+import { AlumniController } from "./alumni/alumni.controller";
+import { AlumniRepository } from "./alumni/alumni.repository";
+import { AlumniService } from "./alumni/alumni.service";
+import { BankAccountChangeRequestController } from "./identity-finance/bank-account-change-request.controller";
+import { IdentityDocumentChangeRequestController } from "./identity-finance/identity-document-change-request.controller";
 import { IdentityFinanceController } from "./identity-finance/identity-finance.controller";
 import { IdentityFinanceRepository } from "./identity-finance/identity-finance.repository";
 import { IdentityFinanceService } from "./identity-finance/identity-finance.service";
@@ -36,9 +48,10 @@ import { UserAccessService } from "./user-access/user-access.service";
  * original employee-master/onboarding/exit proving slices lives here too.
  */
 @Module({
-  imports: [OrgModule, AuthModule],
+  imports: [OrgModule, AuthModule, ExcelModule],
   controllers: [
     EmployeeController,
+    AlumniController,
     PersonalDetailController,
     IdentityFinanceController,
     BackgroundController,
@@ -46,15 +59,23 @@ import { UserAccessService } from "./user-access/user-access.service";
     SalaryRevisionController,
     TimelineController,
     UserAccessController,
+    DependentController,
+    BankAccountChangeRequestController,
+    IdentityDocumentChangeRequestController,
+    EmployeeDocumentReviewController,
   ],
   providers: [
     EmployeeService,
     EmployeeRepository,
+    EmployeeCodeResolverService,
+    AlumniService,
+    AlumniRepository,
     CurrentEmployeeService,
     PersonalDetailService,
     PersonalDetailRepository,
     IdentityFinanceService,
     IdentityFinanceRepository,
+    EncryptionService,
     BackgroundService,
     BackgroundRepository,
     CareerService,
@@ -68,7 +89,17 @@ import { UserAccessService } from "./user-access/user-access.service";
     TimelineService,
     UserAccessService,
     UserAccessRepository,
+    DependentService,
+    DependentRepository,
   ],
-  exports: [EmployeeRepository, CurrentEmployeeService, EmployeeService, BackgroundRepository],
+  exports: [
+    EmployeeRepository,
+    CurrentEmployeeService,
+    EmployeeService,
+    EmployeeCodeResolverService,
+    BackgroundRepository,
+    CareerRepository,
+    PersonalDetailRepository,
+  ],
 })
 export class PeopleModule {}

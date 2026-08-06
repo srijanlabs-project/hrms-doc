@@ -1,6 +1,6 @@
 import { IsDateString, IsIn, IsOptional, IsString, IsUUID, Length } from "class-validator";
 
-const CHANGE_TYPES = ["Transfer", "Promotion", "Demotion", "Deputation", "Confirmation", "Other"] as const;
+const CHANGE_TYPES = ["Transfer", "Promotion", "Demotion", "Deputation", "Secondment", "Confirmation", "Other"] as const;
 
 export class CreateMovementDto {
   @IsIn(CHANGE_TYPES)
@@ -24,6 +24,16 @@ export class CreateMovementDto {
   @IsOptional()
   @IsUUID()
   toGradeId?: string;
+
+  /** "Deputation and secondment" catalog gap closure — only meaningful for changeType Deputation/Secondment. */
+  @IsOptional()
+  @IsString()
+  @Length(0, 200)
+  hostEntityName?: string;
+
+  @IsOptional()
+  @IsDateString()
+  expectedReturnDate?: string;
 
   @IsOptional()
   @IsString()

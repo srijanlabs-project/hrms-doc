@@ -1,10 +1,13 @@
 import { Injectable } from "@nestjs/common";
+import { ExpensePolicyRepository } from "../../expense/expense-policy/expense-policy.repository";
+import type { EmployeeWithDepartment } from "../../people/employee/employee.repository";
 import { CurrentEmployeeService } from "../../people/current-employee.service";
 import { ForbiddenAppError, NotFoundAppError } from "../../platform/errors/errors";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { TravelRequestRepository } from "../travel-request.repository";
 import type { CreateItinerarySegmentDto } from "./dto/create-itinerary-segment.dto";
 import { ItinerarySegmentRepository } from "./itinerary-segment.repository";
+import { checkTravelPolicy } from "./travel-policy-check";
 
 /**
  * Wave 3 W4·E16 gap closure ("trip planning" + "itinerary") — leg-by-leg
@@ -18,11 +21,12 @@ export class ItinerarySegmentService {
     private readonly travelRequestRepository: TravelRequestRepository,
     private readonly currentEmployee: CurrentEmployeeService,
     private readonly requestContext: RequestContextService,
+    private readonly expensePolicyRepository: ExpensePolicyRepository,
   ) {}
 
   async addSegment(travelRequestId: string, dto: CreateItinerarySegmentDto) {
-    const { tenantId } = await this.requireOwned(travelRequestId);
-    return this.repository.create(tenantId, {
+    const { tenantId, employee } = await this.requireOwned(travelRequestId);
+    const segment = await this.repository.create(tenantId, {
       travelRequestId,
       sequence: dto.sequence,
       mode: dto.mode,
@@ -32,7 +36,20 @@ export class ItinerarySegmentService {
       arriveAt: dto.arriveAt ? new Date(dto.arriveAt) : undefined,
       bookingReference: dto.bookingReference,
       notes: dto.notes,
+      travelClass: dto.travelClass,
+      hotelStarRating: dto.hotelStarRating,
     });
+
+    // Grade/Designation/Department-scoped travel-class/hotel-tier check —
+    // warn-only, never blocks (no live tenant has an ExpensePolicy configured today).
+    const policy = await this.expensePolicyRepository.findEffective(tenantId, {
+      gradeId: employee.gradeId,
+      designationId: employee.designationId,
+      departmentId: employee.departmentId,
+    });
+    const warning = checkTravelPolicy(dto, policy);
+
+    return { ...segment, warning };
   }
 
   async listForTravelRequest(travelRequestId: string) {
@@ -48,7 +65,7 @@ export class ItinerarySegmentService {
     }
   }
 
-  private async requireOwned(travelRequestId: string): Promise<{ tenantId: string }> {
+  private async requireOwned(travelRequestId: string): Promise<{ tenantId: string; employee: EmployeeWithDepartment }> {
     const { tenantId, employee } = await this.currentEmployee.resolve();
     const request = await this.travelRequestRepository.findById(tenantId, travelRequestId);
     if (!request) {
@@ -58,6 +75,6 @@ export class ItinerarySegmentService {
     if (!isOwner) {
       throw new ForbiddenAppError(this.requestContext.correlationId);
     }
-    return { tenantId };
+    return { tenantId, employee };
   }
 }

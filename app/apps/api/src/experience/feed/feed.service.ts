@@ -6,9 +6,10 @@ import type { CreatePostDto } from "./dto/create-post.dto";
 import { FeedRepository } from "./feed.repository";
 
 /**
- * Wave 4 W4·E15 gap closure ("social feed") — text-only company/community
- * feed. No photo/image uploads: avoids the moderation/consent infrastructure
- * this build deliberately doesn't have (see schema.prisma's FeedPost comment).
+ * Wave 4 W4·E15 gap closure ("social feed") — company/community feed. A post
+ * may carry one media attachment (image/file) via the existing File Storage
+ * engine — no in-app moderation queue or upload-time content scanning (none
+ * exists in this build for any upload path).
  */
 @Injectable()
 export class FeedService {
@@ -19,7 +20,12 @@ export class FeedService {
 
   async createPost(dto: CreatePostDto) {
     const { tenantId, employee } = await this.currentEmployee.resolve();
-    return this.repository.createPost(tenantId, { employeeId: employee.id, body: dto.body, communityId: dto.communityId });
+    return this.repository.createPost(tenantId, {
+      employeeId: employee.id,
+      body: dto.body,
+      communityId: dto.communityId,
+      fileId: dto.fileId,
+    });
   }
 
   async listFeed(communityId?: string) {

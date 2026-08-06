@@ -46,6 +46,14 @@ export class EmployeeRepository {
     );
   }
 
+  /** "All upload" gap closure — employeeCode->id map for spreadsheet-friendly Excel imports, same shape as CompanySetupRepository.indexEmployees(). */
+  async indexByEmployeeCode(tenantId: string): Promise<Map<string, string>> {
+    const rows = await this.prisma.withTenant(tenantId, (tx) =>
+      tx.employee.findMany({ where: { tenantId, deletedAt: null }, select: { id: true, employeeCode: true } }),
+    );
+    return new Map(rows.map((r) => [r.employeeCode, r.id]));
+  }
+
   findByManagerId(tenantId: string, managerId: string): Promise<EmployeeWithDepartment[]> {
     return this.prisma.withTenant(tenantId, (tx) =>
       tx.employee.findMany({

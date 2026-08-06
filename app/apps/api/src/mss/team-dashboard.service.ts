@@ -4,6 +4,7 @@ import { ExpenseClaimRepository } from "../expense/expense-claim.repository";
 import { LeaveRequestRepository } from "../leave/request/leave-request.repository";
 import { CurrentEmployeeService } from "../people/current-employee.service";
 import { EmployeeRepository } from "../people/employee/employee.repository";
+import { AppraisalRepository } from "../performance/appraisal/appraisal.repository";
 import { TravelRequestRepository } from "../travel/travel-request.repository";
 
 function todayUtcDate(): Date {
@@ -38,6 +39,7 @@ export class TeamDashboardService {
     private readonly expenseRepository: ExpenseClaimRepository,
     private readonly travelRepository: TravelRequestRepository,
     private readonly attendanceRepository: AttendanceRepository,
+    private readonly appraisalRepository: AppraisalRepository,
     private readonly currentEmployee: CurrentEmployeeService,
   ) {}
 
@@ -109,6 +111,58 @@ export class TeamDashboardService {
         attendanceRateToday: roster.length ? Math.round((presentCount / roster.length) * 100) : 0,
         oldestPendingApprovalDays,
       },
+    };
+  }
+
+  /**
+   * "Team analytics" catalog gap closure — a dedicated manager-facing
+   * analytics module, replacing the thin inline teamAnalytics object above.
+   * Everything here is live-computed, never stored, same discipline as the
+   * rest of this build's analytics surfaces.
+   */
+  async getTeamAnalytics() {
+    const { tenantId, employee } = await this.currentEmployee.resolve();
+    const roster = await this.employeeRepository.findByManagerId(tenantId, employee.id);
+    if (roster.length === 0) {
+      return {
+        teamSize: 0,
+        reviewCompletionPercent: null,
+        averageTenureMonths: null,
+        upcomingLeaveDays: [] as { employeeName: string; leaveType: string; startDate: Date; endDate: Date }[],
+      };
+    }
+
+    const rosterIds = roster.map((e) => e.id);
+    const periodYear = new Date().getUTCFullYear();
+    const now = new Date();
+    const in30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+
+    const [appraisals, upcomingLeave] = await Promise.all([
+      this.appraisalRepository.findForEmployees(tenantId, rosterIds),
+      this.leaveRepository.findApprovedForEmployeesInRange(tenantId, rosterIds, now, in30Days),
+    ]);
+
+    const currentYearAppraisals = appraisals.filter((a) => a.periodYear === periodYear);
+    const finalizedCount = currentYearAppraisals.filter((a) => a.status === "Finalized").length;
+
+    const tenureMonthsTotal = roster.reduce((sum, e) => {
+      if (!e.joiningDate) return sum;
+      const months = (now.getTime() - new Date(e.joiningDate).getTime()) / (1000 * 60 * 60 * 24 * 30.44);
+      return sum + months;
+    }, 0);
+    const employeesWithJoiningDate = roster.filter((e) => e.joiningDate).length;
+
+    return {
+      teamSize: roster.length,
+      reviewCompletionPercent:
+        currentYearAppraisals.length > 0 ? Math.round((finalizedCount / roster.length) * 100) : 0,
+      averageTenureMonths: employeesWithJoiningDate > 0 ? Math.round(tenureMonthsTotal / employeesWithJoiningDate) : null,
+      upcomingLeaveDays: upcomingLeave.map((r) => ({
+        employeeName: r.employee.legalName,
+        leaveType: r.leaveType,
+        startDate: r.startDate,
+        endDate: r.endDate,
+      })),
     };
   }
 }

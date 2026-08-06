@@ -15,6 +15,13 @@ export class VendorRepository {
     return this.prisma.withTenant(tenantId, (tx) => tx.vendor.findMany({ where: { tenantId }, orderBy: { name: "asc" } }));
   }
 
+  /** "Agency management as a distinct entity" catalog gap closure. */
+  findAgencies(tenantId: string): Promise<Vendor[]> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.vendor.findMany({ where: { tenantId, category: "Agency" }, orderBy: { name: "asc" } }),
+    );
+  }
+
   findById(tenantId: string, id: string): Promise<Vendor | null> {
     return this.prisma.withTenant(tenantId, (tx) => tx.vendor.findFirst({ where: { id, tenantId } }));
   }

@@ -11,4 +11,10 @@ export class TeamDashboardController {
     const data = await this.service.getDashboard();
     return { data };
   }
+
+  @Get("analytics")
+  async getTeamAnalytics() {
+    const data = await this.service.getTeamAnalytics();
+    return { data };
+  }
 }

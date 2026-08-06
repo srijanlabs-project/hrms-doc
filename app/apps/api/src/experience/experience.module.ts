@@ -5,6 +5,12 @@ import { PeopleModule } from "../people/people.module";
 import { CommunityController } from "./community/community.controller";
 import { CommunityRepository } from "./community/community.repository";
 import { CommunityService } from "./community/community.service";
+import { CultureLibraryController } from "./culture-library/culture-library.controller";
+import { CultureLibraryRepository } from "./culture-library/culture-library.repository";
+import { CultureLibraryService } from "./culture-library/culture-library.service";
+import { MilestoneCelebrationController } from "./milestone/milestone-celebration.controller";
+import { MilestoneCelebrationRepository } from "./milestone/milestone-celebration.repository";
+import { MilestoneCelebrationService } from "./milestone/milestone-celebration.service";
 import { EventController } from "./event/event.controller";
 import { EventRepository } from "./event/event.repository";
 import { EventService } from "./event/event.service";
@@ -30,7 +36,8 @@ import { WellnessService } from "./wellness/wellness.service";
  * docs/03-module-specifications/15-employee-experience.md. v1 slice: surveys
  * (incl. pulse, collapsed into a type tag) and peer recognition. Deepened per
  * Wave 3 gap closure with rewards (a redemption catalog behind Recognition's
- * points counter), a text-only social feed, communities, events, and
+ * points counter), a social feed (posts may carry one media attachment),
+ * communities, events, and
  * wellness programs. See schema.prisma's model comments for what's deferred.
  */
 @Module({
@@ -43,6 +50,8 @@ import { WellnessService } from "./wellness/wellness.service";
     FeedController,
     EventController,
     WellnessController,
+    CultureLibraryController,
+    MilestoneCelebrationController,
   ],
   providers: [
     SurveyService,
@@ -60,6 +69,10 @@ import { WellnessService } from "./wellness/wellness.service";
     EventRepository,
     WellnessService,
     WellnessRepository,
+    CultureLibraryService,
+    CultureLibraryRepository,
+    MilestoneCelebrationService,
+    MilestoneCelebrationRepository,
   ],
   exports: [RecognitionService],
 })

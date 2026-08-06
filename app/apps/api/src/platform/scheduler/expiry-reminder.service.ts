@@ -45,6 +45,7 @@ export class ExpiryReminderService {
     await this.checkIdentityDocumentExpiry(tenantId);
     await this.checkContractEndDate(tenantId);
     await this.checkProbationEnd(tenantId);
+    await this.checkContractorContractExpiry(tenantId);
   }
 
   private async notifyEmployee(tenantId: string, employeeId: string, input: Parameters<NotificationService["notify"]>[2]) {
@@ -106,5 +107,29 @@ export class ExpiryReminderService {
       });
     }
     this.logger.log(`Tenant ${tenantId}: ${records.length} probation record(s) ending within ${PROBATION_WINDOW_DAYS} days.`);
+  }
+
+  /** "Contractor: contract document + expiry tracking" catalog gap closure — an ExternalWorker has no Staffsy login (contractor.module.ts's own doc comment), so the reminder goes to org_admin/hr_ops instead of the worker themselves. */
+  private async checkContractorContractExpiry(tenantId: string): Promise<void> {
+    const workers = await this.prisma.withTenant(tenantId, (tx) =>
+      tx.externalWorker.findMany({
+        where: { tenantId, status: "Active", contractEndDate: { gte: new Date(), lte: daysFromNow(REMINDER_WINDOW_DAYS) } },
+      }),
+    );
+    if (workers.length === 0) return;
+    const admins = await this.authRepository.findUsersWithAnyRole(tenantId, ["org_admin", "hr_ops"]);
+    for (const worker of workers) {
+      await Promise.all(
+        admins.map((admin) =>
+          this.notificationService.notify(tenantId, admin.id, {
+            type: "contractor.contract.expiring",
+            title: "Contractor contract expiring soon",
+            body: `${worker.fullName}'s contract ends on ${worker.contractEndDate.toLocaleDateString("en-IN")}.`,
+            linkPath: "/contractor",
+          }),
+        ),
+      );
+    }
+    this.logger.log(`Tenant ${tenantId}: ${workers.length} contractor contract(s) ending within ${REMINDER_WINDOW_DAYS} days.`);
   }
 }

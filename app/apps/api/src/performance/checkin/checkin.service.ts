@@ -4,6 +4,7 @@ import { EmployeeRepository } from "../../people/employee/employee.repository";
 import { AppError } from "../../platform/errors/app-error";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { ForbiddenAppError, NotFoundAppError } from "../../platform/errors/errors";
+import type { AddAgendaItemDto } from "./dto/add-agenda-item.dto";
 import type { CreateCheckInDto } from "./dto/create-checkin.dto";
 import { CheckInRepository } from "./checkin.repository";
 
@@ -96,6 +97,37 @@ export class CheckInService {
       throw stateConflict("Only a Scheduled check-in can be cancelled.", checkIn.status);
     }
     return this.repository.update(tenantId, id, { status: "Cancelled" });
+  }
+
+  /** "Dedicated 1:1 meeting agenda structure" catalog gap closure — either participant can add or view items. */
+  async addAgendaItem(checkInId: string, dto: AddAgendaItemDto) {
+    const { tenantId, employee } = await this.assertParticipant(checkInId);
+    return this.repository.addAgendaItem(tenantId, checkInId, dto.topic, employee.id);
+  }
+
+  async listAgendaItems(checkInId: string) {
+    const { tenantId } = await this.assertParticipant(checkInId);
+    return this.repository.findAgendaItems(tenantId, checkInId);
+  }
+
+  async markAgendaItemDiscussed(itemId: string) {
+    const { tenantId } = await this.currentEmployee.resolve();
+    const item = await this.repository.findAgendaItemById(tenantId, itemId);
+    if (!item) {
+      throw new NotFoundAppError("OBJ-CHECKIN-AGENDA-ITEM", "Agenda item not found.");
+    }
+    await this.assertParticipant(item.checkInId);
+    return this.repository.markAgendaItemDiscussed(tenantId, itemId);
+  }
+
+  private async assertParticipant(checkInId: string) {
+    const { tenantId, employee } = await this.currentEmployee.resolve();
+    const isAdmin = ADMIN_ROLES.some((role) => this.requestContext.roles.includes(role));
+    const checkIn = await this.findOrThrow(tenantId, checkInId);
+    if (!isAdmin && checkIn.employeeId !== employee.id && checkIn.managerId !== employee.id) {
+      throw new ForbiddenAppError(this.requestContext.correlationId);
+    }
+    return { tenantId, employee };
   }
 
   private async assertManagerOrAdmin(id: string) {

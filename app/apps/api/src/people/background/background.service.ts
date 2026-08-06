@@ -8,6 +8,7 @@ import type { CreateCertificationDto } from "./dto/create-certification.dto";
 import type { CreateEducationDto } from "./dto/create-education.dto";
 import type { CreatePriorExperienceDto } from "./dto/create-prior-experience.dto";
 import type { CreateSkillDto } from "./dto/create-skill.dto";
+import type { SetSkillTargetDto } from "./dto/set-skill-target.dto";
 
 /**
  * v1 slice covering the "education and experience" and "certifications,
@@ -30,6 +31,11 @@ export class BackgroundService {
   async addCertification(employeeId: string, dto: CreateCertificationDto) {
     const tenantId = await this.assertSelfOrAdmin(employeeId);
     return this.repository.createCertification(tenantId, employeeId, dto);
+  }
+
+  async setSkillTarget(employeeId: string, skillId: string, dto: SetSkillTargetDto) {
+    const tenantId = await this.assertSelfOrAdmin(employeeId);
+    return this.repository.setSkillTarget(tenantId, skillId, dto.targetProficiencyLevel);
   }
 
   async addSkill(employeeId: string, dto: CreateSkillDto) {

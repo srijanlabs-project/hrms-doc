@@ -1,7 +1,9 @@
 import { type MiddlewareConsumer, Module, type NestModule } from "@nestjs/common";
 import { APP_FILTER } from "@nestjs/core";
+import { AdministrationModule } from "./administration/administration.module";
 import { AiModule } from "./ai/ai.module";
 import { AnalyticsModule } from "./analytics/analytics.module";
+import { ApprovalMatrixModule } from "./approval-matrix/approval-matrix.module";
 import { AssetModule } from "./asset/asset.module";
 import { AttendanceModule } from "./attendance/attendance.module";
 import { AuthModule } from "./auth/auth.module";
@@ -78,6 +80,7 @@ import { WorkplaceModule } from "./workplace/workplace.module";
     OrgModule,
     PeopleModule,
     NotificationsModule,
+    ApprovalMatrixModule,
     LeaveModule,
     AttendanceModule,
     PayrollModule,
@@ -111,6 +114,7 @@ import { WorkplaceModule } from "./workplace/workplace.module";
     OpsModule,
     ImplementationModule,
     TestingModule,
+    AdministrationModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: AllExceptionsFilter }],
 })

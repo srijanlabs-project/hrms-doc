@@ -25,4 +25,11 @@ export class AttendanceController {
     const data = await this.service.listTeamForDate(date);
     return { data };
   }
+
+  @Post("qr-check-in")
+  @HttpCode(200)
+  async checkInViaQr(@Body("token") token: string) {
+    const data = await this.service.checkInViaQr(token);
+    return { data };
+  }
 }

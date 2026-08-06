@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { EmployeeRepository } from "../../people/employee/employee.repository";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { TenantBoundaryError } from "../../platform/errors/errors";
 import { CompanyRepository } from "../company/company.repository";
@@ -40,7 +41,9 @@ function buildHierarchy<T extends { id: string; code: string; name: string }>(
  * v1 slice of docs/08-submodule-specifications/01-organization-management/04-organization-tree.md:
  * a read-only, computed assembly over the real Company/OrgUnit/Department
  * tables — not a separate generic org_node/snapshot/reorg-event engine. No
- * effective-dating, no reorganization simulation.
+ * effective-dating, no reorganization simulation. "Org chart should include
+ * the people hierarchy" gap closure: getPeopleTree() reuses the exact same
+ * buildHierarchy() assembly, walking Employee.managerId instead.
  */
 @Injectable()
 export class OrgTreeService {
@@ -48,6 +51,7 @@ export class OrgTreeService {
     private readonly companyRepository: CompanyRepository,
     private readonly orgUnitRepository: OrgUnitRepository,
     private readonly departmentRepository: DepartmentRepository,
+    private readonly employeeRepository: EmployeeRepository,
     private readonly requestContext: RequestContextService,
   ) {}
 
@@ -64,6 +68,13 @@ export class OrgTreeService {
       orgUnits: buildHierarchy(orgUnits, (u) => u.parentUnitId, "OrgUnit"),
       departments: buildHierarchy(departments, (d) => d.parentDepartmentId, "Department"),
     };
+  }
+
+  async getPeopleTree() {
+    const tenantId = this.requireTenantId();
+    const employees = await this.employeeRepository.findAll(tenantId);
+    const asTreeInput = employees.map((e) => ({ id: e.id, code: e.employeeCode, name: e.legalName, managerId: e.managerId }));
+    return buildHierarchy(asTreeInput, (e) => e.managerId, "Employee");
   }
 
   private requireTenantId(): string {

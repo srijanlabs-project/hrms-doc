@@ -1,5 +1,8 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
+import { GradeRepository } from "../../org/grade/grade.repository";
+import { checkGradeBand } from "../../people/salary-revision/grade-band-check";
+import { EmployeeRepository } from "../../people/employee/employee.repository";
 import { CompensationRepository } from "../../payroll/compensation/compensation.repository";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { AppError } from "../../platform/errors/app-error";
@@ -35,6 +38,8 @@ export class ItemService {
     private readonly repository: ItemRepository,
     private readonly cycleRepository: CycleRepository,
     private readonly compensationRepository: CompensationRepository,
+    private readonly employeeRepository: EmployeeRepository,
+    private readonly gradeRepository: GradeRepository,
     private readonly requestContext: RequestContextService,
   ) {}
 
@@ -47,7 +52,7 @@ export class ItemService {
     if (cycle.status !== "Open") {
       throw stateConflict("Proposals can only be added to an Open cycle.", cycle.status);
     }
-    const currentComp = await this.compensationRepository.findByEmployeeId(tenantId, dto.employeeId);
+    const currentComp = await this.compensationRepository.findCurrent(tenantId, dto.employeeId);
     try {
       return await this.repository.create(tenantId, cycleId, dto.employeeId, {
         currentMonthlyBasic: currentComp?.monthlyBasic ?? 0,
@@ -81,11 +86,16 @@ export class ItemService {
     if (item.status !== "Approved") {
       throw stateConflict("Only an Approved item can be applied.", item.status);
     }
-    await this.compensationRepository.upsert(tenantId, item.employeeId, {
+    await this.compensationRepository.revise(tenantId, item.employeeId, {
       monthlyBasic: item.proposedMonthlyBasic,
       effectiveFrom: new Date(),
     });
-    return this.repository.apply(tenantId, id);
+    const applied = await this.repository.apply(tenantId, id);
+
+    const employee = await this.employeeRepository.findById(tenantId, item.employeeId);
+    const grade = employee?.gradeId ? await this.gradeRepository.findById(tenantId, employee.gradeId) : null;
+    const gradeBandCheck = checkGradeBand(item.proposedMonthlyBasic, grade);
+    return { ...applied, gradeBandCheck };
   }
 
   private async findOrThrow(tenantId: string, id: string) {

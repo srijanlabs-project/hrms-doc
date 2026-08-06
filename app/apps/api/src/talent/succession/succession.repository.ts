@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import type { CriticalRole, Prisma, SuccessionSuccessor } from "@prisma/client";
+import type { CriticalRole, Prisma, SuccessionReviewCycle, SuccessionSuccessor } from "@prisma/client";
 import { PrismaService } from "../../platform/prisma/prisma.service";
 
 export type SuccessorWithEmployee = SuccessionSuccessor & {
@@ -84,5 +84,33 @@ export class SuccessionRepository {
 
   removeSuccessor(tenantId: string, id: string): Promise<SuccessionSuccessor> {
     return this.prisma.withTenant(tenantId, (tx) => tx.successionSuccessor.delete({ where: { id } }));
+  }
+
+  /** "Versioned review cycles" catalog gap closure. */
+  createReviewCycle(
+    tenantId: string,
+    data: { name: string; periodLabel: string; createdByUserId: string },
+  ): Promise<SuccessionReviewCycle> {
+    return this.prisma.withTenant(tenantId, (tx) => tx.successionReviewCycle.create({ data: { ...data, tenantId } }));
+  }
+
+  findReviewCycles(tenantId: string): Promise<SuccessionReviewCycle[]> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.successionReviewCycle.findMany({ where: { tenantId }, orderBy: { createdAt: "desc" } }),
+    );
+  }
+
+  findReviewCycleById(tenantId: string, id: string): Promise<SuccessionReviewCycle | null> {
+    return this.prisma.withTenant(tenantId, (tx) => tx.successionReviewCycle.findFirst({ where: { id, tenantId } }));
+  }
+
+  finalizeReviewCycle(tenantId: string, id: string): Promise<SuccessionReviewCycle> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.successionReviewCycle.update({ where: { id }, data: { status: "Finalized", finalizedAt: new Date() } }),
+    );
+  }
+
+  assignRoleToReviewCycle(tenantId: string, roleId: string, reviewCycleId: string): Promise<CriticalRole> {
+    return this.prisma.withTenant(tenantId, (tx) => tx.criticalRole.update({ where: { id: roleId }, data: { reviewCycleId } }));
   }
 }

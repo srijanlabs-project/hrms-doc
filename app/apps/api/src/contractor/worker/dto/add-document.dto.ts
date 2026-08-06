@@ -1,6 +1,6 @@
 import { IsIn, IsUUID } from "class-validator";
 
-const DOCUMENT_TYPES = ["NDA", "BackgroundCheck", "IdProof", "InsuranceCertificate", "Other"] as const;
+const DOCUMENT_TYPES = ["NDA", "BackgroundCheck", "IdProof", "InsuranceCertificate", "Contract", "Other"] as const;
 
 export class AddDocumentDto {
   @IsIn(DOCUMENT_TYPES)

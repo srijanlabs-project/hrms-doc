@@ -5,6 +5,8 @@ import { RequestContextService } from "../platform/context/request-context.servi
 import { AppError } from "../platform/errors/app-error";
 import { AuthenticationAppError, NotFoundAppError } from "../platform/errors/errors";
 import { OnboardingCaseRepository } from "./onboarding-case.repository";
+import type { AddPreboardingTasksDto } from "./dto/add-preboarding-tasks.dto";
+import type { RequestDocumentsBulkDto } from "./dto/request-documents-bulk.dto";
 
 function stateConflict(message: string, currentState: string) {
   return new AppError({
@@ -101,6 +103,35 @@ export class OnboardingService {
 
     await this.employeeRepository.updateStatus(tenantId, onboardingCase.employeeId, "Active");
     return this.repository.updateStatus(tenantId, id, { status: "Activated", activatedAt: new Date() });
+  }
+
+  /** "Bulk document-request tooling" catalog gap closure — add one blocking task per requested document type in a single call. */
+  async requestDocumentsBulk(id: string, dto: RequestDocumentsBulkDto) {
+    const { tenantId } = this.requireAuthenticated();
+    await this.findOrThrow(tenantId, id);
+    await this.repository.addTasks(
+      tenantId,
+      id,
+      dto.documentTypes.map((type) => ({ title: `Upload: ${type}`, isBlocking: true })),
+    );
+    return this.findOrThrow(tenantId, id);
+  }
+
+  /**
+   * "Preboarding" catalog gap closure — pre-day-1 candidate engagement tasks
+   * (welcome kit, buddy assignment), tagged phase="Preboarding" on the same
+   * OnboardingCase/OnboardingTask model rather than a separate entity, since
+   * the case already exists from offer-acceptance onward.
+   */
+  async addPreboardingTasks(id: string, dto: AddPreboardingTasksDto) {
+    const { tenantId } = this.requireAuthenticated();
+    await this.findOrThrow(tenantId, id);
+    await this.repository.addTasks(
+      tenantId,
+      id,
+      dto.titles.map((title) => ({ title, isBlocking: false, phase: "Preboarding" })),
+    );
+    return this.repository.findPreboardingTasks(tenantId, id);
   }
 
   private async findOrThrow(tenantId: string, id: string) {

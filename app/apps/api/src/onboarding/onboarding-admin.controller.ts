@@ -1,5 +1,7 @@
-import { Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { Roles } from "../auth/decorators/roles.decorator";
+import { AddPreboardingTasksDto } from "./dto/add-preboarding-tasks.dto";
+import { RequestDocumentsBulkDto } from "./dto/request-documents-bulk.dto";
 import { OnboardingService } from "./onboarding.service";
 
 /** HTTP only — no business logic. HR control center: all cases. Spec: 08-submodule-specifications/02-people-management/09-onboarding.md */
@@ -31,6 +33,21 @@ export class OnboardingAdminController {
   @HttpCode(200)
   async waiveTask(@Param("taskId") taskId: string) {
     const data = await this.service.waiveTask(taskId);
+    return { data };
+  }
+
+  @Post(":id/request-documents")
+  @HttpCode(201)
+  async requestDocumentsBulk(@Param("id") id: string, @Body() dto: RequestDocumentsBulkDto) {
+    const data = await this.service.requestDocumentsBulk(id, dto);
+    return { data };
+  }
+
+  /** "Preboarding" catalog gap closure. */
+  @Post(":id/preboarding-tasks")
+  @HttpCode(201)
+  async addPreboardingTasks(@Param("id") id: string, @Body() dto: AddPreboardingTasksDto) {
+    const data = await this.service.addPreboardingTasks(id, dto);
     return { data };
   }
 }

@@ -8,6 +8,7 @@ import { AppError } from "../../platform/errors/app-error";
 import { AuthenticationAppError, NotFoundAppError } from "../../platform/errors/errors";
 import { NumberSeriesService } from "../../platform/number-series/number-series.service";
 import { ApplicationRepository } from "../candidate/application.repository";
+import { RequisitionRepository } from "../requisition/requisition.repository";
 import { BackgroundCheckRepository } from "./background-check.repository";
 import type { CompleteBackgroundCheckDto } from "./dto/complete-background-check.dto";
 import type { CreateOfferDto } from "./dto/create-offer.dto";
@@ -54,6 +55,7 @@ export class OfferService {
     private readonly onboardingCaseRepository: OnboardingCaseRepository,
     private readonly authRepository: AuthRepository,
     private readonly backgroundCheckRepository: BackgroundCheckRepository,
+    private readonly requisitionRepository: RequisitionRepository,
     private readonly requestContext: RequestContextService,
     private readonly numberSeries: NumberSeriesService,
   ) {}
@@ -68,16 +70,28 @@ export class OfferService {
     return this.findOrThrow(tenantId, id);
   }
 
+  /** "Offer compensation-band validation" catalog gap closure — warn, never block, same philosophy as grade-band-check.ts. */
   async create(dto: CreateOfferDto) {
     const { tenantId } = this.requireAuthenticated();
+    let offer;
     try {
-      return await this.repository.create(tenantId, dto.applicationId, {
+      offer = await this.repository.create(tenantId, dto.applicationId, {
         monthlyBasic: dto.monthlyBasic,
         joiningDate: new Date(dto.joiningDate),
       });
     } catch {
       throw stateConflict("This application already has an offer.", "Duplicate");
     }
+
+    const application = await this.applicationRepository.findById(tenantId, dto.applicationId);
+    const requisition = application ? await this.requisitionRepository.findById(tenantId, application.requisitionId) : null;
+    let warning: string | undefined;
+    if (requisition?.compensationMin != null && dto.monthlyBasic < requisition.compensationMin) {
+      warning = `₹${dto.monthlyBasic} is below this requisition's compensation band minimum (₹${requisition.compensationMin}).`;
+    } else if (requisition?.compensationMax != null && dto.monthlyBasic > requisition.compensationMax) {
+      warning = `₹${dto.monthlyBasic} exceeds this requisition's compensation band maximum (₹${requisition.compensationMax}).`;
+    }
+    return { ...offer, warning };
   }
 
   async approve(id: string) {

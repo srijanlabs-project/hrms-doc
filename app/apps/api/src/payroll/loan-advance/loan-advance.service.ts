@@ -4,6 +4,7 @@ import { RequestContextService } from "../../platform/context/request-context.se
 import { AppError } from "../../platform/errors/app-error";
 import { AuthenticationAppError, NotFoundAppError } from "../../platform/errors/errors";
 import { round2 } from "../calc/payroll-calculator";
+import type { ApproveLoanAdvanceRequestDto } from "./dto/approve-loan-advance-request.dto";
 import type { CreateLoanAdvanceRequestDto } from "./dto/create-loan-advance-request.dto";
 import type { RejectLoanAdvanceRequestDto } from "./dto/reject-loan-advance-request.dto";
 import { LoanAdvanceRepository } from "./loan-advance.repository";
@@ -60,12 +61,13 @@ export class LoanAdvanceService {
     return this.repository.findAll(tenantId, status);
   }
 
-  async approve(id: string) {
+  async approve(id: string, dto?: ApproveLoanAdvanceRequestDto) {
     const { tenantId, userId } = this.requireAuthenticated();
     const request = await this.findOrThrow(tenantId, id);
     const count = await this.repository.decide(tenantId, id, {
       status: "Active",
       outstandingBalance: round2(request.principal),
+      interestRatePercent: dto?.interestRatePercent,
       decidedByUserId: userId,
     });
     if (count === 0) {

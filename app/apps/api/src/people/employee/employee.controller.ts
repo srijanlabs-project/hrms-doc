@@ -1,15 +1,25 @@
-import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import type { Response } from "express";
 import { Roles } from "../../auth/decorators/roles.decorator";
+import { ValidationAppError } from "../../platform/errors/errors";
+import { ExcelService } from "../../platform/excel/excel.service";
 import { BulkImportEmployeesDto } from "./dto/bulk-import-employees.dto";
 import { CreateEmployeeDto } from "./dto/create-employee.dto";
+import { EMPLOYEE_IMPORT_COLUMNS } from "./dto/employee-import.columns";
 import { SeparateEmployeeDto } from "./dto/separate-employee.dto";
 import { UpdateOrgAssignmentDto } from "./dto/update-org-assignment.dto";
 import { EmployeeService } from "./employee.service";
 
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
 /** HTTP only — no business logic. Spec: 08-submodule-specifications/02-people-management/01-employee-master.md */
 @Controller("people/employees")
 export class EmployeeController {
-  constructor(private readonly service: EmployeeService) {}
+  constructor(
+    private readonly service: EmployeeService,
+    private readonly excelService: ExcelService,
+  ) {}
 
   @Get()
   async list() {
@@ -35,7 +45,31 @@ export class EmployeeController {
   @Post("bulk")
   @HttpCode(200)
   async bulkCreate(@Body() dto: BulkImportEmployeesDto) {
-    const data = await this.service.bulkCreate(dto.rows);
+    const data = await this.service.bulkCreate(dto.rows, dto.dryRun ?? false);
+    return { data };
+  }
+
+  /** "All upload" gap closure — a real .xlsx template, not CSV-paste. */
+  @Roles("org_admin", "hr_ops")
+  @Get("bulk/template")
+  async downloadBulkTemplate(@Res() res: Response) {
+    const buffer = await this.excelService.generateTemplate({ sheetName: "Employees", columns: EMPLOYEE_IMPORT_COLUMNS });
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", 'attachment; filename="employee-bulk-import-template.xlsx"');
+    res.send(buffer);
+  }
+
+  /** "All upload" gap closure — parses the uploaded .xlsx into rows, then runs the exact same bulkCreate() the JSON-body endpoint above uses. */
+  @Roles("org_admin", "hr_ops")
+  @Post("bulk/upload")
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_UPLOAD_BYTES } }))
+  async uploadBulk(@Query("dryRun") dryRun: string | undefined, @UploadedFile() file: Express.Multer.File | undefined) {
+    if (!file) {
+      throw new ValidationAppError([{ field: "file", code: "REQUIRED", message: "A .xlsx file is required." }]);
+    }
+    const rows = await this.excelService.parseSheet(file.buffer, EMPLOYEE_IMPORT_COLUMNS);
+    const data = await this.service.bulkCreate(rows, dryRun === "true");
     return { data };
   }
 

@@ -18,9 +18,16 @@ const includeResults = {
 export class PayrollRunRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  create(tenantId: string, periodYear: number, periodMonth: number): Promise<PayrollRun> {
+  create(tenantId: string, periodYear: number, periodMonth: number, runType: string): Promise<PayrollRun> {
     return this.prisma.withTenant(tenantId, (tx) =>
-      tx.payrollRun.create({ data: { tenantId, periodYear, periodMonth } }),
+      tx.payrollRun.create({ data: { tenantId, periodYear, periodMonth, runType } }),
+    );
+  }
+
+  /** "Payroll: off-cycle/ad-hoc payroll runs" catalog gap closure — only Regular runs need to stay singleton per period; OffCycle runs are unrestricted (no DB unique constraint covers this, see PayrollRun's schema comment). */
+  findRegularRunForPeriod(tenantId: string, periodYear: number, periodMonth: number): Promise<PayrollRun | null> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.payrollRun.findFirst({ where: { tenantId, periodYear, periodMonth, runType: "Regular" } }),
     );
   }
 
@@ -53,7 +60,7 @@ export class PayrollRunRepository {
   updateStatus(
     tenantId: string,
     id: string,
-    data: Partial<Pick<PayrollRun, "status" | "processedAt" | "approvedAt" | "approvedByUserId" | "closedAt">>,
+    data: Partial<Pick<PayrollRun, "status" | "processedAt" | "processedByUserId" | "approvedAt" | "approvedByUserId" | "closedAt">>,
   ): Promise<PayrollRun> {
     return this.prisma.withTenant(tenantId, (tx) => tx.payrollRun.update({ where: { id }, data }));
   }
@@ -128,6 +135,22 @@ export class PayrollRunRepository {
         where: { tenantId, employeeId, payrollRun: { status: { in: ["Approved", "Closed"] } } },
         include: { payrollRun: true },
         orderBy: [{ payrollRun: { periodYear: "desc" } }, { payrollRun: { periodMonth: "desc" } }],
+      }),
+    );
+  }
+
+  /** "Form 24Q quarterly TDS summary + YTD contribution report" catalog gap closure — every employee's approved results across a financial year's months, in one query. */
+  findApprovedForTenantAndMonths(
+    tenantId: string,
+    months: { year: number; month: number }[],
+  ): Promise<(PayrollRunResult & { payrollRun: PayrollRun; employee: { id: string; legalName: string; employeeCode: string } })[]> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.payrollRunResult.findMany({
+        where: {
+          tenantId,
+          payrollRun: { status: { in: ["Approved", "Closed"] }, OR: months.map((m) => ({ periodYear: m.year, periodMonth: m.month })) },
+        },
+        include: { payrollRun: true, employee: { select: { id: true, legalName: true, employeeCode: true } } },
       }),
     );
   }

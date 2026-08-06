@@ -22,6 +22,12 @@ export class TalentAssessmentController {
     return { data };
   }
 
+  @Get("hipo")
+  async listHiPo(@Query("periodYear") periodYear: string) {
+    const data = await this.service.listHiPo(Number(periodYear));
+    return { data };
+  }
+
   @Post()
   async upsert(@Body() dto: UpsertTalentAssessmentDto) {
     const data = await this.service.upsert(dto);

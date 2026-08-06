@@ -1,4 +1,4 @@
-import { IsInt, IsNumber, IsOptional, Min } from "class-validator";
+import { IsInt, IsNumber, IsOptional, IsString, Length, Max, Min } from "class-validator";
 
 export class UpdateStatutorySettingsDto {
   @IsOptional()
@@ -26,8 +26,15 @@ export class UpdateStatutorySettingsDto {
   @Min(0)
   bonusEligibilityCeiling?: number;
 
+  /** Payment of Bonus Act, 1965 — statutory range is 8.33% (minimum) to 20% (maximum). */
   @IsOptional()
   @IsNumber()
-  @Min(0)
+  @Min(8.33)
+  @Max(20)
   bonusPercent?: number;
+
+  @IsOptional()
+  @IsString()
+  @Length(0, 10)
+  tanNumber?: string;
 }

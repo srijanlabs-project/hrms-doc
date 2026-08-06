@@ -13,6 +13,17 @@ export class PersonalDetailRepository {
     return this.prisma.withTenant(tenantId, (tx) => tx.personalDetail.findFirst({ where: { tenantId, employeeId } }));
   }
 
+  /** For payroll run processing and statutory compliance checks — every employee's current-address state, in one query. */
+  findStatesForEmployeeIds(tenantId: string, employeeIds: string[]): Promise<{ employeeId: string; currentState: string | null }[]> {
+    if (employeeIds.length === 0) return Promise.resolve([]);
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.personalDetail.findMany({
+        where: { tenantId, employeeId: { in: employeeIds } },
+        select: { employeeId: true, currentState: true },
+      }),
+    );
+  }
+
   upsert(tenantId: string, employeeId: string, dto: UpsertPersonalDetailDto): Promise<PersonalDetail> {
     return this.prisma.withTenant(tenantId, (tx) =>
       tx.personalDetail.upsert({

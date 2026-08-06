@@ -8,7 +8,11 @@ import { AppError } from "../../platform/errors/app-error";
 import type { FieldError } from "../../platform/errors/app-error";
 import { NotFoundAppError, TenantBoundaryError, ValidationAppError } from "../../platform/errors/errors";
 import { DepartmentRepository } from "../../org/department/department.repository";
+import { translateValidationErrors } from "../../platform/excel/friendly-validation";
+import { AlumniService } from "../alumni/alumni.service";
+import { EmployeeCodeResolverService } from "./employee-code-resolver.service";
 import { CreateEmployeeDto } from "./dto/create-employee.dto";
+import { EMPLOYEE_IMPORT_COLUMNS } from "./dto/employee-import.columns";
 import type { SeparateEmployeeDto } from "./dto/separate-employee.dto";
 import type { UpdateOrgAssignmentDto } from "./dto/update-org-assignment.dto";
 import { EmployeeRepository } from "./employee.repository";
@@ -17,7 +21,10 @@ export interface BulkImportRowResult {
   index: number;
   success: boolean;
   employeeCode?: string;
+  /** Joined summary, kept for back-compat with any existing caller reading a single string. */
   error?: string;
+  /** "Preview should show pass/error with plain-language errors" gap closure — structured, per-field messages. */
+  errors?: { field: string; message: string }[];
 }
 
 /** VAL-001: trim and collapse repeated internal whitespace before persistence. */
@@ -49,6 +56,8 @@ export class EmployeeService {
     private readonly departmentRepository: DepartmentRepository,
     private readonly requestContext: RequestContextService,
     private readonly audit: AuditService,
+    private readonly alumniService: AlumniService,
+    private readonly codeResolver: EmployeeCodeResolverService,
   ) {}
 
   async list() {
@@ -141,16 +150,29 @@ export class EmployeeService {
    * endpoint, just not through the global ValidationPipe (see
    * BulkImportEmployeesDto for why).
    */
-  async bulkCreate(rows: Record<string, unknown>[]): Promise<BulkImportRowResult[]> {
+  async bulkCreate(rows: Record<string, unknown>[], dryRun = false): Promise<BulkImportRowResult[]> {
+    const tenantId = this.requireTenantId();
+    const { resolved, rowErrors } = await this.codeResolver.resolveRows(tenantId, rows);
+
     const results: BulkImportRowResult[] = [];
-    for (let index = 0; index < rows.length; index++) {
-      const dto = plainToInstance(CreateEmployeeDto, rows[index]);
+    for (let index = 0; index < resolved.length; index++) {
+      const codeError = rowErrors.get(index);
+      if (codeError) {
+        results.push({ index, success: false, error: codeError, errors: [{ field: "Department/Manager Code", message: codeError }] });
+        continue;
+      }
+
+      const dto = plainToInstance(CreateEmployeeDto, resolved[index]);
       const validationErrors = await validate(dto);
       if (validationErrors.length > 0) {
-        const message = validationErrors
-          .flatMap((e) => Object.values(e.constraints ?? {}))
-          .join("; ");
-        results.push({ index, success: false, error: message });
+        const friendlyErrors = translateValidationErrors(validationErrors, EMPLOYEE_IMPORT_COLUMNS);
+        const message = friendlyErrors.map((e) => e.message).join(" ");
+        results.push({ index, success: false, error: message, errors: friendlyErrors });
+        continue;
+      }
+
+      if (dryRun) {
+        results.push({ index, success: true, employeeCode: dto.employeeCode });
         continue;
       }
 
@@ -158,7 +180,8 @@ export class EmployeeService {
         const created = await this.create(dto);
         results.push({ index, success: true, employeeCode: created.employeeCode });
       } catch (err) {
-        results.push({ index, success: false, error: err instanceof AppError ? err.message : "Unknown error" });
+        const message = err instanceof AppError ? err.message : "Unknown error";
+        results.push({ index, success: false, error: message, errors: [{ field: "Row", message }] });
       }
     }
     return results;
@@ -194,6 +217,10 @@ export class EmployeeService {
       before: { status: employee.status },
       after: { status: "Separated", lastWorkingDay: dto.lastWorkingDay, reason: dto.reason },
     });
+    // "Alumni" catalog gap closure — a real directory row, only when the
+    // employee opted in (Employee.alumniOptIn), instead of those fields
+    // sitting unused.
+    await this.alumniService.createFromSeparation(tenantId, employee, new Date(dto.lastWorkingDay));
     return separated;
   }
 

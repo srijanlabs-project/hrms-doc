@@ -3,9 +3,12 @@ import { RequestContextService } from "../../platform/context/request-context.se
 import { AppError } from "../../platform/errors/app-error";
 import { AuthenticationAppError, NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
 import { ApplicationRepository } from "../candidate/application.repository";
+import type { AddPanelistDto } from "./dto/add-panelist.dto";
 import type { ScheduleInterviewDto } from "./dto/schedule-interview.dto";
 import type { SubmitFeedbackDto } from "./dto/submit-feedback.dto";
+import type { SubmitPanelistScoreDto } from "./dto/submit-panelist-score.dto";
 import { InterviewFeedbackRepository } from "./interview-feedback.repository";
+import { InterviewPanelistRepository } from "./interview-panelist.repository";
 import { InterviewRoundRepository } from "./interview-round.repository";
 
 function stateConflict(message: string, currentState: string) {
@@ -25,15 +28,18 @@ function stateConflict(message: string, currentState: string) {
 
 /**
  * v1 slice of 06-interview-scheduling.md and 07-interview-feedback.md.
- * Rounds are single-interviewer (no panel), round number auto-increments
- * per application, and there's no calendar-provider sync or reschedule
- * endpoint — cancel and reschedule fresh instead.
+ * Round number auto-increments per application, and there's no
+ * calendar-provider sync or reschedule endpoint — cancel and reschedule
+ * fresh instead. The single `interviewerId`/feedback path is unchanged;
+ * `InterviewPanelist`/`CompetencyScore` add an optional, additive
+ * multi-panelist scoring layer alongside it for rounds that need one.
  */
 @Injectable()
 export class InterviewService {
   constructor(
     private readonly roundRepository: InterviewRoundRepository,
     private readonly feedbackRepository: InterviewFeedbackRepository,
+    private readonly panelistRepository: InterviewPanelistRepository,
     private readonly applicationRepository: ApplicationRepository,
     private readonly requestContext: RequestContextService,
   ) {}
@@ -91,6 +97,38 @@ export class InterviewService {
     });
     await this.roundRepository.updateStatus(tenantId, roundId, "Completed");
     return feedback;
+  }
+
+  async listPanelists(interviewRoundId: string) {
+    const { tenantId } = this.requireAuthenticated();
+    await this.findOrThrow(tenantId, interviewRoundId);
+    return this.panelistRepository.findForRound(tenantId, interviewRoundId);
+  }
+
+  async addPanelist(interviewRoundId: string, dto: AddPanelistDto) {
+    const { tenantId } = this.requireAuthenticated();
+    await this.findOrThrow(tenantId, interviewRoundId);
+    try {
+      return await this.panelistRepository.addPanelist(tenantId, interviewRoundId, dto.employeeId);
+    } catch {
+      throw stateConflict("This employee is already a panelist for this round.", "Duplicate");
+    }
+  }
+
+  async submitPanelistScores(panelistId: string, dto: SubmitPanelistScoreDto) {
+    const { tenantId } = this.requireAuthenticated();
+    const panelist = await this.panelistRepository.findById(tenantId, panelistId);
+    if (!panelist) {
+      throw new NotFoundAppError("OBJ-INTERVIEW-PANELIST", "Panelist not found.");
+    }
+    if (panelist.submittedAt) {
+      throw stateConflict("This panelist has already submitted their scores.", "Submitted");
+    }
+    return this.panelistRepository.submitScores(tenantId, panelistId, {
+      recommendation: dto.recommendation,
+      comments: dto.comments,
+      scores: dto.scores,
+    });
   }
 
   private async findOrThrow(tenantId: string, id: string) {

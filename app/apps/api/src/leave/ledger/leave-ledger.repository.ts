@@ -34,4 +34,11 @@ export class LeaveLedgerRepository {
       tx.leaveLedgerEntry.findFirst({ where: { tenantId, employeeId, leaveType, periodYear, entryType: "CarryForward" } }),
     );
   }
+
+  /** Idempotency guard for LeaveAccrualService — one Accrual entry per employee/leave-type/period. */
+  findExistingAccrual(tenantId: string, employeeId: string, leaveType: string, periodLabel: string): Promise<LeaveLedgerEntry | null> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.leaveLedgerEntry.findFirst({ where: { tenantId, employeeId, leaveType, periodLabel, entryType: "Accrual" } }),
+    );
+  }
 }

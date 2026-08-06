@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/com
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { CreateTravelAdvanceDto } from "./dto/create-travel-advance.dto";
 import { DecideTravelAdvanceDto } from "./dto/decide-travel-advance.dto";
+import { RecordRecoveryDto } from "./dto/record-recovery.dto";
 import { TravelAdvanceService } from "./travel-advance.service";
 
 const ADMIN_ROLES = ["org_admin", "hr_ops"];
@@ -56,6 +57,14 @@ export class TravelAdvanceController {
   @HttpCode(200)
   async disburse(@Param("id") id: string) {
     const data = await this.service.disburse(id);
+    return { data };
+  }
+
+  @Roles(...ADMIN_ROLES)
+  @Post(":id/recovery")
+  @HttpCode(200)
+  async recordRecovery(@Param("id") id: string, @Body() dto: RecordRecoveryDto) {
+    const data = await this.service.recordRecovery(id, dto.amount);
     return { data };
   }
 }

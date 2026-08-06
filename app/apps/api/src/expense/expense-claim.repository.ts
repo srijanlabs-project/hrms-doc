@@ -76,11 +76,44 @@ export class ExpenseClaimRepository {
     );
   }
 
+  /** Keeps approverId in sync with an ApprovalInstance's current step — null for a Role-type step, where no single employee is "the" approver. */
+  async updateApprover(tenantId: string, id: string, approverId: string | null): Promise<void> {
+    await this.prisma.withTenant(tenantId, (tx) => tx.expenseClaim.updateMany({ where: { id, tenantId }, data: { approverId } }));
+  }
+
+  /** An ApprovalMatrixRule whose every step resolved to Skipped — the claim shouldn't be stuck pending forever with no possible approver. */
+  async finalizeAuto(tenantId: string, id: string, status: "Approved"): Promise<void> {
+    await this.prisma.withTenant(tenantId, (tx) =>
+      tx.expenseClaim.updateMany({ where: { id, tenantId }, data: { status, decidedAt: new Date() } }),
+    );
+  }
+
   async cancel(tenantId: string, id: string, employeeId: string): Promise<number> {
     const result = await this.prisma.withTenant(tenantId, (tx) =>
       tx.expenseClaim.updateMany({
         where: { id, tenantId, employeeId, status: "Pending" },
         data: { status: "Cancelled" },
+      }),
+    );
+    return result.count;
+  }
+
+  /** "Policy-violation audit workbench" catalog gap closure. */
+  findViolations(tenantId: string): Promise<ExpenseClaimWithEmployee[]> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.expenseClaim.findMany({
+        where: { tenantId, deletedAt: null, policyViolation: { not: null } },
+        include: includeEmployee,
+        orderBy: { createdAt: "desc" },
+      }),
+    );
+  }
+
+  async acknowledgeViolation(tenantId: string, id: string, userId: string): Promise<number> {
+    const result = await this.prisma.withTenant(tenantId, (tx) =>
+      tx.expenseClaim.updateMany({
+        where: { id, tenantId, policyViolation: { not: null } },
+        data: { violationAcknowledgedAt: new Date(), violationAcknowledgedByUserId: userId },
       }),
     );
     return result.count;

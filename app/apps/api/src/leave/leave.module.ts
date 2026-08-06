@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { ApprovalMatrixModule } from "../approval-matrix/approval-matrix.module";
 import { AuthModule } from "../auth/auth.module";
 import { DelegationModule } from "../auth/delegation/delegation.module";
 import { NotificationsModule } from "../notifications/notifications.module";
@@ -29,7 +30,7 @@ import { LeaveRequestService } from "./request/leave-request.service";
  * only on PrismaService — avoids pulling in each module's full dependency graph.
  */
 @Module({
-  imports: [AuthModule, DelegationModule, PeopleModule, NotificationsModule, WebhookModule],
+  imports: [AuthModule, DelegationModule, PeopleModule, NotificationsModule, WebhookModule, ApprovalMatrixModule],
   controllers: [LeavePolicyController, LeaveBalanceController, LeaveRequestController, LeaveLedgerController, LeaveEncashmentController],
   providers: [
     LeavePolicyService,

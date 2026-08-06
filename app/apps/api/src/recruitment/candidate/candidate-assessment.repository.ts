@@ -16,9 +16,22 @@ export class CandidateAssessmentRepository {
       maxScore?: number;
       notes?: string;
       administeredByUserId: string;
+      startedAt?: Date;
+      submittedAt?: Date;
+      autoScored?: boolean;
     },
   ): Promise<CandidateAssessment> {
     return this.prisma.withTenant(tenantId, (tx) => tx.candidateAssessment.create({ data: { ...data, tenantId } }));
+  }
+
+  /** "Score-based auto-filter and stage-gating" gap closure — the latest auto-scored test for this application, if any. */
+  findLatestAutoScoredForApplication(tenantId: string, applicationId: string): Promise<CandidateAssessment | null> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.candidateAssessment.findFirst({
+        where: { tenantId, applicationId, autoScored: true },
+        orderBy: { administeredAt: "desc" },
+      }),
+    );
   }
 
   findForCandidate(tenantId: string, candidateId: string): Promise<CandidateAssessment[]> {

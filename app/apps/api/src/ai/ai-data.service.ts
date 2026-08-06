@@ -7,6 +7,7 @@ import { LeaveBalanceService } from "../leave/balance/leave-balance.service";
 import { TeamDashboardService } from "../mss/team-dashboard.service";
 import { PayslipService } from "../payroll/payslip/payslip.service";
 import { EmployeeRepository } from "../people/employee/employee.repository";
+import { PayrollRunRepository } from "../payroll/run/payroll-run.repository";
 import { RequestContextService } from "../platform/context/request-context.service";
 import { NotFoundAppError } from "../platform/errors/errors";
 import { ApplicationRepository } from "../recruitment/candidate/application.repository";
@@ -40,6 +41,15 @@ function isNoEmployeeError(err: unknown): boolean {
  * Flight-Risk Prediction, Skills Graph, and AI Workforce Planning all need
  * infrastructure — a document corpus, trained models, a skills taxonomy —
  * that doesn't exist in this tenant and stays deferred).
+ *
+ * "AI Copilot" catalog gap closure adds two more tools on the same
+ * zero-new-infrastructure basis: Payroll Copilot (getPayrollRunStatusSummary,
+ * counting existing PayrollRun rows by status — no new payroll query) and
+ * Organization Insights (getOrganizationInsightsSummary, a direct pass
+ * through to WorkforceAnalyticsService.getExecutiveSummary — already exactly
+ * this feature, just not yet reachable from the chat). Policy Assistant
+ * stays deferred for the reason above: no document corpus exists to answer
+ * "what does our policy say" from.
  */
 @Injectable()
 export class AiDataService {
@@ -57,6 +67,7 @@ export class AiDataService {
     private readonly requisitionRepository: RequisitionRepository,
     private readonly applicationRepository: ApplicationRepository,
     private readonly offerRepository: OfferRepository,
+    private readonly payrollRunRepository: PayrollRunRepository,
   ) {}
 
   async getLeaveBalances() {
@@ -167,5 +178,33 @@ export class AiDataService {
       if (isNoEmployeeError(err)) return null;
       throw err;
     }
+  }
+
+  /** Payroll Copilot — org_admin/hr_ops only, same gating as succession/recruiting since run status touches every employee's pay. */
+  async getPayrollRunStatusSummary(): Promise<
+    { pendingApproval: number; draft: number; latestClosedPeriod: string | null } | "restricted"
+  > {
+    const roles = this.requestContext.roles;
+    if (!ADMIN_ROLES.some((role) => roles.includes(role))) {
+      return "restricted";
+    }
+    const tenantId = this.requestContext.tenantId!;
+    const runs = await this.payrollRunRepository.findAll(tenantId);
+    const pendingApproval = runs.filter((r) => r.status === "Processed").length;
+    const draft = runs.filter((r) => r.status === "Draft").length;
+    const closedRuns = runs
+      .filter((r) => r.status === "Closed")
+      .sort((a, b) => b.periodYear - a.periodYear || b.periodMonth - a.periodMonth);
+    const latest = closedRuns[0];
+    return { pendingApproval, draft, latestClosedPeriod: latest ? `${latest.periodMonth}/${latest.periodYear}` : null };
+  }
+
+  /** Organization Insights — direct pass-through, org_admin/hr_ops only (same gate WorkforceAnalyticsService's own controller applies). */
+  async getOrganizationInsightsSummary() {
+    const roles = this.requestContext.roles;
+    if (!ADMIN_ROLES.some((role) => roles.includes(role))) {
+      return "restricted" as const;
+    }
+    return this.workforceAnalyticsService.getExecutiveSummary();
   }
 }

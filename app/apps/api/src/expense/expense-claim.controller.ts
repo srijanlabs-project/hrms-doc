@@ -35,6 +35,21 @@ export class ExpenseClaimController {
     return { data };
   }
 
+  @Roles("org_admin", "hr_ops")
+  @Get("violations")
+  async listViolations() {
+    const data = await this.service.listViolations();
+    return { data };
+  }
+
+  @Roles("org_admin", "hr_ops")
+  @Post("violations/:id/acknowledge")
+  @HttpCode(200)
+  async acknowledgeViolation(@Param("id") id: string) {
+    const data = await this.service.acknowledgeViolation(id);
+    return { data };
+  }
+
   @Post(":id/approve")
   @HttpCode(200)
   async approve(@Param("id") id: string, @Body() dto: DecideExpenseClaimDto) {

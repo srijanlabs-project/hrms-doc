@@ -1,17 +1,25 @@
 import { Injectable } from "@nestjs/common";
+import { CurrentEmployeeService } from "../../people/current-employee.service";
 import { AuditService } from "../../platform/audit/audit.service";
 import { RequestContextService } from "../../platform/context/request-context.service";
+import { AppError } from "../../platform/errors/app-error";
 import { NotFoundAppError, TenantBoundaryError } from "../../platform/errors/errors";
+import { AcknowledgeOrgPolicyDto } from "./dto/acknowledge-org-policy.dto";
 import { CreateOrgPolicyDto } from "./dto/create-org-policy.dto";
 import { OrgPolicyRepository } from "./org-policy.repository";
 
-/** No dedicated spec file — minimal policy-document registry, not a rules/versioning/acknowledgment engine. */
+/**
+ * "Organization policies" catalog gap closure — Draft->Active->Archived
+ * versioning (same convention as LeavePolicy) plus employee acknowledgment
+ * (same typed-full-name convention as DocumentSignature).
+ */
 @Injectable()
 export class OrgPolicyService {
   constructor(
     private readonly repository: OrgPolicyRepository,
     private readonly requestContext: RequestContextService,
     private readonly audit: AuditService,
+    private readonly currentEmployee: CurrentEmployeeService,
   ) {}
 
   async list() {
@@ -37,6 +45,49 @@ export class OrgPolicyService {
       after: { status: "Archived" },
     });
     return archived;
+  }
+
+  async publish(id: string) {
+    const tenantId = this.requireTenantId();
+    const draft = await this.repository.findById(tenantId, id);
+    if (!draft) {
+      throw new NotFoundAppError("OBJ-ORG-POLICY", "Policy not found.");
+    }
+    if (draft.status !== "Draft") {
+      throw new AppError({
+        errorRef: "ERR-ORG-010",
+        code: "ORG-010",
+        category: "state-conflict",
+        severity: "medium",
+        httpStatus: 409,
+        message: `Only a Draft policy can be published (current: ${draft.status}).`,
+        retryable: false,
+        tenantSafe: true,
+        objectRef: "OBJ-ORG-POLICY",
+        details: { currentState: draft.status },
+      });
+    }
+    const previous = await this.repository.findActiveAtSameScope(tenantId, draft);
+    const nextVersion = (previous?.version ?? 0) + 1;
+    return this.repository.publish(tenantId, id, previous?.id ?? null, nextVersion);
+  }
+
+  async acknowledge(id: string, dto: AcknowledgeOrgPolicyDto) {
+    const { tenantId, employee } = await this.currentEmployee.resolve();
+    const policy = await this.repository.findById(tenantId, id);
+    if (!policy) {
+      throw new NotFoundAppError("OBJ-ORG-POLICY", "Policy not found.");
+    }
+    const existing = await this.repository.findAcknowledgment(tenantId, id, employee.id);
+    if (existing) {
+      return existing;
+    }
+    return this.repository.createAcknowledgment(tenantId, id, employee.id, dto.acknowledgedName);
+  }
+
+  async listAcknowledgments(id: string) {
+    const tenantId = this.requireTenantId();
+    return this.repository.findAcknowledgmentsForPolicy(tenantId, id);
   }
 
   private requireTenantId(): string {

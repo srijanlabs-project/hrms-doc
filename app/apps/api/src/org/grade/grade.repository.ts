@@ -14,6 +14,10 @@ export class GradeRepository {
     );
   }
 
+  findById(tenantId: string, id: string): Promise<Grade | null> {
+    return this.prisma.withTenant(tenantId, (tx) => tx.grade.findFirst({ where: { id, tenantId, deletedAt: null } }));
+  }
+
   create(tenantId: string, dto: CreateGradeDto): Promise<Grade> {
     return this.prisma.withTenant(tenantId, (tx) =>
       tx.grade.create({

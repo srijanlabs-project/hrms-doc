@@ -118,7 +118,7 @@ export class OvertimeService {
       compOffDaysCredited = Math.round((request.hoursRequested / HOURS_PER_COMP_OFF_DAY) * 100) / 100;
       await this.creditCompOff(tenantId, request.employeeId, compOffDaysCredited, userId, request.date);
     } else if (decision === "Approved") {
-      const compensation = await this.compensationRepository.findByEmployeeId(tenantId, request.employeeId);
+      const compensation = await this.compensationRepository.findCurrent(tenantId, request.employeeId);
       if (compensation) {
         const hourlyRate = compensation.monthlyBasic / STANDARD_MONTHLY_HOURS;
         payableAmount = Math.round(hourlyRate * OVERTIME_MULTIPLIER * request.hoursRequested * 100) / 100;

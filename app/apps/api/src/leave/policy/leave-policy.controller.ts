@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { CreateLeavePolicyDto } from "./dto/create-leave-policy.dto";
 import { LeavePolicyService } from "./leave-policy.service";
@@ -19,6 +19,14 @@ export class LeavePolicyController {
   @HttpCode(201)
   async create(@Body() dto: CreateLeavePolicyDto) {
     const data = await this.service.create(dto);
+    return { data };
+  }
+
+  @Roles("org_admin", "hr_ops")
+  @Post(":id/publish")
+  @HttpCode(200)
+  async publish(@Param("id") id: string) {
+    const data = await this.service.publish(id);
     return { data };
   }
 }

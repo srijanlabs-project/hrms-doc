@@ -84,14 +84,17 @@ export class CompanySetupRepository {
     return res.count;
   }
 
+  /** Closes any open compensation row before creating the new one — the wizard step can be re-run without leaving duplicate "current" rows behind. */
   upsertCompensation(tenantId: string, employeeId: string, monthlyBasic: number, effectiveFrom: Date) {
-    return this.prisma.withTenant(tenantId, (tx) =>
-      tx.employeeCompensation.upsert({
-        where: { employeeId },
-        create: { tenantId, employeeId, monthlyBasic, effectiveFrom },
-        update: { monthlyBasic, effectiveFrom },
-      }),
-    );
+    return this.prisma.withTenant(tenantId, async (tx) => {
+      const dayBefore = new Date(effectiveFrom);
+      dayBefore.setUTCDate(dayBefore.getUTCDate() - 1);
+      await tx.employeeCompensation.updateMany({
+        where: { tenantId, employeeId, effectiveTo: null },
+        data: { effectiveTo: dayBefore },
+      });
+      return tx.employeeCompensation.create({ data: { tenantId, employeeId, monthlyBasic, effectiveFrom } });
+    });
   }
 
   /** Drives the wizard's per-step progress badges — counts only, no row detail. */
@@ -103,7 +106,7 @@ export class CompanySetupRepository {
         tx.grade.count({ where: { tenantId, deletedAt: null } }),
         tx.employee.count({ where: { tenantId, deletedAt: null } }),
         tx.employee.count({ where: { tenantId, deletedAt: null, managerId: { not: null } } }),
-        tx.employeeCompensation.count({ where: { tenantId } }),
+        tx.employeeCompensation.count({ where: { tenantId, effectiveTo: null } }),
       ]);
       return { departments, designations, grades, employees, withManager, withSalary };
     });

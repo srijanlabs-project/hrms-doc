@@ -4,9 +4,13 @@ import { AppError } from "../../platform/errors/app-error";
 import { AuthenticationAppError, NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { PayComponentRepository } from "../../payroll/pay-component/pay-component.repository";
+import { BenefitsEnrollmentWindowRepository } from "./benefits-enrollment-window.repository";
 import { BenefitsRepository, type EnrollmentWithPlan } from "./benefits.repository";
 import type { CreateBenefitPlanDto } from "./dto/create-plan.dto";
+import type { CreateEnrollmentWindowDto } from "./dto/create-enrollment-window.dto";
+import type { CreateLifeEventDto } from "./dto/create-life-event.dto";
 import type { EnrollBenefitDto } from "./dto/enroll.dto";
+import { LifeEventRepository } from "./life-event.repository";
 
 function stateConflict(message: string, currentState: string) {
   return new AppError({
@@ -39,6 +43,8 @@ export class BenefitsService {
   constructor(
     private readonly repository: BenefitsRepository,
     private readonly payComponentRepository: PayComponentRepository,
+    private readonly windowRepository: BenefitsEnrollmentWindowRepository,
+    private readonly lifeEventRepository: LifeEventRepository,
     private readonly currentEmployee: CurrentEmployeeService,
     private readonly requestContext: RequestContextService,
   ) {}
@@ -91,8 +97,46 @@ export class BenefitsService {
     return this.repository.listAllEnrollments(tenantId, status);
   }
 
+  async createWindow(dto: CreateEnrollmentWindowDto) {
+    const { tenantId } = this.requireAuthenticated();
+    return this.windowRepository.create(tenantId, { name: dto.name, opensAt: new Date(dto.opensAt), closesAt: new Date(dto.closesAt) });
+  }
+
+  async listWindows() {
+    const { tenantId } = this.requireAuthenticated();
+    return this.windowRepository.findAll(tenantId);
+  }
+
+  /** "Life-event-triggered dependent addition window" catalog gap closure — opens a 30-day off-cycle enrollment window for this employee. */
+  async recordLifeEvent(dto: CreateLifeEventDto) {
+    const { tenantId, employee } = await this.currentEmployee.resolve();
+    const eventDate = new Date(dto.eventDate);
+    const windowClosesAt = new Date(eventDate);
+    windowClosesAt.setUTCDate(windowClosesAt.getUTCDate() + 30);
+    return this.lifeEventRepository.create(tenantId, employee.id, { eventType: dto.eventType, eventDate, windowClosesAt });
+  }
+
+  async listMyLifeEvents() {
+    const { tenantId, employee } = await this.currentEmployee.resolve();
+    return this.lifeEventRepository.findForEmployee(tenantId, employee.id);
+  }
+
+  /** No BenefitsEnrollmentWindow configured (every tenant today) = unrestricted, unchanged. Once configured, self-service enroll/waive requires today to fall inside an Active window OR the employee to have an open LifeEvent. */
+  private async assertEnrollmentAllowed(tenantId: string, employeeId: string): Promise<void> {
+    const windowCount = await this.windowRepository.countAll(tenantId);
+    if (windowCount === 0) return;
+    const openWindow = await this.windowRepository.findOpenNow(tenantId);
+    if (openWindow) return;
+    const openLifeEvent = await this.lifeEventRepository.findOpenForEmployee(tenantId, employeeId);
+    if (openLifeEvent) return;
+    throw new ValidationAppError([
+      { field: "benefitPlanId", code: "ENROLLMENT_WINDOW_CLOSED", message: "There is no open enrollment window right now." },
+    ]);
+  }
+
   async enroll(dto: EnrollBenefitDto) {
     const { tenantId, employee } = await this.currentEmployee.resolve();
+    await this.assertEnrollmentAllowed(tenantId, employee.id);
     const plan = await this.repository.findPlanById(tenantId, dto.benefitPlanId);
     if (!plan || !plan.isActive) {
       throw new NotFoundAppError("OBJ-BENEFIT-PLAN", "Benefit plan not found or inactive.");
@@ -136,6 +180,7 @@ export class BenefitsService {
 
   async waive(id: string, reason: string) {
     const { tenantId, employee } = await this.currentEmployee.resolve();
+    await this.assertEnrollmentAllowed(tenantId, employee.id);
     const enrollment = await this.findOwnedOrThrow(tenantId, employee.id, id);
     if (enrollment.status !== "Enrolled") {
       throw stateConflict(`This enrollment is already ${enrollment.status.toLowerCase()}.`, enrollment.status);

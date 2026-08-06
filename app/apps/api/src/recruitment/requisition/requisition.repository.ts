@@ -32,6 +32,17 @@ export class RequisitionRepository {
     );
   }
 
+  /** Manager Self-Service "Hiring approvals" — only requisitions this manager is the hiring manager for. */
+  findPendingForHiringManager(tenantId: string, hiringManagerId: string): Promise<RequisitionWithRefs[]> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.requisition.findMany({
+        where: { tenantId, hiringManagerId, status: "Draft" },
+        include: includeRefs,
+        orderBy: { createdAt: "desc" },
+      }),
+    );
+  }
+
   findById(tenantId: string, id: string): Promise<RequisitionWithRefs | null> {
     return this.prisma.withTenant(tenantId, (tx) =>
       tx.requisition.findFirst({ where: { id, tenantId }, include: includeRefs }),

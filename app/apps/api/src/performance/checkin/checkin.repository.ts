@@ -41,4 +41,27 @@ export class CheckInRepository {
   update(tenantId: string, id: string, data: Partial<CheckIn>): Promise<CheckInWithRefs> {
     return this.prisma.withTenant(tenantId, (tx) => tx.checkIn.update({ where: { id }, data, include: includeRefs }));
   }
+
+  /** "Dedicated 1:1 meeting agenda structure" catalog gap closure. */
+  addAgendaItem(tenantId: string, checkInId: string, topic: string, addedByEmployeeId: string) {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.checkInAgendaItem.create({ data: { tenantId, checkInId, topic, addedByEmployeeId } }),
+    );
+  }
+
+  findAgendaItems(tenantId: string, checkInId: string) {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.checkInAgendaItem.findMany({ where: { tenantId, checkInId }, orderBy: { createdAt: "asc" } }),
+    );
+  }
+
+  findAgendaItemById(tenantId: string, id: string) {
+    return this.prisma.withTenant(tenantId, (tx) => tx.checkInAgendaItem.findFirst({ where: { id, tenantId } }));
+  }
+
+  markAgendaItemDiscussed(tenantId: string, id: string) {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.checkInAgendaItem.update({ where: { id }, data: { isDiscussed: true, discussedAt: new Date() } }),
+    );
+  }
 }

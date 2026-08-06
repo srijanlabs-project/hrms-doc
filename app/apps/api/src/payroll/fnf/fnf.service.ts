@@ -1,16 +1,39 @@
 import { Injectable } from "@nestjs/common";
 import { LeaveBalanceService } from "../../leave/balance/leave-balance.service";
 import { EmployeeRepository } from "../../people/employee/employee.repository";
+import { IdentityFinanceRepository } from "../../people/identity-finance/identity-finance.repository";
 import { AuditService } from "../../platform/audit/audit.service";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { AppError } from "../../platform/errors/app-error";
 import { AuthenticationAppError, NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
+import { numberToIndianWords } from "../../platform/pdf/number-to-words";
+import { PdfService } from "../../platform/pdf/pdf.service";
+import type { AmountRow, FnfStatementPdfData, GrossExemptTaxableRow } from "../../platform/pdf/pdf.types";
+import { PrismaService } from "../../platform/prisma/prisma.service";
 import { ArrearService } from "../arrear/arrear.service";
+import { computeAnnualTaxWorksheet } from "../calc/annual-tax-worksheet";
+import { financialYearMonths, financialYearOf } from "../calc/financial-year";
+import { computeHraExemptionMonthly } from "../calc/hra-exemption";
+import { computeLeaveEncashmentExemption } from "../calc/leave-encashment-exemption";
+import { computeLtaExemption } from "../calc/lta-exemption";
 import { computeGrossToNet, round2 } from "../calc/payroll-calculator";
 import { CompensationRepository } from "../compensation/compensation.repository";
 import { PayComponentRepository } from "../pay-component/pay-component.repository";
 import { PayComponentService } from "../pay-component/pay-component.service";
+import { PriorEmploymentIncomeRepository } from "../prior-employment/prior-employment-income.repository";
+import { PayrollRunRepository } from "../run/payroll-run.repository";
+import type { CreateFnfCaseDto } from "./dto/create-fnf-case.dto";
 import { FnfRepository } from "./fnf.repository";
+
+/** Payment of Gratuity Act 1972 (as amended 2019): gratuity is exempt up to this lifetime ceiling; any excess is taxable. */
+const GRATUITY_EXEMPTION_CEILING = 2_000_000;
+
+const MONTH_SHORT_NAMES = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+
+function computeGratuityExemption(gratuityAmount: number): { exempt: number; taxable: number } {
+  const exempt = Math.min(gratuityAmount, GRATUITY_EXEMPTION_CEILING);
+  return { exempt, taxable: round2(gratuityAmount - exempt) };
+}
 
 function stateConflict(message: string, currentState: string) {
   return new AppError({
@@ -54,11 +77,12 @@ function gratuityYearsOfService(joiningDate: Date, exitDate: Date): { years: num
 
 /**
  * v1 slice of docs/08-submodule-specifications/09-payroll/07-full-and-final-settlement.md.
- * Four components: final-month gross-to-net (same calculator regular
+ * Five components: final-month gross-to-net (same calculator regular
  * payroll uses), unused Annual-leave encashment (via LeaveBalanceService's
  * existing formula), any still-Pending ArrearEntry rows for the employee,
- * and statutory gratuity (Payment of Gratuity Act 1972 formula, only once
- * service crosses 5 years). No recoveries/waivers (no asset-damage billing
+ * statutory gratuity (Payment of Gratuity Act 1972 formula, only once
+ * service crosses 5 years), and notice-pay recovery for an admin-entered
+ * notice-period shortfall. No asset-damage recoveries/waivers (no billing
  * module exists to source them from), no payment-channel integration.
  */
 @Injectable()
@@ -73,9 +97,14 @@ export class FnfService {
     private readonly arrearService: ArrearService,
     private readonly requestContext: RequestContextService,
     private readonly audit: AuditService,
+    private readonly identityFinanceRepository: IdentityFinanceRepository,
+    private readonly priorEmploymentIncomeRepository: PriorEmploymentIncomeRepository,
+    private readonly payrollRunRepository: PayrollRunRepository,
+    private readonly pdfService: PdfService,
+    private readonly prisma: PrismaService,
   ) {}
 
-  async createFromExit(employeeId: string) {
+  async createFromExit(employeeId: string, dto?: Pick<CreateFnfCaseDto, "noticePeriodShortfallDays" | "exGratiaAmount" | "ltaAmount">) {
     const { tenantId } = this.requireAuthenticated();
 
     const employee = await this.employeeRepository.findById(tenantId, employeeId);
@@ -92,7 +121,7 @@ export class FnfService {
       throw stateConflict("A full-and-final case already exists for this employee.", existing.status);
     }
 
-    const compensation = await this.compensationRepository.findByEmployeeId(tenantId, employeeId);
+    const compensation = await this.compensationRepository.findCurrent(tenantId, employeeId);
     if (!compensation) {
       throw new ValidationAppError([{ field: "employeeId", code: "NO_COMPENSATION", message: "Employee has no compensation record on file." }]);
     }
@@ -117,8 +146,12 @@ export class FnfService {
       componentDeductions,
     });
 
-    const availableAnnualDays = await this.leaveBalanceService.getAvailable(tenantId, employeeId, employee.joiningDate, "Annual");
+    const availableAnnualDays = await this.leaveBalanceService.getAvailable(tenantId, employee, "Annual");
     const leaveEncashment = round2((compensation.monthlyBasic / DAYS_PER_MONTH_FOR_ENCASHMENT) * availableAnnualDays);
+    const { exempt: leaveEncashmentExempt, taxable: leaveEncashmentTaxable } = computeLeaveEncashmentExemption(
+      leaveEncashment,
+      compensation.monthlyBasic,
+    );
 
     const arrearsIncluded = await this.arrearService.settleForEmployee(tenantId, employeeId);
 
@@ -130,15 +163,25 @@ export class FnfService {
       }
     }
 
-    const netPayable = round2(finalMonthCalc.netPay + leaveEncashment + arrearsIncluded + gratuityAmount);
+    const noticePayRecovery = round2(((dto?.noticePeriodShortfallDays ?? 0) / DAYS_PER_MONTH_FOR_ENCASHMENT) * compensation.monthlyBasic);
+    const exGratiaAmount = round2(dto?.exGratiaAmount ?? 0);
+    const ltaAmount = round2(dto?.ltaAmount ?? 0);
+    const netPayable = round2(
+      finalMonthCalc.netPay + leaveEncashment + arrearsIncluded + gratuityAmount + exGratiaAmount + ltaAmount - noticePayRecovery,
+    );
 
     const fnfCase = await this.repository.create(tenantId, {
       employeeId,
       exitDate,
       finalMonthNetPay: finalMonthCalc.netPay,
       leaveEncashment,
+      leaveEncashmentExempt,
+      leaveEncashmentTaxable,
       arrearsIncluded,
       gratuityAmount,
+      noticePayRecovery,
+      exGratiaAmount,
+      ltaAmount,
       netPayable,
     });
 
@@ -146,7 +189,18 @@ export class FnfService {
       entityType: "FnfCase",
       entityId: fnfCase.id,
       action: "FnfCase.calculate",
-      after: { finalMonthNetPay: finalMonthCalc.netPay, leaveEncashment, arrearsIncluded, gratuityAmount, netPayable },
+      after: {
+        finalMonthNetPay: finalMonthCalc.netPay,
+        leaveEncashment,
+        leaveEncashmentExempt,
+        leaveEncashmentTaxable,
+        arrearsIncluded,
+        gratuityAmount,
+        noticePayRecovery,
+        exGratiaAmount,
+        ltaAmount,
+        netPayable,
+      },
     });
 
     return fnfCase;
@@ -178,6 +232,132 @@ export class FnfService {
       throw stateConflict("Only an Approved case can be released.", fnfCase.status);
     }
     return this.repository.updateStatus(tenantId, id, { status: "Released", releasedAt: new Date() });
+  }
+
+  /** "F&F statement PDF" gap closure — assembles every field a real F&F statement needs (tax worksheet, month-by-month HRA/TDS tables), then renders it via PdfService. */
+  async getStatementPdf(id: string): Promise<Buffer> {
+    const { tenantId } = this.requireAuthenticated();
+    const fnfCase = await this.findOrThrow(tenantId, id);
+    const financialYear = financialYearOf(fnfCase.exitDate);
+    const months = financialYearMonths(financialYear);
+
+    const [employee, taxProfile, bankAccounts, declaration, priorIncome, tenant, fyResults, compensation] = await Promise.all([
+      this.prisma.withTenant(tenantId, (tx) =>
+        tx.employee.findFirst({
+          where: { id: fnfCase.employeeId, tenantId },
+          include: { department: true, designation: true, grade: true, financialCenter: true },
+        }),
+      ),
+      this.identityFinanceRepository.findTaxProfile(tenantId, fnfCase.employeeId),
+      this.identityFinanceRepository.findBankAccounts(tenantId, fnfCase.employeeId),
+      this.identityFinanceRepository.findInvestmentDeclarationForFy(tenantId, fnfCase.employeeId, financialYear),
+      this.priorEmploymentIncomeRepository.findForEmployeeAndFy(tenantId, fnfCase.employeeId, financialYear),
+      this.prisma.tenant.findUnique({ where: { id: tenantId } }),
+      this.payrollRunRepository.findApprovedResultsForEmployee(tenantId, fnfCase.employeeId),
+      this.compensationRepository.findCurrent(tenantId, fnfCase.employeeId),
+    ]);
+    if (!employee) {
+      throw new NotFoundAppError("OBJ-EMPLOYEE", "Employee not found.");
+    }
+
+    const resultsByMonth = new Map(fyResults.filter((r) => months.some((m) => m.year === r.payrollRun.periodYear && m.month === r.payrollRun.periodMonth)).map((r) => [`${r.payrollRun.periodYear}-${r.payrollRun.periodMonth}`, r]));
+    const primaryBank = bankAccounts.find((b) => b.isPrimary) ?? bankAccounts[0];
+    const taxRegime: "Old" | "New" = taxProfile?.taxRegime === "Old" ? "Old" : "New";
+
+    const { exempt: gratuityExempt, taxable: gratuityTaxable } = computeGratuityExemption(fnfCase.gratuityAmount);
+    const ltaExempt = declaration?.ltaClaimedAmount ? computeLtaExemption(declaration.ltaClaimedAmount, fnfCase.ltaAmount) : 0;
+    const ltaTaxable = round2(fnfCase.ltaAmount - ltaExempt);
+
+    const earnings: AmountRow[] = [
+      { label: "Final Month Net Pay", amount: fnfCase.finalMonthNetPay },
+      ...(fnfCase.arrearsIncluded > 0 ? [{ label: "Arrears", amount: fnfCase.arrearsIncluded }] : []),
+      ...(fnfCase.exGratiaAmount > 0 ? [{ label: "ExGratia", amount: fnfCase.exGratiaAmount }] : []),
+      { label: "Leave Encashment Allowance", amount: fnfCase.leaveEncashment },
+      ...(fnfCase.gratuityAmount > 0 ? [{ label: "Gratuity Payment", amount: fnfCase.gratuityAmount }] : []),
+      ...(fnfCase.ltaAmount > 0 ? [{ label: "Leave Travel Allowance", amount: fnfCase.ltaAmount }] : []),
+    ];
+    const deductions: AmountRow[] = fnfCase.noticePayRecovery > 0 ? [{ label: "Notice Pay Recovery", amount: fnfCase.noticePayRecovery }] : [];
+    const grossEarnings = round2(earnings.reduce((sum, e) => sum + e.amount, 0));
+    const totalDeductions = round2(deductions.reduce((sum, d) => sum + d.amount, 0));
+
+    const grossExemptTaxableRows: GrossExemptTaxableRow[] = [
+      ...(fnfCase.exGratiaAmount > 0 ? [{ label: "ExGratia", gross: fnfCase.exGratiaAmount, exempt: 0, taxable: fnfCase.exGratiaAmount }] : []),
+      { label: "Leave Encashment Allowance", gross: fnfCase.leaveEncashment, exempt: fnfCase.leaveEncashmentExempt, taxable: fnfCase.leaveEncashmentTaxable },
+      ...(fnfCase.gratuityAmount > 0 ? [{ label: "Gratuity Payment", gross: fnfCase.gratuityAmount, exempt: gratuityExempt, taxable: gratuityTaxable }] : []),
+      ...(fnfCase.ltaAmount > 0 ? [{ label: "Leave Travel Allowance", gross: fnfCase.ltaAmount, exempt: ltaExempt, taxable: ltaTaxable }] : []),
+    ];
+
+    const taxableEarningsThisEmployer = round2(
+      fnfCase.exGratiaAmount + fnfCase.leaveEncashmentTaxable + gratuityTaxable + ltaTaxable + fnfCase.arrearsIncluded,
+    );
+    const tdsDeductedTillDateThisEmployer = round2(fyResults.reduce((sum, r) => sum + (r.tds ?? 0), 0));
+
+    const taxWorksheet = computeAnnualTaxWorksheet({
+      taxRegime,
+      taxableEarningsThisEmployer,
+      chapter6ADeclaration: declaration,
+      priorEmployerGrossSalary: priorIncome?.grossSalary,
+      priorEmployerTdsDeducted: priorIncome?.tdsDeducted,
+      tdsDeductedTillDateThisEmployer,
+    });
+
+    const monthLabels = months.map((m) => MONTH_SHORT_NAMES[m.month - 1]);
+    const hraMonths = months.map((m) => {
+      const result = resultsByMonth.get(`${m.year}-${m.month}`);
+      return {
+        periodYear: m.year,
+        periodMonth: m.month,
+        basic: result?.basic ?? 0,
+        hraReceived: result?.hra ?? 0,
+        rentPaid: declaration?.rentPaidMonthly ?? 0,
+        isMetroCity: declaration?.isMetroCity ?? false,
+      };
+    });
+    const hraComputed = computeHraExemptionMonthly(hraMonths);
+    const hraTable = [
+      { label: "Basic Salary", values: hraMonths.map((m) => m.basic), total: round2(hraMonths.reduce((sum, m) => sum + m.basic, 0)) },
+      { label: "HRA Received", values: hraMonths.map((m) => m.hraReceived), total: round2(hraMonths.reduce((sum, m) => sum + m.hraReceived, 0)) },
+      { label: "Rent Paid", values: hraMonths.map((m) => m.rentPaid), total: round2(hraMonths.reduce((sum, m) => sum + m.rentPaid, 0)) },
+      { label: "HRA Exemption", values: hraComputed.rows.map((r) => r.exemption), total: hraComputed.total },
+    ];
+    const tdsRow = {
+      label: "TDS Deducted",
+      values: months.map((m) => resultsByMonth.get(`${m.year}-${m.month}`)?.tds ?? null),
+      total: tdsDeductedTillDateThisEmployer,
+    };
+
+    const data: FnfStatementPdfData = {
+      companyName: tenant?.name ?? "—",
+      employeeCode: employee.employeeCode,
+      employeeName: employee.legalName,
+      department: employee.department?.name,
+      designation: employee.designation?.title,
+      band: employee.grade?.band ?? employee.grade?.name,
+      costCenter: employee.financialCenter?.code,
+      dob: employee.dateOfBirth ? employee.dateOfBirth.toISOString().slice(0, 10) : undefined,
+      doj: employee.joiningDate ? employee.joiningDate.toISOString().slice(0, 10) : undefined,
+      exitDate: fnfCase.exitDate.toISOString().slice(0, 10),
+      pan: taxProfile?.panNumber ?? undefined,
+      uan: taxProfile?.uan ?? undefined,
+      bankName: primaryBank?.bankName,
+      bankAccountNumber: primaryBank?.accountNumber,
+      ifscCode: primaryBank?.ifscCode ?? undefined,
+      leaveEncashmentDays: compensation && compensation.monthlyBasic > 0 ? round2((fnfCase.leaveEncashment / compensation.monthlyBasic) * DAYS_PER_MONTH_FOR_ENCASHMENT) : 0,
+      earnings,
+      deductions,
+      grossEarnings,
+      totalDeductions,
+      netPayable: fnfCase.netPayable,
+      netPayableInWords: numberToIndianWords(fnfCase.netPayable),
+      taxRegime,
+      taxWorksheet,
+      grossExemptTaxableRows,
+      monthLabels,
+      hraTable,
+      tdsRow,
+    };
+
+    return this.pdfService.generateFnfStatementPdf(data);
   }
 
   private async findOrThrow(tenantId: string, id: string) {

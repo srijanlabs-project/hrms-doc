@@ -23,6 +23,14 @@ import { JobFunctionService } from "./job-function/job-function.service";
 import { LegalEntityController } from "./legal-entity/legal-entity.controller";
 import { LegalEntityRepository } from "./legal-entity/legal-entity.repository";
 import { LegalEntityService } from "./legal-entity/legal-entity.service";
+import { WorkerTypeController } from "./worker-type/worker-type.controller";
+import { WorkerTypeRepository } from "./worker-type/worker-type.repository";
+import { WorkerTypeService } from "./worker-type/worker-type.service";
+import { FiscalPeriodController } from "./fiscal-period/fiscal-period.controller";
+import { FiscalPeriodRepository } from "./fiscal-period/fiscal-period.repository";
+import { FiscalPeriodService } from "./fiscal-period/fiscal-period.service";
+import { AuthRepository } from "../auth/auth.repository";
+import { CurrentEmployeeService } from "../people/current-employee.service";
 import { EmployeeRepository } from "../people/employee/employee.repository";
 import { OrgPolicyController } from "./policy/org-policy.controller";
 import { OrgPolicyRepository } from "./policy/org-policy.repository";
@@ -64,6 +72,8 @@ import { WorkCalendarService } from "./work-calendar/work-calendar.service";
     WorkCalendarController,
     OrgPolicyController,
     OrgTreeController,
+    WorkerTypeController,
+    FiscalPeriodController,
   ],
   providers: [
     LegalEntityService,
@@ -82,6 +92,12 @@ import { WorkCalendarService } from "./work-calendar/work-calendar.service";
     JobFamilyRepository,
     JobFunctionService,
     JobFunctionRepository,
+    WorkerTypeService,
+    WorkerTypeRepository,
+    FiscalPeriodService,
+    FiscalPeriodRepository,
+    AuthRepository,
+    CurrentEmployeeService,
     DesignationService,
     DesignationRepository,
     GradeService,

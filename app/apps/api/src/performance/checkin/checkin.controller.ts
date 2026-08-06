@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
+import { AddAgendaItemDto } from "./dto/add-agenda-item.dto";
 import { AddCheckInNotesDto } from "./dto/add-checkin-notes.dto";
 import { CreateCheckInDto } from "./dto/create-checkin.dto";
 import { CheckInService } from "./checkin.service";
@@ -46,6 +47,26 @@ export class CheckInController {
   @HttpCode(200)
   async cancel(@Param("id") id: string) {
     const data = await this.service.cancel(id);
+    return { data };
+  }
+
+  @Get(":id/agenda-items")
+  async listAgendaItems(@Param("id") id: string) {
+    const data = await this.service.listAgendaItems(id);
+    return { data };
+  }
+
+  @Post(":id/agenda-items")
+  @HttpCode(201)
+  async addAgendaItem(@Param("id") id: string, @Body() dto: AddAgendaItemDto) {
+    const data = await this.service.addAgendaItem(id, dto);
+    return { data };
+  }
+
+  @Post("agenda-items/:itemId/discussed")
+  @HttpCode(200)
+  async markAgendaItemDiscussed(@Param("itemId") itemId: string) {
+    const data = await this.service.markAgendaItemDiscussed(itemId);
     return { data };
   }
 }

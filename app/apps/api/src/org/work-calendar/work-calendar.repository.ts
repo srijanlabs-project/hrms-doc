@@ -57,7 +57,7 @@ export class WorkCalendarRepository {
   assign(tenantId: string, calendarId: string, dto: AssignCalendarDto): Promise<WorkCalendarAssignment> {
     return this.prisma.withTenant(tenantId, (tx) =>
       tx.workCalendarAssignment.create({
-        data: { tenantId, calendarId, scope: dto.scope, scopeId: dto.scopeId },
+        data: { tenantId, calendarId, scope: dto.scope, scopeId: dto.scopeId, scopeState: dto.scopeState },
       }),
     );
   }
@@ -78,7 +78,7 @@ export class WorkCalendarRepository {
    * by LeaveRequestService to resolve which calendar's holidays/weekends
    * apply to an employee.
    */
-  async findEffectiveCalendarId(tenantId: string, departmentId: string | null): Promise<string | null> {
+  async findEffectiveCalendarId(tenantId: string, departmentId: string | null, employeeState?: string | null): Promise<string | null> {
     return this.prisma.withTenant(tenantId, async (tx) => {
       if (departmentId) {
         const deptAssignment = await tx.workCalendarAssignment.findFirst({
@@ -87,6 +87,14 @@ export class WorkCalendarRepository {
           orderBy: { createdAt: "desc" },
         });
         if (deptAssignment && deptAssignment.calendar.status === "Published") return deptAssignment.calendarId;
+      }
+      if (employeeState) {
+        const stateAssignment = await tx.workCalendarAssignment.findFirst({
+          where: { tenantId, scope: "State", scopeState: employeeState },
+          include: { calendar: true },
+          orderBy: { createdAt: "desc" },
+        });
+        if (stateAssignment && stateAssignment.calendar.status === "Published") return stateAssignment.calendarId;
       }
       const tenantAssignment = await tx.workCalendarAssignment.findFirst({
         where: { tenantId, scope: "Tenant" },

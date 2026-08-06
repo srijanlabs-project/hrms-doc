@@ -10,6 +10,8 @@ const DEFAULT_SUGGESTIONS = [
   "What's our attrition trend?",
   "What's pending my approval?",
   "How's our recruiting pipeline?",
+  "What's our payroll run status?",
+  "Give me an organization insights summary",
 ];
 
 function money(value: number | null): string {
@@ -142,6 +144,32 @@ export class StaticDevAiProvider implements AiProvider {
       );
     }
 
+    if (text.includes("payroll") && (text.includes("run") || text.includes("status") || text.includes("approval") || text.includes("pending"))) {
+      const summary = await this.data.getPayrollRunStatusSummary();
+      if (summary === "restricted") {
+        return this.reply("Payroll run status is restricted to HR Operations and Org Admin roles.");
+      }
+      const latestLine = summary.latestClosedPeriod ? ` The last closed period was ${summary.latestClosedPeriod}.` : "";
+      return this.reply(
+        `${summary.pendingApproval} payroll run(s) are processed and awaiting approval, ${summary.draft} still in Draft.${latestLine}`,
+      );
+    }
+
+    if (text.includes("insight") || text.includes("executive summary") || (text.includes("organization") && text.includes("overview"))) {
+      const summary = await this.data.getOrganizationInsightsSummary();
+      if (summary === "restricted") {
+        return this.reply("Organization insights are restricted to HR Operations and Org Admin roles.");
+      }
+      const topDepartments = [...summary.departmentDistribution]
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 3)
+        .map((d) => `${d.label} (${d.count})`)
+        .join(", ");
+      return this.reply(
+        `Active headcount: ${summary.activeHeadcount}, attrition rate: ${summary.latestAttritionRate}%, average tenure: ${summary.averageTenureYears} year(s). Largest departments: ${topDepartments}.`,
+      );
+    }
+
     if (text.includes("holiday")) {
       return this.reply("The holiday calendar isn't available yet — check with HR for upcoming holidays.");
     }
@@ -151,7 +179,7 @@ export class StaticDevAiProvider implements AiProvider {
     }
 
     return this.reply(
-      "I can help with your leave balance, today's attendance, your latest payslip, company headcount, attrition trends, your pending approvals, succession coverage, recognition, your team's training completion, or the recruiting pipeline. Try one of the suggestions below.",
+      "I can help with your leave balance, today's attendance, your latest payslip, company headcount, attrition trends, your pending approvals, succession coverage, recognition, your team's training completion, the recruiting pipeline, payroll run status, or an organization insights summary. Try one of the suggestions below.",
     );
   }
 

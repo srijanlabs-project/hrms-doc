@@ -31,7 +31,9 @@ export class CandidateService {
         fullName: dto.fullName,
         email: dto.email,
         source: dto.source ?? "Direct",
+        vendorId: dto.vendorId,
         tags: dto.tags ?? [],
+        diversityTags: dto.diversityTags ?? [],
         notes: dto.notes,
       });
     } catch {

@@ -71,8 +71,17 @@ export class AuthRepository {
     return this.prisma.withTenant(tenantId, (tx) => tx.user.create({ data: { ...data, tenantId } }));
   }
 
-  createSession(tenantId: string, userId: string, expiresAt: Date): Promise<Session> {
-    return this.prisma.withTenant(tenantId, (tx) => tx.session.create({ data: { tenantId, userId, expiresAt } }));
+  createSession(
+    tenantId: string,
+    userId: string,
+    expiresAt: Date,
+    deviceInfo?: { userAgent?: string; ipAddress?: string },
+  ): Promise<Session> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.session.create({
+        data: { tenantId, userId, expiresAt, userAgent: deviceInfo?.userAgent, ipAddress: deviceInfo?.ipAddress },
+      }),
+    );
   }
 
   findActiveSession(tenantId: string, sessionId: string, userId: string): Promise<Session | null> {

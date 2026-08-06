@@ -10,6 +10,9 @@ import type { CreateEmployeeDocumentDto } from "./dto/create-employee-document.d
 import type { CreateMovementDto } from "./dto/create-movement.dto";
 import type { CreateProbationDto } from "./dto/create-probation.dto";
 import type { DecideProbationDto } from "./dto/decide-probation.dto";
+import type { PlaceLegalHoldDto } from "./dto/place-legal-hold.dto";
+import type { SetDocumentAccessTierDto } from "./dto/set-document-access-tier.dto";
+import type { SignEmployeeDocumentDto } from "./dto/sign-employee-document.dto";
 
 function stateConflict(message: string, currentState: string) {
   return new AppError({
@@ -69,6 +72,8 @@ export class CareerService {
       toDesignationId: dto.toDesignationId ?? employee.designationId,
       fromGradeId: employee.gradeId,
       toGradeId: dto.toGradeId ?? employee.gradeId,
+      hostEntityName: dto.hostEntityName,
+      expectedReturnDate: dto.expectedReturnDate ? new Date(dto.expectedReturnDate) : undefined,
       reason: dto.reason,
       createdByUserId: userId,
     });
@@ -129,6 +134,103 @@ export class CareerService {
   async addDocument(employeeId: string, dto: CreateEmployeeDocumentDto) {
     const tenantId = await this.assertSelfOrAdmin(employeeId);
     return this.repository.createDocument(tenantId, employeeId, dto);
+  }
+
+  /** org_admin/hr_ops only — see controller's @Roles guard. */
+  async listPendingDocuments() {
+    const { tenantId } = this.requireAuthenticated();
+    return this.repository.findPendingDocuments(tenantId);
+  }
+
+  async verifyDocument(id: string) {
+    const { tenantId, userId } = this.requireAuthenticated();
+    const document = await this.repository.findDocumentById(tenantId, id);
+    if (!document) {
+      throw new NotFoundAppError("OBJ-EMPLOYEE-DOCUMENT", "Employee document not found.");
+    }
+    return this.repository.updateDocumentStatus(tenantId, id, { status: "Verified", verifiedByUserId: userId });
+  }
+
+  /** "Lightweight e-signature acknowledgment" catalog gap closure — self-or-admin, matching addDocument's own permission shape. One signature per document. */
+  async signDocument(id: string, dto: SignEmployeeDocumentDto) {
+    const { tenantId } = this.requireAuthenticated();
+    const document = await this.repository.findDocumentById(tenantId, id);
+    if (!document) {
+      throw new NotFoundAppError("OBJ-EMPLOYEE-DOCUMENT", "Employee document not found.");
+    }
+    await this.assertSelfOrAdmin(document.employeeId);
+    const existing = await this.repository.findSignature(tenantId, id);
+    if (existing) {
+      throw new AppError({
+        errorRef: "ERR-PEOPLE-004",
+        code: "PEOPLE-004",
+        category: "state-conflict",
+        severity: "medium",
+        httpStatus: 409,
+        message: "This document has already been signed.",
+        retryable: false,
+        tenantSafe: true,
+        objectRef: "OBJ-DOCUMENT-SIGNATURE",
+        details: { currentState: "Signed" },
+      });
+    }
+    return this.repository.createSignature(tenantId, id, document.employeeId, dto.typedFullName);
+  }
+
+  async rejectDocument(id: string, reviewNote?: string) {
+    const { tenantId, userId } = this.requireAuthenticated();
+    const document = await this.repository.findDocumentById(tenantId, id);
+    if (!document) {
+      throw new NotFoundAppError("OBJ-EMPLOYEE-DOCUMENT", "Employee document not found.");
+    }
+    return this.repository.updateDocumentStatus(tenantId, id, { status: "Rejected", verifiedByUserId: userId, reviewNote });
+  }
+
+  /** "Legal hold + granular per-document access tiering" catalog gap closure — org_admin/hr_ops only, see controller's @Roles guard. */
+  async setDocumentAccessTier(id: string, dto: SetDocumentAccessTierDto) {
+    const { tenantId } = this.requireAuthenticated();
+    const document = await this.repository.findDocumentById(tenantId, id);
+    if (!document) {
+      throw new NotFoundAppError("OBJ-EMPLOYEE-DOCUMENT", "Employee document not found.");
+    }
+    return this.repository.setAccessTier(tenantId, id, dto.accessTier);
+  }
+
+  async placeLegalHold(id: string, dto: PlaceLegalHoldDto) {
+    const { tenantId, userId } = this.requireAuthenticated();
+    const document = await this.repository.findDocumentById(tenantId, id);
+    if (!document) {
+      throw new NotFoundAppError("OBJ-EMPLOYEE-DOCUMENT", "Employee document not found.");
+    }
+    const existing = await this.repository.findLegalHold(tenantId, id);
+    if (existing && !existing.releasedAt) {
+      throw new AppError({
+        errorRef: "ERR-PEOPLE-005",
+        code: "PEOPLE-005",
+        category: "state-conflict",
+        severity: "medium",
+        httpStatus: 409,
+        message: "This document is already under legal hold.",
+        retryable: false,
+        tenantSafe: true,
+        objectRef: "OBJ-LEGAL-HOLD",
+        details: { currentState: "Held" },
+      });
+    }
+    return this.repository.createLegalHold(tenantId, id, dto.reason, userId);
+  }
+
+  async releaseLegalHold(id: string) {
+    const { tenantId } = this.requireAuthenticated();
+    const document = await this.repository.findDocumentById(tenantId, id);
+    if (!document) {
+      throw new NotFoundAppError("OBJ-EMPLOYEE-DOCUMENT", "Employee document not found.");
+    }
+    const existing = await this.repository.findLegalHold(tenantId, id);
+    if (!existing || existing.releasedAt) {
+      throw new NotFoundAppError("OBJ-LEGAL-HOLD", "No active legal hold on this document.");
+    }
+    return this.repository.releaseLegalHold(tenantId, existing.id);
   }
 
   /** Actual org_admin/hr_ops gating happens via @Roles on the controller routes that call these methods. */

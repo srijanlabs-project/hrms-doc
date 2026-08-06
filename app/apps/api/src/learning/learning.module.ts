@@ -2,6 +2,9 @@ import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module";
 import { NotificationsModule } from "../notifications/notifications.module";
 import { PeopleModule } from "../people/people.module";
+import { AssessmentQuestionController } from "./assessment/assessment-question.controller";
+import { AssessmentQuestionRepository } from "./assessment/assessment-question.repository";
+import { AssessmentQuestionService } from "./assessment/assessment-question.service";
 import { CertificationController } from "./certification/certification.controller";
 import { CertificationRepository } from "./certification/certification.repository";
 import { CertificationService } from "./certification/certification.service";
@@ -26,6 +29,7 @@ import { SkillDevelopmentService } from "./skill-development/skill-development.s
     CertificationController,
     LearningPathController,
     SkillDevelopmentController,
+    AssessmentQuestionController,
   ],
   providers: [
     CourseService,
@@ -37,6 +41,8 @@ import { SkillDevelopmentService } from "./skill-development/skill-development.s
     LearningPathService,
     LearningPathRepository,
     SkillDevelopmentService,
+    AssessmentQuestionService,
+    AssessmentQuestionRepository,
   ],
   exports: [EnrollmentService],
 })

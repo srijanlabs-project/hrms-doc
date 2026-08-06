@@ -1,4 +1,4 @@
-import { IsDateString, IsString, Length } from "class-validator";
+import { IsBoolean, IsDateString, IsOptional, IsString, Length } from "class-validator";
 
 export class CreateOrgPolicyDto {
   @IsString()
@@ -15,4 +15,9 @@ export class CreateOrgPolicyDto {
 
   @IsDateString()
   effectiveFrom!: string;
+
+  /** "Organization policies" catalog gap closure — create as Draft instead of immediately Active. */
+  @IsOptional()
+  @IsBoolean()
+  asDraft?: boolean;
 }

@@ -1,5 +1,5 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Res } from "@nestjs/common";
-import type { Response } from "express";
+import { Body, Controller, Get, HttpCode, Param, Post, Req, Res } from "@nestjs/common";
+import type { Request, Response } from "express";
 import { AuthService } from "./auth.service";
 import { SESSION_COOKIE_NAME, SESSION_TTL_MS } from "./constants";
 import { AllowSeparated } from "./decorators/allow-separated.decorator";
@@ -25,8 +25,8 @@ export class AuthController {
   @Public()
   @Post("otp/verify")
   @HttpCode(200)
-  async verifyOtp(@Body() dto: VerifyOtpDto, @Res({ passthrough: true }) res: Response) {
-    const result = await this.service.verifyOtp(dto);
+  async verifyOtp(@Body() dto: VerifyOtpDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const result = await this.service.verifyOtp(dto, { userAgent: req.headers["user-agent"], ipAddress: req.ip });
     if ("mfaRequired" in result) {
       return { data: result };
     }

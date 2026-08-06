@@ -6,6 +6,7 @@ import { evaluateFlexCompliance } from "../workforce/flex/flex-compliance";
 import { FlexRepository } from "../workforce/flex/flex.repository";
 import { AttendanceRepository } from "./attendance.repository";
 import type { MarkAttendanceDto } from "./dto/mark-attendance.dto";
+import { AttendanceQrTokenRepository } from "./qr/attendance-qr-token.repository";
 
 function toUtcDate(isoDate: string): Date {
   return new Date(`${isoDate}T00:00:00.000Z`);
@@ -30,6 +31,7 @@ export class AttendanceService {
     private readonly employeeRepository: EmployeeRepository,
     private readonly flexRepository: FlexRepository,
     private readonly currentEmployee: CurrentEmployeeService,
+    private readonly qrTokenRepository: AttendanceQrTokenRepository,
   ) {}
 
   async mark(dto: MarkAttendanceDto) {
@@ -55,6 +57,22 @@ export class AttendanceService {
       checkOutTime: dto.checkOutTime,
       flexCompliant,
     });
+  }
+
+  /**
+   * "QR attendance" catalog gap closure — a second real capture channel
+   * beyond self-marked Manual. The scanning employee is already
+   * authenticated (their own logged-in device's camera reads the token),
+   * so this just validates the token belongs to their tenant and is still
+   * active, then marks today Present with source="QR".
+   */
+  async checkInViaQr(token: string) {
+    const { tenantId, employee } = await this.currentEmployee.resolve();
+    const qrToken = await this.qrTokenRepository.findActiveByToken(tenantId, token);
+    if (!qrToken) {
+      throw new ValidationAppError([{ field: "token", code: "INVALID_TOKEN", message: "This QR code is invalid or no longer active." }]);
+    }
+    return this.repository.mark(tenantId, employee.id, todayUtcDate(), "Present", { source: "QR" });
   }
 
   async listMine(from?: string, to?: string) {

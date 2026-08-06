@@ -59,6 +59,9 @@ export class PerDiemService {
       category: dto.category,
       dailyRate: dto.dailyRate,
       active: true,
+      scope: dto.scope ?? "Tenant",
+      scopeId: dto.scope && dto.scope !== "Tenant" ? dto.scopeId : null,
+      cityTier: dto.cityTier,
     });
   }
 
@@ -75,7 +78,9 @@ export class PerDiemService {
   async submitClaim(dto: SubmitPerDiemClaimDto) {
     const { tenantId, employee } = await this.currentEmployee.resolve();
 
-    const policy = await this.policyRepository.findById(tenantId, dto.policyId);
+    const policy = dto.policyId
+      ? await this.policyRepository.findById(tenantId, dto.policyId)
+      : await this.policyRepository.findEffective(tenantId, dto.category!, employee, dto.cityTier);
     if (!policy || !policy.active) {
       throw new NotFoundAppError("OBJ-PER-DIEM-POLICY", "Per diem policy not found.");
     }

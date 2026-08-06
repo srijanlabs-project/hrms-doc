@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/com
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { AddSuccessorDto } from "./dto/add-successor.dto";
 import { CreateCriticalRoleDto } from "./dto/create-critical-role.dto";
+import { CreateReviewCycleDto } from "./dto/create-review-cycle.dto";
 import { UpdateSuccessorDto } from "./dto/update-successor.dto";
 import { SuccessionService } from "./succession.service";
 
@@ -23,6 +24,12 @@ export class SuccessionController {
   @Get("workforce-planning")
   async getWorkforcePlanningView() {
     const data = await this.service.getWorkforcePlanningView();
+    return { data };
+  }
+
+  @Get("bench-strength")
+  async getBenchStrength() {
+    const data = await this.service.getBenchStrength();
     return { data };
   }
 
@@ -66,5 +73,32 @@ export class SuccessionController {
   async runNow() {
     await this.service.runNow();
     return { data: { triggered: true } };
+  }
+
+  @Get("review-cycles")
+  async listReviewCycles() {
+    const data = await this.service.listReviewCycles();
+    return { data };
+  }
+
+  @Post("review-cycles")
+  @HttpCode(201)
+  async createReviewCycle(@Body() dto: CreateReviewCycleDto) {
+    const data = await this.service.createReviewCycle(dto);
+    return { data };
+  }
+
+  @Post("review-cycles/:id/finalize")
+  @HttpCode(200)
+  async finalizeReviewCycle(@Param("id") id: string) {
+    const data = await this.service.finalizeReviewCycle(id);
+    return { data };
+  }
+
+  @Post("roles/:id/review-cycle/:reviewCycleId")
+  @HttpCode(200)
+  async assignRoleToReviewCycle(@Param("id") id: string, @Param("reviewCycleId") reviewCycleId: string) {
+    const data = await this.service.assignRoleToReviewCycle(id, reviewCycleId);
+    return { data };
   }
 }

@@ -4,6 +4,7 @@ import { CreateCertificationDto } from "./dto/create-certification.dto";
 import { CreateEducationDto } from "./dto/create-education.dto";
 import { CreatePriorExperienceDto } from "./dto/create-prior-experience.dto";
 import { CreateSkillDto } from "./dto/create-skill.dto";
+import { SetSkillTargetDto } from "./dto/set-skill-target.dto";
 
 /** HTTP only — no business logic. Covers "education and experience" and "certifications, skills, languages". */
 @Controller("people/employees/:employeeId")
@@ -27,6 +28,13 @@ export class BackgroundController {
   @HttpCode(201)
   async addSkill(@Param("employeeId") employeeId: string, @Body() dto: CreateSkillDto) {
     const data = await this.service.addSkill(employeeId, dto);
+    return { data };
+  }
+
+  @Post("skills/:skillId/target")
+  @HttpCode(200)
+  async setSkillTarget(@Param("employeeId") employeeId: string, @Param("skillId") skillId: string, @Body() dto: SetSkillTargetDto) {
+    const data = await this.service.setSkillTarget(employeeId, skillId, dto);
     return { data };
   }
 

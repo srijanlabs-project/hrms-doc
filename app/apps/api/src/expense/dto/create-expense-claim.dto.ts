@@ -1,6 +1,6 @@
-import { IsDateString, IsIn, IsOptional, IsPositive, IsString, IsUUID, Length } from "class-validator";
+import { IsDateString, IsIn, IsNumber, IsOptional, IsPositive, IsString, IsUUID, Length, Min } from "class-validator";
 
-const EXPENSE_CATEGORIES = ["Travel", "Lodging", "Meals", "Transport", "OfficeSupplies", "Other"] as const;
+const EXPENSE_CATEGORIES = ["Travel", "Lodging", "Meals", "Transport", "Mileage", "OfficeSupplies", "Other"] as const;
 
 export class CreateExpenseClaimDto {
   @IsIn(EXPENSE_CATEGORIES)
@@ -31,4 +31,24 @@ export class CreateExpenseClaimDto {
   @IsOptional()
   @IsUUID()
   receiptFileId?: string;
+
+  /** Only meaningful for category = "Mileage" — resolves an active MileageRate to compute `amount` server-side. */
+  @IsOptional()
+  @IsPositive()
+  distanceKm?: number;
+
+  @IsOptional()
+  @IsIn(["Car", "Bike"])
+  vehicleType?: "Car" | "Bike";
+
+  /** GST input-credit capture — plain data, no GSTN validation or live reconciliation. */
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  gstAmount?: number;
+
+  @IsOptional()
+  @IsString()
+  @Length(0, 20)
+  gstNumber?: string;
 }

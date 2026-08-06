@@ -1,6 +1,6 @@
 import { IsIn, IsString, Length } from "class-validator";
 
-const CATEGORIES = ["OfferLetter", "ExperienceLetter", "SalaryCertificate", "BankAdvice", "Other"] as const;
+const CATEGORIES = ["OfferLetter", "ExperienceLetter", "SalaryCertificate", "BankAdvice", "Form16", "Other"] as const;
 
 export class CreateTemplateDto {
   @IsString()

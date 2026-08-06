@@ -22,6 +22,11 @@ export class VendorService {
     return this.repository.findAll(tenantId);
   }
 
+  async listAgencies() {
+    const { tenantId } = this.requireAuthenticated();
+    return this.repository.findAgencies(tenantId);
+  }
+
   private requireAuthenticated(): { tenantId: string } {
     const { tenantId } = this.requestContext.store ?? {};
     if (!tenantId) {

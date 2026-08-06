@@ -1,8 +1,10 @@
 import { Injectable } from "@nestjs/common";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { AppError } from "../../platform/errors/app-error";
-import { AuthenticationAppError, NotFoundAppError } from "../../platform/errors/errors";
+import { AuthenticationAppError, NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
+import { RequisitionRepository } from "../requisition/requisition.repository";
 import { ApplicationRepository } from "./application.repository";
+import { CandidateAssessmentRepository } from "./candidate-assessment.repository";
 import type { CreateApplicationDto } from "./dto/create-application.dto";
 
 const TERMINAL_STAGES = ["Hired", "Rejected"];
@@ -32,6 +34,8 @@ function stateConflict(message: string, currentState: string) {
 export class ApplicationService {
   constructor(
     private readonly repository: ApplicationRepository,
+    private readonly requisitionRepository: RequisitionRepository,
+    private readonly candidateAssessmentRepository: CandidateAssessmentRepository,
     private readonly requestContext: RequestContextService,
   ) {}
 
@@ -49,11 +53,34 @@ export class ApplicationService {
     }
   }
 
+  /**
+   * "Score-based auto-filter and stage-gating" catalog gap closure — moving
+   * to "Interview" now requires a passing auto-scored test when the
+   * requisition has assessmentPassingScore configured. Every requisition
+   * without one configured (every requisition today) behaves exactly as
+   * before — zero change.
+   */
   async advance(id: string, stage: string) {
     const { tenantId } = this.requireAuthenticated();
     const application = await this.findOrThrow(tenantId, id);
     if (TERMINAL_STAGES.includes(application.stage)) {
       throw stateConflict(`This application is already ${application.stage.toLowerCase()}.`, application.stage);
+    }
+    if (stage === "Interview") {
+      const requisition = await this.requisitionRepository.findById(tenantId, application.requisitionId);
+      if (requisition?.assessmentPassingScore != null) {
+        const latestTest = await this.candidateAssessmentRepository.findLatestAutoScoredForApplication(tenantId, id);
+        const percent = latestTest?.maxScore ? ((latestTest.score ?? 0) / latestTest.maxScore) * 100 : null;
+        if (percent === null || percent < requisition.assessmentPassingScore) {
+          throw new ValidationAppError([
+            {
+              field: "stage",
+              code: "ASSESSMENT_NOT_PASSED",
+              message: `This candidate needs a passing screening test score (>= ${requisition.assessmentPassingScore}%) before advancing to Interview.`,
+            },
+          ]);
+        }
+      }
     }
     return this.repository.updateStage(tenantId, id, { stage });
   }

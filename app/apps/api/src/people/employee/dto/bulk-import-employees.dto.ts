@@ -1,4 +1,4 @@
-import { IsArray } from "class-validator";
+import { IsArray, IsBoolean, IsOptional } from "class-validator";
 
 /**
  * Row contents are validated per-row inside EmployeeService.bulkCreate, not
@@ -10,4 +10,9 @@ import { IsArray } from "class-validator";
 export class BulkImportEmployeesDto {
   @IsArray()
   rows!: Record<string, unknown>[];
+
+  /** "Preview should show pass/error" gap closure — validates + resolves codes without creating anything. */
+  @IsOptional()
+  @IsBoolean()
+  dryRun?: boolean;
 }

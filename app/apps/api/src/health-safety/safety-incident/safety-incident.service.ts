@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { EmergencyResponseContactRepository } from "../emergency-contact/emergency-response-contact.repository";
 import { CurrentEmployeeService } from "../../people/current-employee.service";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { AppError } from "../../platform/errors/app-error";
@@ -6,6 +7,8 @@ import { AuthenticationAppError, NotFoundAppError } from "../../platform/errors/
 import type { CreateSafetyIncidentDto } from "./dto/create-safety-incident.dto";
 import type { ReviewSafetyIncidentDto } from "./dto/review-safety-incident.dto";
 import { SafetyIncidentRepository } from "./safety-incident.repository";
+
+const HIGH_SEVERITY_LEVELS = ["High", "Critical"];
 
 function stateConflict(message: string, currentState: string) {
   return new AppError({
@@ -34,19 +37,32 @@ function stateConflict(message: string, currentState: string) {
 export class SafetyIncidentService {
   constructor(
     private readonly repository: SafetyIncidentRepository,
+    private readonly emergencyContactRepository: EmergencyResponseContactRepository,
     private readonly currentEmployee: CurrentEmployeeService,
     private readonly requestContext: RequestContextService,
   ) {}
 
+  /**
+   * "Emergency response" catalog gap closure — a High/Critical report now
+   * surfaces the active emergency-response contacts alongside the created
+   * incident, instead of the directory being a purely static, disconnected
+   * list. No paging/SMS dispatch (no such vendor exists here) — the
+   * reporter sees who to actually call right in the response.
+   */
   async create(dto: CreateSafetyIncidentDto) {
     const { tenantId, employee } = await this.currentEmployee.resolve();
-    return this.repository.create(tenantId, {
+    const incident = await this.repository.create(tenantId, {
       reportedByEmployeeId: employee.id,
       incidentDate: new Date(dto.incidentDate),
       location: dto.location,
       description: dto.description,
       severity: dto.severity ?? "Medium",
     });
+
+    const severity = dto.severity ?? "Medium";
+    const emergencyContacts = HIGH_SEVERITY_LEVELS.includes(severity) ? await this.emergencyContactRepository.findActive(tenantId) : [];
+
+    return { ...incident, emergencyContacts };
   }
 
   async listMine() {

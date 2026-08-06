@@ -149,6 +149,23 @@ export class SurveyService {
     }
     const responses = await this.repository.findResponsesWithAnswers(tenantId, id);
 
+    // "Pulse surveys" catalog gap closure — real anonymity for isAnonymous
+    // surveys needs a k-anonymity floor, not just omitting employeeId from
+    // the payload: with only 1-2 respondents, aggregate stats (a single
+    // rating, a single free-text answer) are still individually
+    // identifiable. Below this floor, withhold the breakdown entirely.
+    const MIN_ANONYMOUS_RESPONSES = 3;
+    if (survey.isAnonymous && responses.length < MIN_ANONYMOUS_RESPONSES) {
+      return {
+        surveyId: survey.id,
+        title: survey.title,
+        isAnonymous: survey.isAnonymous,
+        responseCount: responses.length,
+        questionResults: null,
+        withheldForAnonymity: true,
+      };
+    }
+
     const questionResults = survey.questions.map((question) => {
       const answers = responses.flatMap((r) => r.answers.filter((a) => a.questionId === question.id));
       if (question.type === "Rating") {
@@ -166,6 +183,7 @@ export class SurveyService {
       isAnonymous: survey.isAnonymous,
       responseCount: responses.length,
       questionResults,
+      withheldForAnonymity: false,
     };
   }
 

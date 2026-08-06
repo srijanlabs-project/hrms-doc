@@ -68,4 +68,20 @@ export class OnboardingCaseRepository {
   findTaskById(tenantId: string, taskId: string): Promise<OnboardingTask | null> {
     return this.prisma.withTenant(tenantId, (tx) => tx.onboardingTask.findFirst({ where: { id: taskId, tenantId } }));
   }
+
+  /** "Bulk document-request tooling" catalog gap closure — add N tasks to an existing case in one call instead of one at a time. */
+  async addTasks(tenantId: string, caseId: string, tasks: { title: string; isBlocking: boolean; phase?: string }[]): Promise<void> {
+    await this.prisma.withTenant(tenantId, (tx) =>
+      tx.onboardingTask.createMany({
+        data: tasks.map((t) => ({ tenantId, caseId, title: t.title, isBlocking: t.isBlocking, phase: t.phase ?? "Onboarding" })),
+      }),
+    );
+  }
+
+  /** "Preboarding" catalog gap closure. */
+  findPreboardingTasks(tenantId: string, caseId: string): Promise<OnboardingTask[]> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.onboardingTask.findMany({ where: { tenantId, caseId, phase: "Preboarding" }, orderBy: { createdAt: "asc" } }),
+    );
+  }
 }

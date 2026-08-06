@@ -99,10 +99,44 @@ export class BackupService {
   }
 
   /**
+   * "Restore" catalog gap closure — the real restore-execute, pairing with
+   * previewRestore() below. Admin-only, requires an explicit reason, and
+   * every execution is logged to RestoreLog for accountability (who, when,
+   * why, how many rows). See BackupRepository.restoreFromSnapshot's comment
+   * for why this is a merge/heal rather than a wholesale replace — that's
+   * what keeps it safe to run without first wiping the tenant.
+   */
+  async executeRestore(id: string, reason: string) {
+    const tenantId = this.tenantId;
+    const record = await this.repository.findById(tenantId, id);
+    if (!record) {
+      throw new NotFoundAppError("OBJ-BACKUP-RECORD", "Backup record not found.");
+    }
+    if (!record.file) {
+      throw new NotFoundAppError("OBJ-BACKUP-RECORD", "This backup has no associated file (a failed run has nothing to restore).");
+    }
+    const buffer = await streamToBuffer(this.fileStorage.readStream(record.file.storageKey));
+    const snapshot = JSON.parse(buffer.toString("utf-8")) as BackupSnapshot;
+
+    const rowsRestored = await this.repository.restoreFromSnapshot(tenantId, snapshot);
+    const log = await this.repository.createRestoreLog(tenantId, {
+      backupSnapshotId: id,
+      reason,
+      performedByUserId: this.requestContext.userId!,
+      rowsRestored,
+    });
+    this.logger.log(`Tenant ${tenantId}: restored ${rowsRestored} rows from backup ${id} (${log.id}).`);
+    return log;
+  }
+
+  listRestoreLogs() {
+    return this.repository.findRestoreLogs(this.tenantId);
+  }
+
+  /**
    * Restore-preview only — re-reads and re-validates a backup file's
-   * integrity/contents. Deliberately not a restore-execute: overwriting live
-   * multi-tenant data safely needs transactional, foreign-key-ordered
-   * writes this pass doesn't build.
+   * integrity/contents. Kept alongside executeRestore() above as the
+   * always-safe, read-only check an admin runs first.
    */
   async previewRestore(id: string) {
     const record = await this.repository.findById(this.tenantId, id);

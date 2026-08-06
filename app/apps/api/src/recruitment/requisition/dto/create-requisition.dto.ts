@@ -1,4 +1,4 @@
-import { IsBoolean, IsDateString, IsInt, IsNumber, IsOptional, IsPositive, IsString, IsUUID, Length, Min } from "class-validator";
+import { IsBoolean, IsDateString, IsInt, IsNumber, IsOptional, IsPositive, IsString, IsUUID, Length, Max, Min } from "class-validator";
 
 export class CreateRequisitionDto {
   @IsString()
@@ -39,4 +39,17 @@ export class CreateRequisitionDto {
   @IsOptional()
   @IsBoolean()
   isInternal?: boolean;
+
+  /** "Online screening/assessment test engine" — null (default) skips the timed test gate entirely. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  assessmentTimeLimitMinutes?: number;
+
+  /** "Score-based auto-filter and stage-gating" — percent 0-100. Null (default) = no gating. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  assessmentPassingScore?: number;
 }

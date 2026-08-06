@@ -83,7 +83,7 @@ export class AuthService {
    * completeMfaChallenge() can redeem, so email-OTP alone is never enough
    * for an MFA-enrolled account.
    */
-  async verifyOtp(dto: VerifyOtpDto): Promise<VerifyOtpResult> {
+  async verifyOtp(dto: VerifyOtpDto, deviceInfo?: { userAgent?: string; ipAddress?: string }): Promise<VerifyOtpResult> {
     const correlationId = this.requestContext.correlationId;
 
     const tenant = await this.repository.findTenantByCode(dto.tenantCode);
@@ -116,7 +116,7 @@ export class AuthService {
       return { mfaRequired: true, pendingToken };
     }
 
-    return this.issueSession(tenant.id, user);
+    return this.issueSession(tenant.id, user, deviceInfo);
   }
 
   async completeMfaChallenge(pendingToken: string, code: string): Promise<LoginResult> {
@@ -202,7 +202,13 @@ export class AuthService {
     };
   }
 
-  /** Device management (03-identity-and-access) v1 slice: a session IS the device record — list/revoke, no separate device fingerprint or trust state. */
+  /**
+   * "Device management" catalog gap closure — a session now also carries
+   * userAgent/ipAddress captured at login (null for sessions issued before
+   * this shipped, or through the proxy-login/MFA paths, which don't thread
+   * device info through). Still no separate fingerprint/trust-score model —
+   * that would need a real device-fingerprinting vendor.
+   */
   async listSessions() {
     const { tenantId, userId, sessionId } = this.requireAuthenticated();
     const sessions = await this.repository.findActiveSessionsForUser(tenantId, userId);
@@ -211,6 +217,9 @@ export class AuthService {
       issuedAt: s.issuedAt,
       expiresAt: s.expiresAt,
       isCurrent: s.id === sessionId,
+      userAgent: s.userAgent,
+      ipAddress: s.ipAddress,
+      deviceLabel: s.deviceLabel,
     }));
   }
 
@@ -219,9 +228,13 @@ export class AuthService {
     await this.repository.revokeSessionForUser(tenantId, userId, id);
   }
 
-  private async issueSession(tenantId: string, user: User): Promise<LoginResult> {
+  private async issueSession(
+    tenantId: string,
+    user: User,
+    deviceInfo?: { userAgent?: string; ipAddress?: string },
+  ): Promise<LoginResult> {
     const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
-    const session = await this.repository.createSession(tenantId, user.id, expiresAt);
+    const session = await this.repository.createSession(tenantId, user.id, expiresAt, deviceInfo);
 
     const payload: JwtPayload = { sub: user.id, tenantId, sid: session.id, roles: user.roles };
     const token = this.jwtService.sign(payload, { expiresIn: Math.floor(SESSION_TTL_MS / 1000) });

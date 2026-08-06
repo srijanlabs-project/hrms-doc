@@ -8,8 +8,15 @@ import { LegalEntityService } from "../../org/legal-entity/legal-entity.service"
 import { CreateLegalEntityDto } from "../../org/legal-entity/dto/create-legal-entity.dto";
 import { LeavePolicyService } from "../../leave/policy/leave-policy.service";
 import { CreateLeavePolicyDto } from "../../leave/policy/dto/create-leave-policy.dto";
+import { EmployeeCodeResolverService } from "../../people/employee/employee-code-resolver.service";
 import { EmployeeService } from "../../people/employee/employee.service";
 import { CreateEmployeeDto } from "../../people/employee/dto/create-employee.dto";
+import { EMPLOYEE_IMPORT_COLUMNS } from "../../people/employee/dto/employee-import.columns";
+import { DEPARTMENT_IMPORT_COLUMNS } from "../../org/department/dto/department-import.columns";
+import { LEGAL_ENTITY_IMPORT_COLUMNS } from "../../org/legal-entity/dto/legal-entity-import.columns";
+import { LEAVE_POLICY_IMPORT_COLUMNS } from "../../leave/policy/dto/leave-policy-import.columns";
+import type { ColumnDef } from "../../platform/excel/excel-template.types";
+import { translateValidationErrors } from "../../platform/excel/friendly-validation";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { AppError } from "../../platform/errors/app-error";
 import { NotFoundAppError } from "../../platform/errors/errors";
@@ -30,6 +37,8 @@ export interface ImportRowResult {
   index: number;
   success: boolean;
   error?: string;
+  /** "Preview should show pass/error with plain-language errors" gap closure — structured, per-field messages. */
+  errors?: { field: string; message: string }[];
   label?: string;
   createdEntityId?: string;
 }
@@ -53,6 +62,7 @@ interface EntityDefinition {
   dtoClass: new () => any;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   create: (dto: any) => Promise<{ id: string; label: string }>;
+  columns: ColumnDef[];
 }
 
 @Injectable()
@@ -62,6 +72,7 @@ export class ImportEngineService {
     private readonly departmentService: DepartmentService,
     private readonly legalEntityService: LegalEntityService,
     private readonly leavePolicyService: LeavePolicyService,
+    private readonly codeResolver: EmployeeCodeResolverService,
     private readonly repository: ImportBatchRepository,
     private readonly prisma: PrismaService,
     private readonly requestContext: RequestContextService,
@@ -71,11 +82,17 @@ export class ImportEngineService {
     return this.requestContext.tenantId!;
   }
 
+  /** "All upload" gap closure — exposes the column definitions for template generation/upload parsing. HTTP-layer plumbing, not business logic. */
+  getColumns(entityType: ImportableEntityType): ColumnDef[] {
+    return this.getDefinition(entityType).columns;
+  }
+
   private getDefinition(entityType: ImportableEntityType): EntityDefinition {
     switch (entityType) {
       case "Employee":
         return {
           dtoClass: CreateEmployeeDto,
+          columns: EMPLOYEE_IMPORT_COLUMNS,
           create: async (dto: CreateEmployeeDto) => {
             const created = await this.employeeService.create(dto);
             return { id: created.id, label: created.employeeCode };
@@ -84,6 +101,7 @@ export class ImportEngineService {
       case "Department":
         return {
           dtoClass: CreateDepartmentDto,
+          columns: DEPARTMENT_IMPORT_COLUMNS,
           create: async (dto: CreateDepartmentDto) => {
             const created = await this.departmentService.create(dto);
             return { id: created.id, label: created.code };
@@ -92,6 +110,7 @@ export class ImportEngineService {
       case "LegalEntity":
         return {
           dtoClass: CreateLegalEntityDto,
+          columns: LEGAL_ENTITY_IMPORT_COLUMNS,
           create: async (dto: CreateLegalEntityDto) => {
             const created = await this.legalEntityService.create(dto);
             return { id: created.id, label: created.code };
@@ -100,6 +119,7 @@ export class ImportEngineService {
       case "LeavePolicy":
         return {
           dtoClass: CreateLeavePolicyDto,
+          columns: LEAVE_POLICY_IMPORT_COLUMNS,
           create: async (dto: CreateLeavePolicyDto) => {
             const created = await this.leavePolicyService.create(dto);
             return { id: created.id, label: created.name };
@@ -110,14 +130,32 @@ export class ImportEngineService {
 
   async processRows(entityType: ImportableEntityType, rows: Record<string, unknown>[], dryRun: boolean) {
     const definition = this.getDefinition(entityType);
-    const results: ImportRowResult[] = [];
 
-    for (let index = 0; index < rows.length; index++) {
-      const dto = plainToInstance(definition.dtoClass, rows[index]);
+    // "All upload" gap closure — Employee rows carry spreadsheet-friendly
+    // departmentCode/managerEmployeeCode; resolve them to UUIDs up front,
+    // same as EmployeeService.bulkCreate. Other entity types are unaffected.
+    let workingRows = rows;
+    const codeErrors = new Map<number, string>();
+    if (entityType === "Employee") {
+      const resolution = await this.codeResolver.resolveRows(this.tenantId, rows);
+      workingRows = resolution.resolved;
+      resolution.rowErrors.forEach((message, index) => codeErrors.set(index, message));
+    }
+
+    const results: ImportRowResult[] = [];
+    for (let index = 0; index < workingRows.length; index++) {
+      const codeError = codeErrors.get(index);
+      if (codeError) {
+        results.push({ index, success: false, error: codeError, errors: [{ field: "Department/Manager Code", message: codeError }] });
+        continue;
+      }
+
+      const dto = plainToInstance(definition.dtoClass, workingRows[index]);
       const validationErrors = await validate(dto);
       if (validationErrors.length > 0) {
-        const message = validationErrors.flatMap((e) => Object.values(e.constraints ?? {})).join("; ");
-        results.push({ index, success: false, error: message });
+        const friendlyErrors = translateValidationErrors(validationErrors, definition.columns);
+        const message = friendlyErrors.map((e) => e.message).join(" ");
+        results.push({ index, success: false, error: message, errors: friendlyErrors });
         continue;
       }
       if (dryRun) {
@@ -128,7 +166,8 @@ export class ImportEngineService {
         const created = await definition.create(dto);
         results.push({ index, success: true, label: created.label, createdEntityId: created.id });
       } catch (err) {
-        results.push({ index, success: false, error: err instanceof AppError ? err.message : "Unknown error" });
+        const message = err instanceof AppError ? err.message : "Unknown error";
+        results.push({ index, success: false, error: message, errors: [{ field: "Row", message }] });
       }
     }
 

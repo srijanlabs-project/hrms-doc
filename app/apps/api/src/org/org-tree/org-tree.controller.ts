@@ -11,4 +11,10 @@ export class OrgTreeController {
     const data = await this.service.getTree();
     return { data };
   }
+
+  @Get("people")
+  async getPeopleTree() {
+    const data = await this.service.getPeopleTree();
+    return { data };
+  }
 }

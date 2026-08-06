@@ -32,6 +32,19 @@ export class TalentAssessmentService {
     return this.repository.findForPeriod(tenantId, periodYear);
   }
 
+  /**
+   * "HiPo identification" catalog gap closure — a computed view over the
+   * existing 9-box TalentAssessment data (High potential + a strong current
+   * performance rating), not a separate stored flag. Threshold: potential
+   * "High" and performance >= 4 (out of 5) — the same two axes the Talent
+   * Matrix already renders, just filtered down to the top-right cell.
+   */
+  async listHiPo(periodYear: number) {
+    const { tenantId } = this.requireAuthenticated();
+    const all = await this.repository.findForPeriod(tenantId, periodYear);
+    return all.filter((a) => a.potentialRating === "High" && a.performanceRating >= 4);
+  }
+
   private requireAuthenticated(): { tenantId: string } {
     const { tenantId } = this.requestContext.store ?? {};
     if (!tenantId) {

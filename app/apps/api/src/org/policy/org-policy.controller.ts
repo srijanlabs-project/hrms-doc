@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { Roles } from "../../auth/decorators/roles.decorator";
+import { AcknowledgeOrgPolicyDto } from "./dto/acknowledge-org-policy.dto";
 import { CreateOrgPolicyDto } from "./dto/create-org-policy.dto";
 import { OrgPolicyService } from "./org-policy.service";
 
@@ -27,6 +28,28 @@ export class OrgPolicyController {
   @HttpCode(200)
   async archive(@Param("id") id: string) {
     const data = await this.service.archive(id);
+    return { data };
+  }
+
+  @Roles("org_admin", "hr_ops")
+  @Post(":id/publish")
+  @HttpCode(200)
+  async publish(@Param("id") id: string) {
+    const data = await this.service.publish(id);
+    return { data };
+  }
+
+  @Post(":id/acknowledge")
+  @HttpCode(201)
+  async acknowledge(@Param("id") id: string, @Body() dto: AcknowledgeOrgPolicyDto) {
+    const data = await this.service.acknowledge(id, dto);
+    return { data };
+  }
+
+  @Roles("org_admin", "hr_ops")
+  @Get(":id/acknowledgments")
+  async listAcknowledgments(@Param("id") id: string) {
+    const data = await this.service.listAcknowledgments(id);
     return { data };
   }
 }

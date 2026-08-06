@@ -52,14 +52,14 @@ export class LeaveEncashmentService {
   async create(dto: CreateEncashmentRequestDto) {
     const { tenantId, employee } = await this.currentEmployee.resolve();
 
-    const available = await this.balanceService.getAvailable(tenantId, employee.id, employee.joiningDate, dto.leaveType);
+    const available = await this.balanceService.getAvailable(tenantId, employee, dto.leaveType);
     if (dto.days > available) {
       throw new ValidationAppError([
         { field: "days", code: "INSUFFICIENT_BALANCE", message: `Only ${available} day(s) of ${dto.leaveType} leave available.` },
       ]);
     }
 
-    const compensation = await this.compensationRepository.findByEmployeeId(tenantId, employee.id);
+    const compensation = await this.compensationRepository.findCurrent(tenantId, employee.id);
     if (!compensation) {
       throw new ValidationAppError([
         { field: "days", code: "NO_COMPENSATION", message: "No compensation on file to compute an encashment rate from." },

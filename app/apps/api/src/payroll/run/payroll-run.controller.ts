@@ -5,6 +5,7 @@ import { PayrollDocumentService } from "../document/payroll-document.service";
 import { FinanceExportService } from "../finance-export/finance-export.service";
 import { CreatePayrollRunDto } from "./dto/create-payroll-run.dto";
 import { PayrollRunService } from "./payroll-run.service";
+import { PayrollValidationService } from "./payroll-validation.service";
 
 /** HTTP only — no business logic. Spec: 08-submodule-specifications/09-payroll/05-payroll-processing.md */
 @Controller("payroll/runs")
@@ -14,6 +15,7 @@ export class PayrollRunController {
     private readonly service: PayrollRunService,
     private readonly financeExportService: FinanceExportService,
     private readonly payrollDocumentService: PayrollDocumentService,
+    private readonly validationService: PayrollValidationService,
   ) {}
 
   @Get()
@@ -46,6 +48,13 @@ export class PayrollRunController {
   @HttpCode(200)
   async approve(@Param("id") id: string) {
     const data = await this.service.approve(id);
+    return { data };
+  }
+
+  /** "Payroll validation" catalog gap closure. */
+  @Get(":id/validation")
+  async getValidation(@Param("id") id: string) {
+    const data = await this.validationService.validateRun(id);
     return { data };
   }
 

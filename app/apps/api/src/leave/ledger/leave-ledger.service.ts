@@ -39,15 +39,15 @@ export class LeaveLedgerService {
   async postAdjustment(dto: CreateAdjustmentDto) {
     const { tenantId, userId } = this.requireAuthenticated();
 
-    const policy = await this.policyRepository.findByType(tenantId, dto.leaveType);
+    const employee = await this.employeeRepository.findById(tenantId, dto.employeeId);
+    if (!employee) {
+      throw new ValidationAppError([{ field: "employeeId", code: "NOT_FOUND", message: "Employee not found." }]);
+    }
+    const policy = await this.policyRepository.findEffective(tenantId, dto.leaveType, employee);
     if (!policy) {
       throw new ValidationAppError([
         { field: "leaveType", code: "NOT_FOUND", message: `No leave policy exists for type "${dto.leaveType}".` },
       ]);
-    }
-    const employee = await this.employeeRepository.findById(tenantId, dto.employeeId);
-    if (!employee) {
-      throw new ValidationAppError([{ field: "employeeId", code: "NOT_FOUND", message: "Employee not found." }]);
     }
 
     return this.repository.create(tenantId, {
@@ -120,6 +120,57 @@ export class LeaveLedgerService {
     }
 
     return { fromYear, toYear, posted, skippedExisting };
+  }
+
+  /**
+   * "Real accrual model (monthly vs. annual)" catalog gap closure — additive
+   * alongside the live-proration balance formula, not a replacement. For
+   * every Active employee and every distinct leaveType that has at least one
+   * accrualFrequency-configured policy, resolves the employee's actual
+   * effective policy (respecting Grade/Designation/Department scope) and
+   * posts one Accrual entry per period, skipping any employee/leaveType pair
+   * already posted for periodLabel (idempotent — safe to re-run).
+   */
+  async runAccrual(periodLabel: string, frequency: "Monthly" | "Annual") {
+    const { tenantId, userId } = this.requireAuthenticated();
+    const [employees, policies] = await Promise.all([
+      this.employeeRepository.findAll(tenantId),
+      this.policyRepository.findAll(tenantId),
+    ]);
+    const activeEmployees = employees.filter((e) => e.status === "Active");
+    const leaveTypes = [...new Set(policies.filter((p) => p.accrualFrequency === frequency).map((p) => p.leaveType))];
+
+    let posted = 0;
+    let skippedExisting = 0;
+    let skippedNoPolicy = 0;
+
+    for (const employee of activeEmployees) {
+      for (const leaveType of leaveTypes) {
+        const policy = await this.policyRepository.findEffective(tenantId, leaveType, employee);
+        if (!policy || policy.accrualFrequency !== frequency || !policy.accrualDaysPerPeriod) {
+          skippedNoPolicy++;
+          continue;
+        }
+        const existing = await this.repository.findExistingAccrual(tenantId, employee.id, leaveType, periodLabel);
+        if (existing) {
+          skippedExisting++;
+          continue;
+        }
+        await this.repository.create(tenantId, {
+          employeeId: employee.id,
+          leaveType,
+          periodYear: new Date().getUTCFullYear(),
+          entryType: "Accrual",
+          amountDays: policy.accrualDaysPerPeriod,
+          periodLabel,
+          reason: `${frequency} accrual for ${periodLabel}`,
+          postedByUserId: userId,
+        });
+        posted++;
+      }
+    }
+
+    return { periodLabel, frequency, posted, skippedExisting, skippedNoPolicy };
   }
 
   async getLedger(employeeId: string) {

@@ -4,7 +4,7 @@ import { NotificationService } from "../../notifications/notification.service";
 import { CurrentEmployeeService } from "../../people/current-employee.service";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { AppError } from "../../platform/errors/app-error";
-import { AuthenticationAppError, ForbiddenAppError, NotFoundAppError } from "../../platform/errors/errors";
+import { AuthenticationAppError, ForbiddenAppError, NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
 import { TravelRequestRepository } from "../travel-request.repository";
 import type { CreateTravelAdvanceDto } from "./dto/create-travel-advance.dto";
 import { TravelAdvanceRepository } from "./travel-advance.repository";
@@ -131,6 +131,22 @@ export class TravelAdvanceService {
       throw stateConflict("Only an Approved advance can be disbursed.", advance.status);
     }
     return this.repository.findById(tenantId, id);
+  }
+
+  /** "Advance repayment schedules" catalog gap closure — admin records a recovery against a Disbursed advance (e.g. deducted at settlement or payroll); capped at the approved amount. */
+  async recordRecovery(id: string, amount: number) {
+    const { tenantId } = this.requireAuthenticated();
+    const advance = await this.findOrThrow(tenantId, id);
+    if (advance.status !== "Disbursed") {
+      throw stateConflict("Only a Disbursed advance can have a recovery recorded against it.", advance.status);
+    }
+    const outstanding = (advance.approvedAmount ?? 0) - advance.recoveredAmount;
+    if (amount > outstanding) {
+      throw new ValidationAppError([
+        { field: "amount", code: "EXCEEDS_OUTSTANDING", message: `This recovery exceeds the outstanding balance of ₹${outstanding.toLocaleString("en-IN")}.` },
+      ]);
+    }
+    return this.repository.recordRecovery(tenantId, id, advance.recoveredAmount + amount);
   }
 
   private async findOrThrow(tenantId: string, id: string) {

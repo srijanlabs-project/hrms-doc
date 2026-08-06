@@ -1,6 +1,6 @@
-import { ArrayMaxSize, IsArray, IsEmail, IsIn, IsOptional, IsString, Length } from "class-validator";
+import { ArrayMaxSize, IsArray, IsEmail, IsIn, IsOptional, IsString, IsUUID, Length } from "class-validator";
 
-const CANDIDATE_SOURCES = ["Direct", "Referral", "JobBoard"] as const;
+const CANDIDATE_SOURCES = ["Direct", "Referral", "JobBoard", "Agency"] as const;
 
 export class CreateCandidateDto {
   @IsString()
@@ -14,11 +14,23 @@ export class CreateCandidateDto {
   @IsIn(CANDIDATE_SOURCES)
   source?: (typeof CANDIDATE_SOURCES)[number];
 
+  /** Set when source is "Agency". */
+  @IsOptional()
+  @IsUUID()
+  vendorId?: string;
+
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(20)
   @IsString({ each: true })
   tags?: string[];
+
+  /** Self-disclosed, optional — pipeline reporting only, never a screening input. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  diversityTags?: string[];
 
   @IsOptional()
   @IsString()

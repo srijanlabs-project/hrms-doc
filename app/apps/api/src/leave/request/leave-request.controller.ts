@@ -27,6 +27,12 @@ export class LeaveRequestController {
     return { data };
   }
 
+  @Get("team-calendar")
+  async getTeamCalendar(@Query("from") from?: string, @Query("to") to?: string) {
+    const data = await this.service.getTeamCalendar(from, to);
+    return { data };
+  }
+
   @Post(":id/approve")
   @HttpCode(200)
   async approve(@Param("id") id: string, @Body() dto: DecideLeaveRequestDto) {

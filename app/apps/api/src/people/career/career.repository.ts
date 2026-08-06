@@ -25,7 +25,7 @@ export class CareerRepository {
         tx.employeeDocument.findMany({
           where: { tenantId, employeeId },
           orderBy: { createdAt: "desc" },
-          include: { file: { select: { id: true, originalName: true, mimeType: true } } },
+          include: { file: { select: { id: true, originalName: true, mimeType: true } }, legalHold: true },
         }),
       ]);
       return { assignmentHistory, probationRecords, contractRenewals, documents };
@@ -37,6 +37,16 @@ export class CareerRepository {
     data: Omit<Prisma.EmployeeAssignmentHistoryUncheckedCreateInput, "tenantId">,
   ): Promise<EmployeeAssignmentHistory> {
     return this.prisma.withTenant(tenantId, (tx) => tx.employeeAssignmentHistory.create({ data: { ...data, tenantId } }));
+  }
+
+  /** "Leave: probation-period eligibility" catalog gap closure — the current OnProbation/Extended record, if any (Confirmed/Failed employees have none active). */
+  findActiveProbation(tenantId: string, employeeId: string): Promise<ProbationRecord | null> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.probationRecord.findFirst({
+        where: { tenantId, employeeId, status: { in: ["OnProbation", "Extended"] } },
+        orderBy: { createdAt: "desc" },
+      }),
+    );
   }
 
   createProbation(tenantId: string, employeeId: string, dto: CreateProbationDto): Promise<ProbationRecord> {
@@ -95,5 +105,62 @@ export class CareerRepository {
         },
       }),
     );
+  }
+
+  findDocumentById(tenantId: string, id: string): Promise<EmployeeDocument | null> {
+    return this.prisma.withTenant(tenantId, (tx) => tx.employeeDocument.findFirst({ where: { id, tenantId } }));
+  }
+
+  /** Admin review queue — every document still Uploaded (not yet Verified/Rejected/Expired). */
+  findPendingDocuments(tenantId: string) {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.employeeDocument.findMany({
+        where: { tenantId, status: "Uploaded" },
+        include: { employee: { select: { id: true, legalName: true, employeeCode: true } } },
+        orderBy: { createdAt: "asc" },
+      }),
+    );
+  }
+
+  updateDocumentStatus(
+    tenantId: string,
+    id: string,
+    data: { status: string; verifiedByUserId: string; reviewNote?: string },
+  ): Promise<EmployeeDocument> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.employeeDocument.update({ where: { id }, data: { ...data, verifiedAt: new Date() } }),
+    );
+  }
+
+  /** "Lightweight e-signature acknowledgment" catalog gap closure. */
+  createSignature(tenantId: string, employeeDocumentId: string, signedByEmployeeId: string, typedFullName: string) {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.documentSignature.create({ data: { tenantId, employeeDocumentId, signedByEmployeeId, typedFullName } }),
+    );
+  }
+
+  findSignature(tenantId: string, employeeDocumentId: string) {
+    return this.prisma.withTenant(tenantId, (tx) => tx.documentSignature.findFirst({ where: { tenantId, employeeDocumentId } }));
+  }
+
+  /** "Legal hold + granular per-document access tiering" catalog gap closure. */
+  setAccessTier(tenantId: string, employeeDocumentId: string, accessTier: string): Promise<EmployeeDocument> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.employeeDocument.update({ where: { id: employeeDocumentId }, data: { accessTier } }),
+    );
+  }
+
+  createLegalHold(tenantId: string, employeeDocumentId: string, reason: string, placedByUserId: string) {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.legalHold.create({ data: { tenantId, employeeDocumentId, reason, placedByUserId } }),
+    );
+  }
+
+  findLegalHold(tenantId: string, employeeDocumentId: string) {
+    return this.prisma.withTenant(tenantId, (tx) => tx.legalHold.findFirst({ where: { tenantId, employeeDocumentId } }));
+  }
+
+  releaseLegalHold(tenantId: string, id: string) {
+    return this.prisma.withTenant(tenantId, (tx) => tx.legalHold.update({ where: { id }, data: { releasedAt: new Date() } }));
   }
 }

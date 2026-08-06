@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { GradeRepository } from "../../org/grade/grade.repository";
 import { ArrearService } from "../../payroll/arrear/arrear.service";
 import { CompensationRepository } from "../../payroll/compensation/compensation.repository";
 import { AuditService } from "../../platform/audit/audit.service";
@@ -7,6 +8,7 @@ import { AppError } from "../../platform/errors/app-error";
 import { AuthenticationAppError, NotFoundAppError } from "../../platform/errors/errors";
 import { EmployeeRepository } from "../employee/employee.repository";
 import { CreateSalaryRevisionDto } from "./dto/create-salary-revision.dto";
+import { checkGradeBand } from "./grade-band-check";
 import { SalaryRevisionRepository } from "./salary-revision.repository";
 
 function stateConflict(message: string, currentState: string) {
@@ -38,6 +40,7 @@ export class SalaryRevisionService {
     private readonly repository: SalaryRevisionRepository,
     private readonly employeeRepository: EmployeeRepository,
     private readonly compensationRepository: CompensationRepository,
+    private readonly gradeRepository: GradeRepository,
     private readonly arrearService: ArrearService,
     private readonly requestContext: RequestContextService,
     private readonly audit: AuditService,
@@ -59,14 +62,18 @@ export class SalaryRevisionService {
     if (!employee) {
       throw new NotFoundAppError("OBJ-EMPLOYEE", "Employee not found.");
     }
-    const currentComp = await this.compensationRepository.findByEmployeeId(tenantId, employeeId);
-    return this.repository.create(tenantId, {
+    const currentComp = await this.compensationRepository.findCurrent(tenantId, employeeId);
+    const revision = await this.repository.create(tenantId, {
       employeeId,
       previousMonthlyBasic: currentComp?.monthlyBasic ?? 0,
       proposedMonthlyBasic: dto.proposedMonthlyBasic,
       effectiveDate: new Date(dto.effectiveDate),
       reason: dto.reason,
     });
+
+    const grade = employee.gradeId ? await this.gradeRepository.findById(tenantId, employee.gradeId) : null;
+    const gradeBandCheck = checkGradeBand(dto.proposedMonthlyBasic, grade);
+    return { ...revision, gradeBandCheck };
   }
 
   async approve(id: string, note?: string) {
@@ -93,7 +100,7 @@ export class SalaryRevisionService {
     if (revision.status !== "Approved") {
       throw stateConflict("Only an Approved revision can be applied.", revision.status);
     }
-    await this.compensationRepository.upsert(tenantId, revision.employeeId, {
+    await this.compensationRepository.revise(tenantId, revision.employeeId, {
       monthlyBasic: revision.proposedMonthlyBasic,
       effectiveFrom: revision.effectiveDate,
     });

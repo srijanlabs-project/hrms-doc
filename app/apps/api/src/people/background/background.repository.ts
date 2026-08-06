@@ -47,6 +47,13 @@ export class BackgroundRepository {
     );
   }
 
+  /** "Skill development" catalog gap closure — the level this skill is being developed toward. */
+  setSkillTarget(tenantId: string, skillId: string, targetProficiencyLevel: string): Promise<EmployeeSkill> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.employeeSkill.update({ where: { id: skillId }, data: { targetProficiencyLevel } }),
+    );
+  }
+
   createEducation(tenantId: string, employeeId: string, dto: CreateEducationDto): Promise<EducationRecord> {
     return this.prisma.withTenant(tenantId, (tx) =>
       tx.educationRecord.create({ data: { tenantId, employeeId, ...dto } }),

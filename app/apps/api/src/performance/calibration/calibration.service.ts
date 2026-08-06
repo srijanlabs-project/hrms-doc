@@ -5,6 +5,7 @@ import { RequestContextService } from "../../platform/context/request-context.se
 import { AppError } from "../../platform/errors/app-error";
 import { AuthenticationAppError, NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
 import { AppraisalRepository } from "../appraisal/appraisal.repository";
+import { computeBellCurve } from "./bell-curve";
 import { CalibrationRepository } from "./calibration.repository";
 import type { AdjustCalibrationCaseDto } from "./dto/adjust-case.dto";
 import type { CreateCalibrationSessionDto } from "./dto/create-session.dto";
@@ -152,6 +153,20 @@ export class CalibrationService {
         });
       }),
     );
+  }
+
+  /**
+   * "Bell curve" catalog gap closure — reports the session's actual rating
+   * distribution against a standard forced curve, using whichever rating is
+   * "final" for each case right now (calibrated if set, else original) so
+   * the committee can see drift live, mid-session, not just after closing.
+   */
+  async getBellCurveReport(id: string) {
+    const { tenantId } = this.requireAuthenticated();
+    await this.findOrThrow(tenantId, id);
+    const cases = await this.repository.findCasesForSession(tenantId, id);
+    const ratings = cases.map((c) => c.calibratedRating ?? c.originalRating);
+    return computeBellCurve(ratings);
   }
 
   private async findOrThrow(tenantId: string, id: string) {

@@ -2,6 +2,8 @@ import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/com
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { BenefitsService } from "./benefits.service";
 import { CreateBenefitPlanDto } from "./dto/create-plan.dto";
+import { CreateEnrollmentWindowDto } from "./dto/create-enrollment-window.dto";
+import { CreateLifeEventDto } from "./dto/create-life-event.dto";
 import { EnrollBenefitDto } from "./dto/enroll.dto";
 import { SetFlexBasketDto } from "./dto/set-flex-basket.dto";
 import { WaiveBenefitDto } from "./dto/waive.dto";
@@ -80,6 +82,34 @@ export class BenefitsController {
   @HttpCode(200)
   async terminate(@Param("id") id: string) {
     const data = await this.service.terminate(id);
+    return { data };
+  }
+
+  @Roles(...ADMIN_ROLES)
+  @Get("enrollment-windows")
+  async listWindows() {
+    const data = await this.service.listWindows();
+    return { data };
+  }
+
+  @Roles(...ADMIN_ROLES)
+  @Post("enrollment-windows")
+  @HttpCode(201)
+  async createWindow(@Body() dto: CreateEnrollmentWindowDto) {
+    const data = await this.service.createWindow(dto);
+    return { data };
+  }
+
+  @Get("life-events/my")
+  async listMyLifeEvents() {
+    const data = await this.service.listMyLifeEvents();
+    return { data };
+  }
+
+  @Post("life-events")
+  @HttpCode(201)
+  async recordLifeEvent(@Body() dto: CreateLifeEventDto) {
+    const data = await this.service.recordLifeEvent(dto);
     return { data };
   }
 }

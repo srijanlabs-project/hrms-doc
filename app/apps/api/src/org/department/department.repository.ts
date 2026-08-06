@@ -23,6 +23,14 @@ export class DepartmentRepository {
     );
   }
 
+  /** "All upload" gap closure — code->id map for spreadsheet-friendly Excel imports, same shape as CompanySetupRepository.indexDepartments(). */
+  async indexByCode(tenantId: string): Promise<Map<string, string>> {
+    const rows = await this.prisma.withTenant(tenantId, (tx) =>
+      tx.department.findMany({ where: { tenantId, deletedAt: null }, select: { id: true, code: true } }),
+    );
+    return new Map(rows.map((r) => [r.code, r.id]));
+  }
+
   create(tenantId: string, dto: CreateDepartmentDto): Promise<Department> {
     return this.prisma.withTenant(tenantId, (tx) =>
       tx.department.create({

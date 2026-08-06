@@ -65,4 +65,10 @@ export class TravelAdvanceRepository {
     );
     return result.count;
   }
+
+  recordRecovery(tenantId: string, id: string, newRecoveredAmount: number): Promise<TravelAdvanceWithEmployee> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.travelAdvance.update({ where: { id }, data: { recoveredAmount: newRecoveredAmount }, include: includeEmployee }),
+    );
+  }
 }

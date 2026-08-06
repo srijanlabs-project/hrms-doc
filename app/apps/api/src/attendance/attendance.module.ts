@@ -4,6 +4,9 @@ import { FlexRepository } from "../workforce/flex/flex.repository";
 import { AttendanceController } from "./attendance.controller";
 import { AttendanceRepository } from "./attendance.repository";
 import { AttendanceService } from "./attendance.service";
+import { AttendanceQrTokenController } from "./qr/attendance-qr-token.controller";
+import { AttendanceQrTokenRepository } from "./qr/attendance-qr-token.repository";
+import { AttendanceQrTokenService } from "./qr/attendance-qr-token.service";
 
 /**
  * Attendance module, Phase 5 — docs/08-submodule-specifications/07-workforce-management/01-attendance.md.
@@ -13,8 +16,14 @@ import { AttendanceService } from "./attendance.service";
  */
 @Module({
   imports: [PeopleModule],
-  controllers: [AttendanceController],
-  providers: [AttendanceService, AttendanceRepository, FlexRepository],
+  controllers: [AttendanceController, AttendanceQrTokenController],
+  providers: [
+    AttendanceService,
+    AttendanceRepository,
+    FlexRepository,
+    AttendanceQrTokenRepository,
+    AttendanceQrTokenService,
+  ],
   exports: [AttendanceRepository, AttendanceService],
 })
 export class AttendanceModule {}
