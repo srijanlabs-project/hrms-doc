@@ -30,6 +30,7 @@ const E2E_TAG = "e2e-leave-request-suite";
 describe("Leave request lifecycle (e2e)", () => {
   let app: NestExpressApplication;
   let adminCookie: string;
+  let approverCookie: string;
   const prisma = new PrismaClient();
   let tenantId: string;
   let priyaId: string;
@@ -37,6 +38,12 @@ describe("Leave request lifecycle (e2e)", () => {
   beforeAll(async () => {
     app = await bootstrapTestApp();
     adminCookie = await loginAs(app, "srijanlabs", "priya.sharma@srijanlabs.example");
+    // Segregation of Duties now blocks self-approval (see
+    // platform/security/segregation-of-duties.ts) — approvals below use a
+    // second, distinct login-capable user (Sneha, hr_ops) rather than
+    // Priya's own session, since Priya is the applicant for every request
+    // this suite creates.
+    approverCookie = await loginAs(app, "srijanlabs", "sneha.reddy@srijanlabs.example");
 
     const tenant = await prisma.tenant.findUniqueOrThrow({ where: { code: "srijanlabs" } });
     tenantId = tenant.id;
@@ -91,7 +98,7 @@ describe("Leave request lifecycle (e2e)", () => {
 
     const approveRes = await request(app.getHttpServer())
       .post(`/api/v1/leave/requests/${requestId}/approve`)
-      .set("Cookie", adminCookie)
+      .set("Cookie", approverCookie)
       .send({ note: "Approved via e2e test" });
     expect(approveRes.status).toBe(200);
     expect(approveRes.body.data.status).toBe("Approved");
@@ -107,12 +114,12 @@ describe("Leave request lifecycle (e2e)", () => {
 
     await request(app.getHttpServer())
       .post(`/api/v1/leave/requests/${requestId}/reject`)
-      .set("Cookie", adminCookie)
+      .set("Cookie", approverCookie)
       .send({ note: "Rejected via e2e test" });
 
     const secondDecision = await request(app.getHttpServer())
       .post(`/api/v1/leave/requests/${requestId}/approve`)
-      .set("Cookie", adminCookie)
+      .set("Cookie", approverCookie)
       .send({});
     expect(secondDecision.status).toBe(409);
   });
