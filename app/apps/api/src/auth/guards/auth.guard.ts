@@ -1,5 +1,6 @@
 import { type CanActivate, type ExecutionContext, Injectable } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
+import { GqlExecutionContext } from "@nestjs/graphql";
 import { JwtService } from "@nestjs/jwt";
 import type { Request } from "express";
 import { RequestContextService } from "../../platform/context/request-context.service";
@@ -34,7 +35,16 @@ export class AuthGuard implements CanActivate {
     ]);
     if (isPublic) return true;
 
-    const req = context.switchToHttp().getRequest<Request>();
+    // GraphQL requests share this same global guard — the driver's context
+    // type is "graphql", not "http", so switchToHttp() would resolve the
+    // resolver's root/args instead of the real Express request. Pull the
+    // actual req out of the GqlExecutionContext instead (Apollo's default
+    // context factory always includes {req, res}). REST requests are
+    // completely unaffected by this branch.
+    const req =
+      context.getType<string>() === "graphql"
+        ? GqlExecutionContext.create(context).getContext().req
+        : context.switchToHttp().getRequest<Request>();
     const correlationId = this.requestContext.correlationId;
     const token = (req.cookies as Record<string, string> | undefined)?.[SESSION_COOKIE_NAME];
     if (!token) {

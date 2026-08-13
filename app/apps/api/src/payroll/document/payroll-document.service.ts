@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { DocumentGenerationService } from "../../platform/document-generation/document-generation.service";
 import { DocumentTemplateRepository } from "../../platform/document-generation/document-template.repository";
 import { IdentityFinanceRepository } from "../../people/identity-finance/identity-finance.repository";
+import { LocalizationService } from "../../platform/localization/localization.service";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { AuthenticationAppError, NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
 import { PayrollRunRepository } from "../run/payroll-run.repository";
@@ -29,8 +30,9 @@ Employee: {{employeeName}} ({{employeeCode}})
 Department: {{department}}
 Designation: {{designation}}
 
-Regards,
-HR Department`;
+{{closingBlock}}`;
+
+const DEFAULT_CLOSING_BLOCK = "Regards,\nHR Department";
 
 /**
  * v1 slice closing Payroll's "bank advice" gap (E09) — a per-employee salary
@@ -47,6 +49,7 @@ export class PayrollDocumentService {
     private readonly identityFinanceRepository: IdentityFinanceRepository,
     private readonly documentTemplates: DocumentTemplateRepository,
     private readonly documentGeneration: DocumentGenerationService,
+    private readonly localization: LocalizationService,
     private readonly requestContext: RequestContextService,
   ) {}
 
@@ -77,6 +80,8 @@ export class PayrollDocumentService {
     }
 
     const template = await this.getOrCreateTemplate(tenantId);
+    const closingBlock =
+      (await this.localization.translate(tenantId, "payroll.bank-advice", "closing-block")) ?? DEFAULT_CLOSING_BLOCK;
 
     return this.documentGeneration.generate(employeeId, template.id, {
       periodMonth: String(run.periodMonth),
@@ -87,6 +92,7 @@ export class PayrollDocumentService {
       ifscCode: bank.ifscCode ?? "—",
       bankName: bank.bankName,
       branchName: bank.branchName ?? "—",
+      closingBlock,
     });
   }
 

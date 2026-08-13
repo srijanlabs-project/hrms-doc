@@ -1,0 +1,56 @@
+import { randomUUID } from "node:crypto";
+import { ApolloDriver, type ApolloDriverConfig } from "@nestjs/apollo";
+import { Module } from "@nestjs/common";
+import { GraphQLModule as NestGraphQLModule } from "@nestjs/graphql";
+import type { Request, Response } from "express";
+import { LeaveModule } from "../../leave/leave.module";
+import { OrgModule } from "../../org/org.module";
+import { PeopleModule } from "../../people/people.module";
+import { RequestContextService } from "../context/request-context.service";
+import { DepartmentResolver } from "./resolvers/department.resolver";
+import { EmployeeResolver } from "./resolvers/employee.resolver";
+import { LeaveRequestResolver } from "./resolvers/leave-request.resolver";
+
+/**
+ * "GraphQL optional layer" catalog gap closure — deliberately scoped to
+ * avoid rabbit-holing: exactly 3 code-first object types (Employee,
+ * Department, LeaveRequest) with flat scalar fields only, exactly 3
+ * read-only @Query() resolvers reusing the SAME existing service methods
+ * REST already calls (zero new business logic), no mutations, no
+ * subscriptions, no nested relation resolvers. Fully additive — one new
+ * POST /graphql endpoint, zero changes to any of the 190+ existing REST
+ * controllers. AuthGuard/RolesGuard (global APP_GUARD providers) apply here
+ * exactly as they do to REST, via the GraphQL-context branch added to
+ * AuthGuard.canActivate(). Explicitly NOT in scope for a future session to
+ * scope-creep into: mutations, subscriptions, nested field resolvers,
+ * exposing more than these 3 entities.
+ */
+@Module({
+  imports: [
+    PeopleModule,
+    OrgModule,
+    LeaveModule,
+    NestGraphQLModule.forRootAsync<ApolloDriverConfig>({
+      driver: ApolloDriver,
+      inject: [RequestContextService],
+      useFactory: (requestContext: RequestContextService) => ({
+        autoSchemaFile: true,
+        playground: false,
+        introspection: true,
+        // Apollo Server's own request pipeline does not stay within the
+        // synchronous continuation RequestContextMiddleware's
+        // AsyncLocalStorage.run() started (unlike plain REST controllers),
+        // so guards/resolvers would otherwise see an empty context. Rebind
+        // one here, mirroring RequestContextMiddleware's own X-Tenant-Code
+        // resolution — see RequestContextService.enterWith's doc comment.
+        context: ({ req, res }: { req: Request; res: Response }) => {
+          const correlationId = (req.header("X-Correlation-Id") as string | undefined) ?? randomUUID();
+          requestContext.enterWith({ correlationId });
+          return { req, res };
+        },
+      }),
+    }),
+  ],
+  providers: [EmployeeResolver, DepartmentResolver, LeaveRequestResolver],
+})
+export class PlatformGraphQLModule {}

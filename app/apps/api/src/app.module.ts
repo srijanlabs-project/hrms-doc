@@ -1,5 +1,6 @@
 import { type MiddlewareConsumer, Module, type NestModule } from "@nestjs/common";
 import { APP_FILTER } from "@nestjs/core";
+import { EventEmitterModule } from "@nestjs/event-emitter";
 import { AdministrationModule } from "./administration/administration.module";
 import { AiModule } from "./ai/ai.module";
 import { AnalyticsModule } from "./analytics/analytics.module";
@@ -18,6 +19,7 @@ import { PermissionsMatrixModule } from "./security/permissions-matrix/permissio
 import { OpsModule } from "./ops/ops.module";
 import { ImplementationModule } from "./implementation/implementation.module";
 import { ExitModule } from "./exit/exit.module";
+import { EventsModule } from "./platform/events/events.module";
 import { ExpenseModule } from "./expense/expense.module";
 import { ExperienceModule } from "./experience/experience.module";
 import { HelpdeskModule } from "./helpdesk/helpdesk.module";
@@ -36,7 +38,10 @@ import { DocumentGenerationModule } from "./platform/document-generation/documen
 import { AllExceptionsFilter } from "./platform/errors/all-exceptions.filter";
 import { FilesModule } from "./platform/files/files.module";
 import { NumberSeriesModule } from "./platform/number-series/number-series.module";
+import { PlatformGraphQLModule } from "./platform/graphql/graphql.module";
+import { LocalizationModule } from "./platform/localization/localization.module";
 import { SchedulerModule } from "./platform/scheduler/scheduler.module";
+import { SearchModule } from "./platform/search/search.module";
 import { SystemSettingModule } from "./platform/system-setting/system-setting.module";
 import { ProvisioningModule } from "./platform/provisioning/provisioning.module";
 import { FeatureFlagModule } from "./platform/feature-flag/feature-flag.module";
@@ -64,6 +69,7 @@ import { WorkplaceModule } from "./workplace/workplace.module";
  */
 @Module({
   imports: [
+    EventEmitterModule.forRoot(),
     PrismaModule,
     ContextModule,
     AuthModule,
@@ -72,6 +78,10 @@ import { WorkplaceModule } from "./workplace/workplace.module";
     FilesModule,
     AuditModule,
     NumberSeriesModule,
+    SearchModule,
+    EventsModule,
+    PlatformGraphQLModule,
+    LocalizationModule,
     SystemSettingModule,
     ProvisioningModule,
     FeatureFlagModule,

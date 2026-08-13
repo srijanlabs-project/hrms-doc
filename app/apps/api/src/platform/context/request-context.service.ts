@@ -31,6 +31,21 @@ export class RequestContextService {
     return this.storage.run(store, callback);
   }
 
+  /**
+   * GraphQL-only escape hatch: Apollo Server's request pipeline (executeHTTPGraphQLRequest)
+   * schedules field/guard execution in a way that does not stay within the
+   * synchronous continuation RequestContextMiddleware's run() started, so the
+   * ALS context set up for REST is empty by the time GraphQL guards run.
+   * enterWith() re-binds a store to the *current* async execution (called
+   * from the GraphQLModule context factory, which Apollo invokes early
+   * enough to still be causally connected to the guard/resolver chain that
+   * follows) without needing a wrapping callback. REST requests never call
+   * this — they're unaffected.
+   */
+  enterWith(store: RequestContextStore): void {
+    this.storage.enterWith(store);
+  }
+
   get store(): RequestContextStore | undefined {
     return this.storage.getStore();
   }

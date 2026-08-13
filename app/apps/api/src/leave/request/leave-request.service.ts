@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { EventEmitter2 } from "@nestjs/event-emitter";
 import { ApprovalMatrixRunnerService } from "../../approval-matrix/approval-matrix-runner.service";
 import { ApprovalInstanceRepository } from "../../approval-matrix/instance/approval-instance.repository";
 import { ApprovalMatrixRuleRepository } from "../../approval-matrix/rule/approval-matrix-rule.repository";
@@ -9,6 +10,7 @@ import { WorkCalendarRepository } from "../../org/work-calendar/work-calendar.re
 import { CareerRepository } from "../../people/career/career.repository";
 import { EmployeeRepository } from "../../people/employee/employee.repository";
 import { PersonalDetailRepository } from "../../people/personal-detail/personal-detail.repository";
+import { LocalizationService } from "../../platform/localization/localization.service";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { AppError } from "../../platform/errors/app-error";
 import { AuthenticationAppError, ForbiddenAppError, NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
@@ -43,6 +45,8 @@ export class LeaveRequestService {
     private readonly approvalMatrixRunner: ApprovalMatrixRunnerService,
     private readonly approvalInstanceRepository: ApprovalInstanceRepository,
     private readonly approvalMatrixRuleRepository: ApprovalMatrixRuleRepository,
+    private readonly eventEmitter: EventEmitter2,
+    private readonly localization: LocalizationService,
   ) {}
 
   async create(dto: CreateLeaveRequestDto) {
@@ -115,13 +119,36 @@ export class LeaveRequestService {
       });
 
       if (approverUserId) {
+        // "Localization engine" catalog gap closure demonstration — falls
+        // back to the literal English title below unless this tenant has
+        // configured a second Locale and overridden this key, so behavior
+        // is byte-identical for every tenant today.
+        const title =
+          (await this.localization.translate(tenantId, "leave.notification", "request-submitted-title")) ??
+          "New leave request";
         await this.notificationService.notify(tenantId, approverUserId, {
           type: "leave.request.submitted",
-          title: "New leave request",
+          title,
           body: `${employee.legalName} requested ${days} day(s) of ${dto.leaveType} leave.`,
           linkPath: "/approvals",
         });
       }
+
+      // "Event bus" catalog gap closure demonstration — emitted ALONGSIDE the
+      // direct notificationService.notify() call above, not instead of it.
+      // See platform/events/leave-request-events.listener.ts for the one
+      // subscriber wired to this event; every other cross-cutting call site
+      // in this codebase (20+ services) still calls
+      // NotificationService/AuditService directly and is completely
+      // unaffected by this — see EventsModule's doc comment for why.
+      this.eventEmitter.emit("leave.requested", {
+        tenantId,
+        leaveRequestId: request.id,
+        employeeId: employee.id,
+        employeeName: employee.legalName,
+        leaveType: dto.leaveType,
+        days,
+      });
 
       return { ...request, warning };
     }

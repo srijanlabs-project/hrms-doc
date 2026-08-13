@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/common";
+import { RequiresPermission } from "../../auth/decorators/requires-permission.decorator";
 import { CreateLeaveRequestDto } from "./dto/create-leave-request.dto";
 import { DecideLeaveRequestDto } from "./dto/decide-leave-request.dto";
 import { LeaveRequestService } from "./leave-request.service";
@@ -33,7 +34,9 @@ export class LeaveRequestController {
     return { data };
   }
 
+  /** "Permissions enforcement" catalog gap closure demonstration — see PayrollRunController.approve's doc comment for the fail-open semantics. */
   @Post(":id/approve")
+  @RequiresPermission("leave.approve")
   @HttpCode(200)
   async approve(@Param("id") id: string, @Body() dto: DecideLeaveRequestDto) {
     const data = await this.service.decide(id, "Approved", dto.note);

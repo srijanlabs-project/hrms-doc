@@ -24,6 +24,9 @@ import { ReferralPayoutService } from "./candidate/referral-payout.service";
 import { ScreeningChecklistController } from "./candidate/screening-checklist.controller";
 import { ScreeningChecklistRepository } from "./candidate/screening-checklist.repository";
 import { ScreeningChecklistService } from "./candidate/screening-checklist.service";
+import { TalentPoolController } from "./candidate/talent-pool.controller";
+import { TalentPoolRepository } from "./candidate/talent-pool.repository";
+import { TalentPoolService } from "./candidate/talent-pool.service";
 import { InternalMobilityController } from "./candidate/internal-mobility.controller";
 import { InternalMobilityService } from "./candidate/internal-mobility.service";
 import { CareerPortalController } from "./career-portal/career-portal.controller";
@@ -65,6 +68,7 @@ import { VendorService } from "./vendor/vendor.service";
     AssessmentQuestionController,
     CareerPortalController,
     ScreeningChecklistController,
+    TalentPoolController,
   ],
   providers: [
     RequisitionService,
@@ -95,6 +99,8 @@ import { VendorService } from "./vendor/vendor.service";
     CareerPortalService,
     ScreeningChecklistRepository,
     ScreeningChecklistService,
+    TalentPoolRepository,
+    TalentPoolService,
   ],
   exports: [RequisitionRepository, ApplicationRepository, OfferRepository],
 })

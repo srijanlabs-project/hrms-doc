@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Res } from "@nestjs/common";
 import type { Response } from "express";
+import { RequiresPermission } from "../../auth/decorators/requires-permission.decorator";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { PayrollDocumentService } from "../document/payroll-document.service";
 import { FinanceExportService } from "../finance-export/finance-export.service";
@@ -44,7 +45,19 @@ export class PayrollRunController {
     return { data };
   }
 
+  /**
+   * "Permissions enforcement" catalog gap closure demonstration —
+   * "payroll.run.approve" is additionally checked against whichever roles
+   * are linked to it in the tenant's PermissionDefinition/
+   * RoleDefinitionPermission catalog, on top of the existing @Roles() check
+   * above. Fails OPEN (unchanged behavior) for any tenant that hasn't
+   * defined this permission code at all — see
+   * RoleCatalogRepository.hasPermission()'s doc comment. Once an admin
+   * creates the "payroll.run.approve" PermissionDefinition and links it to
+   * specific roles, this route genuinely starts requiring that link.
+   */
   @Post(":id/approve")
+  @RequiresPermission("payroll.run.approve")
   @HttpCode(200)
   async approve(@Param("id") id: string) {
     const data = await this.service.approve(id);

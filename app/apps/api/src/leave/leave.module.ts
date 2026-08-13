@@ -46,6 +46,6 @@ import { LeaveRequestService } from "./request/leave-request.service";
     ArrearRepository,
     CompensationRepository,
   ],
-  exports: [LeaveRequestRepository, LeaveBalanceService, LeavePolicyService],
+  exports: [LeaveRequestRepository, LeaveRequestService, LeaveBalanceService, LeavePolicyService],
 })
 export class LeaveModule {}

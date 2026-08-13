@@ -25,8 +25,8 @@ Priority tags in Section 3 (`P0`/`P1`/`P2`/`P3`) are inherited from the original
 
 # 3. Current Counts
 
-**Section 2 (347-item catalog):** 264 DONE · 50 PARTIAL · 33 MISSING. *(updated 2026-08-04 — closed the Payslips (x2 line items) and Full and final settlement PDF gaps found 2026-08-03: real pdfkit-rendered documents now exist, live-verified end-to-end)*
-**Section 3 (88-item Gap Register):** 74 DONE · 3 PARTIAL · 11 PENDING. *(updated 2026-08-04 — HRA exemption calculation closed: added a real month-by-month table via computeHraExemptionMonthly(), wired into the F&F statement PDF)*
+**Section 2 (347-item catalog):** 276 DONE · 45 PARTIAL · 26 MISSING. *(updated 2026-08-12 — closed 10 real gaps found in this session's re-audit: Permissions enforcement, Talent pool, Agency management, Contracts, Search engine, Event bus, Dynamic forms, Dynamic masters, GraphQL optional layer, Localization (engine + admin entries) — all 11 affected catalog lines live-verified end-to-end)*
+**Section 3 (88-item Gap Register):** 74 DONE · 5 PARTIAL · 9 PENDING. *(updated 2026-08-12 — GraphQL and search/event-bus/localization/dynamic-fields carved out of their bundled "external integrations" and "platform architecture frameworks" lines as closed; the remaining bundled sub-items — ERP/CRM/finance/IdP/biometric/event streaming, workflow/business-rules engines, integration hub — stay deferred, so those 2 lines move PENDING→PARTIAL rather than to DONE)*
 
 Interactive filterable version of Section 2 is also published as an artifact (counts there reflect the 2026-08-02 morning snapshot, before tasks #71–85 — the checkboxes in this file are the current source of truth): https://claude.ai/code/artifact/a00f4849-c302-4e4d-bdb3-904f64330d88
 
@@ -45,14 +45,14 @@ Interactive filterable version of Section 2 is also published as an artifact (co
 - [x] **Notification engine** — DONE — notifications/notification.service.ts + Notification model, real cross-module call sites
 - [x] **Document generation engine** — DONE — platform/document-generation/document-generation.service.ts + DocumentTemplate/GeneratedDocument models
 - [x] **Scheduler** — DONE — platform/scheduler/scheduler.module.ts wraps @nestjs/schedule with real cron jobs
-- [ ] **Search engine** — MISSING — no search library/index (Elasticsearch, Typesense, full-text) or SearchIndex model anywhere
+- [x] **Search engine** — DONE — Postgres full-text search (`platform/search/`) — generated `tsvector`+GIN columns on Employee/Department/Announcement, `GET platform/search?q=` unified across all 3, live-verified 2026-08-12
 - [x] **Audit engine** — DONE — platform/audit/audit.service.ts + AuditLog model, real write call sites across the app
-- [ ] **Event bus** — MISSING — no EventEmitter2/@OnEvent pub-sub pattern anywhere — modules call each other's services directly
+- [x] **Event bus** — DONE — `@nestjs/event-emitter` registered globally (`platform/events/`); `LeaveRequestService.create()` emits `leave.requested` alongside its existing direct `notify()` call, `LeaveRequestEventsListener` writes a real audit-log row — live-verified 2026-08-12; every other cross-cutting call site still calls services directly (unaffected, additive-only)
 - [ ] **Integration hub** — PARTIAL — webhook/webhook.service.ts is a real v1 slice — no secret rotation, dead-letter queue, or inbound connectors
 - [ ] **AI platform** — PARTIAL — ai/ai.service.ts + AiProvider interface is real plumbing, but static-dev-ai-provider.ts is plain keyword matching, not an LLM
 - [x] **Template engine** — DONE — document-generation.service.ts renderTemplate() does real {{mergeField}} substitution, reused across modules
 - [x] **Number series engine** — DONE — platform/number-series/number-series.service.ts + NumberSeries model, atomic sequence allocation
-- [ ] **Localization engine** — MISSING — no i18n/translation library, Locale model, or multi-language string table anywhere
+- [x] **Localization engine** — DONE — `Locale`/`TranslationString` models + `platform/localization/` — `LocalizationService.translate()` (default-locale fallback + `{param}` substitution), wired into `PayrollDocumentService`'s bank-advice closing block and `LeaveRequestService`'s approver notification title; live-verified 2026-08-12 (real tenant Locale override changed the persisted notification title end-to-end); byte-identical English unless a tenant configures a second locale — deliberately backend-only, not a frontend i18n rewrite
 
 ## 01. Organization Management
 
@@ -122,7 +122,7 @@ Interactive filterable version of Section 2 is also published as an artifact (co
 - [x] **MFA** — DONE — MfaFactor model (TOTP) + auth/mfa/, wired into AuthController — TOTP-only v1 slice
 - [ ] **OAuth and federation** — MISSING — no OAuthAccount model or oauth/federation code found anywhere
 - [x] **Roles** — DONE — User.roles[] enforced at runtime + RoleDefinition catalog model
-- [ ] **Permissions** — PARTIAL — PermissionDefinition/RoleDefinitionPermission is a read-only catalog, “deliberately additive and non-enforcing”
+- [x] **Permissions** — DONE — `@RequiresPermission(code)` decorator + `RolesGuard` checks it independently of `@Roles()`; `RoleCatalogRepository.hasPermission()` fails OPEN when a tenant hasn't defined the permission code (zero risk to already-live routes), fails CLOSED once defined but unlinked; applied to `PayrollRunController.approve()` and `LeaveRequestController.approve()`; live-verified 2026-08-12 across all 3 phases (undefined→allow, defined-unlinked→403, linked→allow) plus unit-tested (`roles.guard.spec.ts`)
 - [x] **Delegation** — DONE — Delegation model + auth/delegation/, scoped to Leave/Expense/Travel approvals
 - [x] **Proxy login** — DONE — AuthService.proxyLogin/proxyLoginByEmployee, gated to org_admin/hr_ops
 - [x] **Session management** — DONE — Session model + listSessions/revokeSessionById, JWT checked for revocation
@@ -164,7 +164,7 @@ Interactive filterable version of Section 2 is also published as an artifact (co
 - [x] **Employee referrals** — DONE — ReferralPayout model + referral.service.ts / referral-payout.service.ts
 - [x] **Candidate portal** — DONE — `careers/status` public application-status lookup by email (recruitment/career-portal/), live-verified 2026-08-02; resume storage/parsing still MISSING
 - [ ] **Resume parsing** — MISSING — no resume storage/parsing exists at all — Candidate model has no resume field
-- [ ] **Talent pool** — PARTIAL — “a candidate with zero applications is, by definition, a pool candidate” — no separate pool entity
+- [x] **Talent pool** — DONE — `TalentPoolTag` model (`recruitment/candidate/talent-pool.*`), additive alongside the existing zero-applications pool inference — `POST/GET/DELETE recruitment/candidates/:id/pool-tags`, live-verified 2026-08-12
 - [x] **Screening** — DONE — `ScreeningChecklistItem` (recruitment/candidate/), add/list/complete, live-verified 2026-08-02
 - [x] **Assessments** — DONE — CandidateAssessment model + candidate-assessment.service.ts
 - [x] **Interview scheduling** — DONE — InterviewRound model + interview.service.ts
@@ -334,8 +334,8 @@ Interactive filterable version of Section 2 is also published as an artifact (co
 
 - [x] **Contractor master** — DONE — ExternalWorker model + contractor/worker/worker.service.ts (Draft→PendingApproval→Active)
 - [x] **Vendor employees** — DONE — ExternalWorker.vendorId links workers to Vendor
-- [ ] **Agency management** — PARTIAL — Vendor.category=“Agency” + commissionPercent reused, no dedicated Agency entity/placement tracking
-- [ ] **Contracts** — PARTIAL — only contractStartDate/contractEndDate fields + document attach, no dedicated Contract entity/renewal workflow
+- [x] **Agency management** — DONE — `AgencyPlacement` model (`contractor/vendor/agency-placement.*`) sits between `Vendor`(category=Agency) and `ExternalWorker` — create/list/end, validates vendor category + one-active-placement-per-worker; live-verified 2026-08-12
+- [x] **Contracts** — DONE — `ContractorContract` model (`contractor/worker/contractor-contract.*`) — append-only renewal history with auto-computed `renewalNumber`/`previousContractId`, syncs `ExternalWorker.contractStartDate/EndDate` as a side effect; `ExternalWorker`'s existing fields + document-attach stay untouched; live-verified 2026-08-12
 - [x] **Compliance** — DONE — ExternalWorkerDocument model (NDA/BackgroundCheck/IdProof/Insurance/Contract) + expiry-reminder cron
 - [x] **Access control** — DONE — ExternalWorker.accessGrantedAt/accessRevokedAt set on approve/suspend transitions
 
@@ -414,7 +414,7 @@ Interactive filterable version of Section 2 is also published as an artifact (co
 ## 27. Integration Platform
 
 - [x] **REST APIs** — DONE — entire NestJS app is REST-controller based (every *.controller.ts file)
-- [ ] **GraphQL optional layer** — MISSING — no graphql package or code anywhere in the repo
+- [x] **GraphQL optional layer** — DONE — `platform/graphql/` — `@nestjs/graphql`+Apollo, 3 code-first types (Employee/Department/LeaveRequest), 3 read-only `@Query()` resolvers reusing existing REST services (zero new business logic), `POST /graphql` fully additive; live-verified 2026-08-12 including auth/tenant enforcement (surfaced and fixed two real cross-cutting bugs: `AuthGuard` resolving the wrong request object for GraphQL contexts, and Apollo's request pipeline dropping the AsyncLocalStorage-based tenant context — both fixed, see `auth/guards/auth.guard.ts` and `platform/graphql/graphql.module.ts`); deliberately no mutations/subscriptions/nested resolvers
 - [x] **Webhooks** — DONE — webhook/webhook.service.ts + WebhookSubscription/WebhookDelivery models, wired into Leave/Expense/Payroll
 - [ ] **Event streaming** — MISSING — “stays deferred as speculative infrastructure with no consumer” per webhook.module.ts
 - [ ] **ERP integration** — MISSING — “ERP integrations stay deferred — no real external system to connect to”
@@ -426,13 +426,13 @@ Interactive filterable version of Section 2 is also published as an artifact (co
 
 ## 28. Administration
 
-- [ ] **Dynamic forms** — MISSING — no FormDefinition/form-builder code found anywhere
-- [x] **Dynamic fields** — DONE (MVP) — `CustomFieldDefinition`/`CustomFieldValue` scoped to one pilot entity (Employee) (administration/custom-fields/), live-verified 2026-08-02; other entities + dynamic masters still not extended
-- [ ] **Dynamic masters** — MISSING — same comment, explicitly deferred
+- [x] **Dynamic forms** — DONE — `FormDefinition`/`FormFieldPlacement` models (`administration/dynamic-forms/`) compose existing `CustomFieldDefinition` rows into an ordered, sectioned form schema — zero changes to Dynamic fields below; live-verified 2026-08-12
+- [x] **Dynamic fields** — DONE (MVP) — `CustomFieldDefinition`/`CustomFieldValue` scoped to one pilot entity (Employee) (administration/custom-fields/), live-verified 2026-08-02; other entities still not extended
+- [x] **Dynamic masters** — DONE — `MasterDataSet`/`MasterDataOption` models (`administration/master-data/`) — generic admin-defined lookup lists, deliberately not a retrofit of purpose-built tables like Designation/Grade; live-verified 2026-08-12
 - [x] **Templates** — DONE — DocumentTemplate model + platform/document-generation/document-template.repository.ts
 - [x] **Number series** — DONE — NumberSeries model + platform/number-series/number-series.service.ts
 - [x] **Branding** — DONE — TenantBranding model + administration/branding/tenant-branding.service.ts
-- [ ] **Localization** — MISSING — no i18n/locale/translation infrastructure anywhere in src
+- [x] **Localization** — DONE — same `platform/localization/` engine as Foundation & Platform's "Localization engine" above — admin `GET/POST administration/localization/locales` and `.../strings`; live-verified 2026-08-12
 - [x] **System settings** — DONE — SystemSetting model + platform/system-setting/system-setting.service.ts
 - [x] **Tenant management** — DONE — ProvisioningService + Tenant model, tagged “W0·E28 Administration”
 
@@ -590,13 +590,13 @@ Interactive filterable version of Section 2 is also published as an artifact (co
 - [x] **P1** Disaster-recovery readiness — DONE — `DisasterRecoveryPlan` model (RPO/RTO/runbook), same governance-ledger spirit as ReleaseRecord (ops/disaster-recovery/), live-verified 2026-08-02
 - [x] **P1** Segregation-of-duties (SoD) controls — DONE — `violatesSegregationOfDuties()`, blocks self-approval even for admin roles
 - [ ] **P2** SSO / Keycloak (OIDC, MFA, IdP federation) — PARTIAL/PENDING — MFA (TOTP) is DONE, but SSO/OIDC/IdP federation itself remains MISSING; blocked on a hosted-IdP decision
-- [x] **P2** Governed roles/permissions catalog — DONE — `RoleDefinition`/`PermissionDefinition`/`RoleDefinitionPermission`, additive/non-enforcing by design
+- [x] **P2** Governed roles/permissions catalog — DONE — `RoleDefinition`/`PermissionDefinition`/`RoleDefinitionPermission` catalog, now genuinely enforced via `@RequiresPermission(code)` + `RolesGuard` (fail-open until a tenant defines the code, fail-closed once defined but unlinked) — see Foundation & Platform → Permissions above; live-verified 2026-08-12
 - [ ] **P2** Multi-channel notifications — PARTIAL — `ChannelDispatchService` + `ChannelMessageLog` is a real abstraction with an audit log, but only `ConsoleChannelDispatchProvider` (dev stub) exists — no live SMS/WhatsApp/push vendor is wired in yet
 - [x] **P2** Payroll run governance — DONE — `PayrollRun.processedByUserId`, `approve()` blocks same-user sign-off
 - [ ] **P2** Biometric / GPS / face / QR attendance capture — PARTIAL — QR attendance is DONE (`AttendanceQrToken`); biometric/GPS/face capture remain explicitly deferred (multi-vendor device platform, not yet started)
-- [ ] **P2** External system integrations (ERP/CRM/finance/IdP/biometric/event streaming/GraphQL) — PENDING — all confirmed MISSING, deliberately deferred (no real external system in this environment to connect to)
+- [ ] **P2** External system integrations (ERP/CRM/finance/IdP/biometric/event streaming/GraphQL) — PARTIAL — **GraphQL closed** (`platform/graphql/`, see Integration Platform → GraphQL optional layer above); ERP/CRM/finance/IdP/biometric/event streaming remain deliberately deferred (no real external system in this environment to connect to)
 - [ ] **P2** Security & performance testing tooling (SAST/DAST/accessibility/load-gen) — PENDING — the `TestSuite`/`TestCase`/`TestRun` engine tracks these manually via checklist, but no automated scanning/load-generation tooling exists
-- [ ] **P3** Platform architecture frameworks (workflow engine, business-rules engine, search engine, event bus, integration hub, localization/dynamic-fields) — PENDING — all remain shallow (approval-routing-only "workflow engine") or entirely missing (search, event bus, localization)
+- [ ] **P3** Platform architecture frameworks (workflow engine, business-rules engine, search engine, event bus, integration hub, localization/dynamic-fields) — PARTIAL — **search engine, event bus, localization, and dynamic forms/masters closed** (see Foundation & Platform and Administration sections above); workflow engine (still approval-routing-only), business-rules engine (still scattered per-domain checks), and integration hub (still v1 webhook-only) remain shallow
 - [ ] **P3** LMS content engine depth (session/attendance tracking, assessment scoring, external content import, multi-language) — PARTIAL — assessment scoring is now DONE (`LearningQuestion` quiz engine); external content import (SCORM/xAPI) and multi-language support remain MISSING
 - [x] **P3** Preboarding — DONE — `OnboardingTask.phase="Preboarding"` tag on the existing case/task model (onboarding/), live-verified 2026-08-02
 - [ ] **P3** Advanced AI capabilities (attrition/flight-risk prediction, skills graph, AI workforce-planning, Ridz policy assistant, NL query) — PENDING — all confirmed MISSING, deferred pending ML infrastructure; Ridz did separately gain Payroll Copilot + Organization Insights (a different, already-satisfied ask)

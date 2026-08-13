@@ -11,6 +11,7 @@ import { MfaController } from "./mfa/mfa.controller";
 import { MfaRepository } from "./mfa/mfa.repository";
 import { MfaService } from "./mfa/mfa.service";
 import { OTP_PROVIDER, StaticDevOtpProvider } from "./otp/otp-provider";
+import { RoleCatalogRepository } from "../security/role-catalog/role-catalog.repository";
 
 /**
  * AuthGuard and RolesGuard are registered here as global APP_GUARD providers
@@ -53,6 +54,7 @@ import { OTP_PROVIDER, StaticDevOtpProvider } from "./otp/otp-provider";
     AuthGuard,
     RolesGuard,
     ExitStatusGuard,
+    RoleCatalogRepository,
     { provide: APP_GUARD, useExisting: AuthGuard },
     { provide: APP_GUARD, useExisting: RolesGuard },
     { provide: APP_GUARD, useExisting: ExitStatusGuard },

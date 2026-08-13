@@ -54,4 +54,36 @@ export class RoleCatalogRepository {
       tx.roleDefinitionPermission.deleteMany({ where: { tenantId, roleId, permissionId } }),
     );
   }
+
+  /**
+   * "Permissions enforcement" catalog gap closure — does any of the given
+   * role codes (User.roles) hold a link to a PermissionDefinition with this
+   * code?
+   *
+   * Fails OPEN (returns true / "allowed") when the tenant has never defined
+   * this permission code at all — this is what keeps @RequiresPermission()
+   * additive on an already-live route: for every tenant that hasn't opted
+   * into governing this specific action via the catalog, behavior is
+   * byte-identical to before. Once an admin creates a PermissionDefinition
+   * with this exact code (RoleCatalogService.createPermission), enforcement
+   * switches on and now genuinely requires a RoleDefinitionPermission link.
+   */
+  async hasPermission(tenantId: string, roleCodes: string[], permissionCode: string): Promise<boolean> {
+    const permissionExists = await this.prisma.withTenant(tenantId, (tx) =>
+      tx.permissionDefinition.findFirst({ where: { tenantId, code: permissionCode } }),
+    );
+    if (!permissionExists) return true;
+    if (roleCodes.length === 0) return false;
+
+    const match = await this.prisma.withTenant(tenantId, (tx) =>
+      tx.roleDefinitionPermission.findFirst({
+        where: {
+          tenantId,
+          role: { tenantId, code: { in: roleCodes } },
+          permission: { tenantId, code: permissionCode },
+        },
+      }),
+    );
+    return match !== null;
+  }
 }
