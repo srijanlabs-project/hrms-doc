@@ -1,4 +1,6 @@
 import { Injectable } from "@nestjs/common";
+import { AuthRepository } from "../../auth/auth.repository";
+import { assertNotOwnRecord } from "../../platform/security/segregation-of-duties";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { AppError } from "../../platform/errors/app-error";
 import { AuthenticationAppError, NotFoundAppError } from "../../platform/errors/errors";
@@ -30,6 +32,7 @@ export class ReferralPayoutService {
   constructor(
     private readonly repository: ReferralPayoutRepository,
     private readonly requestContext: RequestContextService,
+    private readonly authRepository: AuthRepository,
   ) {}
 
   async listEligibleCandidates() {
@@ -62,6 +65,8 @@ export class ReferralPayoutService {
     if (!payout) {
       throw new NotFoundAppError("OBJ-REFERRAL-PAYOUT", "Referral payout not found.");
     }
+    // Nobody decides on their own record — not even HR.
+    await assertNotOwnRecord(this.authRepository, this.requestContext.correlationId, tenantId, userId, payout.referredByEmployeeId);
     if (payout.status === "Paid") {
       throw stateConflict("This referral payout has already been paid.");
     }

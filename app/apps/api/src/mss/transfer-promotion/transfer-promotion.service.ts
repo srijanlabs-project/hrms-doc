@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { assertNotOwnRecord } from "../../platform/security/segregation-of-duties";
 import { AuthRepository } from "../../auth/auth.repository";
 import { NotificationService } from "../../notifications/notification.service";
 import { AppraisalRepository } from "../../performance/appraisal/appraisal.repository";
@@ -110,6 +111,10 @@ export class TransferPromotionService {
   async approve(id: string) {
     const { tenantId, userId } = this.requireAuthenticated();
     const request = await this.findOrThrow(tenantId, id);
+    // Nobody decides on their own record — not even HR.
+    await assertNotOwnRecord(this.authRepository, this.requestContext.correlationId, tenantId, userId, request.employeeId);
+    // The manager who proposed a move can't be the one who signs it off either.
+    if (request.requestedByUserId === userId) throw new ForbiddenAppError(this.requestContext.correlationId);
     const count = await this.repository.transition(tenantId, id, ["Proposed"], {
       status: "Approved",
       decidedByUserId: userId,
@@ -124,6 +129,10 @@ export class TransferPromotionService {
   async reject(id: string, dto: RejectTransferPromotionRequestDto) {
     const { tenantId, userId } = this.requireAuthenticated();
     const request = await this.findOrThrow(tenantId, id);
+    // Nobody decides on their own record — not even HR.
+    await assertNotOwnRecord(this.authRepository, this.requestContext.correlationId, tenantId, userId, request.employeeId);
+    // The manager who proposed a move can't be the one who signs it off either.
+    if (request.requestedByUserId === userId) throw new ForbiddenAppError(this.requestContext.correlationId);
     const count = await this.repository.transition(tenantId, id, ["Proposed"], {
       status: "Rejected",
       decidedByUserId: userId,

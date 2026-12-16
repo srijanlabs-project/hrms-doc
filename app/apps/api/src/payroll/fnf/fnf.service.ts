@@ -1,4 +1,6 @@
 import { Injectable } from "@nestjs/common";
+import { AuthRepository } from "../../auth/auth.repository";
+import { assertNotOwnRecord } from "../../platform/security/segregation-of-duties";
 import { LeaveBalanceService } from "../../leave/balance/leave-balance.service";
 import { EmployeeRepository } from "../../people/employee/employee.repository";
 import { IdentityFinanceRepository } from "../../people/identity-finance/identity-finance.repository";
@@ -96,6 +98,7 @@ export class FnfService {
     private readonly leaveBalanceService: LeaveBalanceService,
     private readonly arrearService: ArrearService,
     private readonly requestContext: RequestContextService,
+    private readonly authRepository: AuthRepository,
     private readonly audit: AuditService,
     private readonly identityFinanceRepository: IdentityFinanceRepository,
     private readonly priorEmploymentIncomeRepository: PriorEmploymentIncomeRepository,
@@ -219,6 +222,8 @@ export class FnfService {
   async approve(id: string) {
     const { tenantId, userId } = this.requireAuthenticated();
     const fnfCase = await this.findOrThrow(tenantId, id);
+    // Nobody decides on their own record — not even HR.
+    await assertNotOwnRecord(this.authRepository, this.requestContext.correlationId, tenantId, userId, fnfCase.employeeId);
     if (fnfCase.status !== "Draft") {
       throw stateConflict("Only a Draft case can be approved.", fnfCase.status);
     }
@@ -226,8 +231,10 @@ export class FnfService {
   }
 
   async release(id: string) {
-    const { tenantId } = this.requireAuthenticated();
+    const { tenantId, userId } = this.requireAuthenticated();
     const fnfCase = await this.findOrThrow(tenantId, id);
+    // Nobody decides on their own record — not even HR.
+    await assertNotOwnRecord(this.authRepository, this.requestContext.correlationId, tenantId, userId, fnfCase.employeeId);
     if (fnfCase.status !== "Approved") {
       throw stateConflict("Only an Approved case can be released.", fnfCase.status);
     }

@@ -1,4 +1,6 @@
 import { Injectable } from "@nestjs/common";
+import { AuthRepository } from "../../auth/auth.repository";
+import { assertNotOwnRecord } from "../../platform/security/segregation-of-duties";
 import { Prisma } from "@prisma/client";
 import { IncentiveBonusService } from "../../payroll/incentive-bonus/incentive-bonus.service";
 import { RequestContextService } from "../../platform/context/request-context.service";
@@ -37,6 +39,7 @@ export class PayoutItemService {
     private readonly cycleRepository: PayoutCycleRepository,
     private readonly incentiveBonusService: IncentiveBonusService,
     private readonly requestContext: RequestContextService,
+    private readonly authRepository: AuthRepository,
   ) {}
 
   async propose(cycleId: string, dto: ProposePayoutItemDto) {
@@ -68,8 +71,10 @@ export class PayoutItemService {
   }
 
   async approve(id: string) {
-    const { tenantId } = this.requireAuthenticated();
+    const { tenantId, userId } = this.requireAuthenticated();
     const item = await this.findOrThrow(tenantId, id);
+    // Nobody decides on their own record — not even HR.
+    await assertNotOwnRecord(this.authRepository, this.requestContext.correlationId, tenantId, userId, item.employeeId);
     if (item.status !== "Proposed") {
       throw stateConflict("Only a Proposed item can be approved.", item.status);
     }
@@ -77,8 +82,10 @@ export class PayoutItemService {
   }
 
   async reject(id: string, decisionNote?: string) {
-    const { tenantId } = this.requireAuthenticated();
+    const { tenantId, userId } = this.requireAuthenticated();
     const item = await this.findOrThrow(tenantId, id);
+    // Nobody decides on their own record — not even HR.
+    await assertNotOwnRecord(this.authRepository, this.requestContext.correlationId, tenantId, userId, item.employeeId);
     if (item.status !== "Proposed") {
       throw stateConflict("Only a Proposed item can be rejected.", item.status);
     }
@@ -113,11 +120,11 @@ export class PayoutItemService {
     return item;
   }
 
-  private requireAuthenticated(): { tenantId: string } {
-    const { tenantId } = this.requestContext.store ?? {};
-    if (!tenantId) {
+  private requireAuthenticated(): { tenantId: string; userId: string } {
+    const { tenantId, userId } = this.requestContext.store ?? {};
+    if (!tenantId || !userId) {
       throw new AuthenticationAppError(this.requestContext.correlationId);
     }
-    return { tenantId };
+    return { tenantId, userId };
   }
 }

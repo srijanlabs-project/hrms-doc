@@ -1,4 +1,6 @@
 import { Injectable } from "@nestjs/common";
+import { AuthRepository } from "../../auth/auth.repository";
+import { assertNotOwnRecord } from "../../platform/security/segregation-of-duties";
 import { GradeRepository } from "../../org/grade/grade.repository";
 import { ArrearService } from "../../payroll/arrear/arrear.service";
 import { CompensationRepository } from "../../payroll/compensation/compensation.repository";
@@ -43,6 +45,7 @@ export class SalaryRevisionService {
     private readonly gradeRepository: GradeRepository,
     private readonly arrearService: ArrearService,
     private readonly requestContext: RequestContextService,
+    private readonly authRepository: AuthRepository,
     private readonly audit: AuditService,
   ) {}
 
@@ -79,6 +82,8 @@ export class SalaryRevisionService {
   async approve(id: string, note?: string) {
     const { tenantId, userId } = this.requireAuthenticated();
     const revision = await this.findOrThrow(tenantId, id);
+    // Nobody decides on their own record — not even HR.
+    await assertNotOwnRecord(this.authRepository, this.requestContext.correlationId, tenantId, userId, revision.employeeId);
     if (revision.status !== "Proposed") {
       throw stateConflict("Only a Proposed revision can be approved.", revision.status);
     }
@@ -88,6 +93,8 @@ export class SalaryRevisionService {
   async reject(id: string, note?: string) {
     const { tenantId, userId } = this.requireAuthenticated();
     const revision = await this.findOrThrow(tenantId, id);
+    // Nobody decides on their own record — not even HR.
+    await assertNotOwnRecord(this.authRepository, this.requestContext.correlationId, tenantId, userId, revision.employeeId);
     if (revision.status !== "Proposed") {
       throw stateConflict("Only a Proposed revision can be rejected.", revision.status);
     }
