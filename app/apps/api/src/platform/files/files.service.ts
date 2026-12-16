@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { RequestContextService } from "../context/request-context.service";
 import { AuthenticationAppError, NotFoundAppError } from "../errors/errors";
+import { FileAccessService } from "./file-access.service";
 import { FileStorageService } from "./file-storage.service";
 import { StoredFileRepository } from "./stored-file.repository";
 
@@ -23,6 +24,7 @@ export class FilesService {
     private readonly repository: StoredFileRepository,
     private readonly storage: FileStorageService,
     private readonly requestContext: RequestContextService,
+    private readonly access: FileAccessService,
   ) {}
 
   async upload(file: UploadableFile) {
@@ -38,9 +40,10 @@ export class FilesService {
   }
 
   async getForDownload(id: string) {
-    const { tenantId } = this.requireAuthenticated();
+    const { tenantId, userId } = this.requireAuthenticated();
     const file = await this.repository.findById(tenantId, id);
-    if (!file) {
+    // Same answer for "doesn't exist" and "not yours", so file ids can't be probed.
+    if (!file || !(await this.access.canView(tenantId, userId, id))) {
       throw new NotFoundAppError("OBJ-FILE", "File not found.");
     }
     return { file, stream: this.storage.readStream(file.storageKey) };

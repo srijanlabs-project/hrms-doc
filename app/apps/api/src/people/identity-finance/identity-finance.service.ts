@@ -2,7 +2,9 @@ import { Injectable } from "@nestjs/common";
 import { AuthRepository } from "../../auth/auth.repository";
 import { AuditService } from "../../platform/audit/audit.service";
 import { RequestContextService } from "../../platform/context/request-context.service";
+import { AppError } from "../../platform/errors/app-error";
 import { AuthenticationAppError, ForbiddenAppError, NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
+import { isValidPan } from "../../payroll/calc/pan-tan-validator";
 import { violatesSegregationOfDuties } from "../../platform/security/segregation-of-duties";
 import { EmployeeRepository } from "../employee/employee.repository";
 import type { CreateBankAccountChangeRequestDto } from "./dto/create-bank-account-change-request.dto";
@@ -15,6 +17,18 @@ import type { RevealSensitiveFieldDto } from "./dto/reveal-sensitive-field.dto";
 import type { UpsertInvestmentDeclarationDto } from "./dto/upsert-investment-declaration.dto";
 import type { UpsertTaxProfileDto } from "./dto/upsert-tax-profile.dto";
 import { IdentityFinanceRepository } from "./identity-finance.repository";
+
+/** The official placeholders used in TDS filings when a real PAN isn't available yet. */
+const PAN_PLACEHOLDERS = ["PANNOTAVBL", "PANAPPLIED", "PANINVALID"];
+
+const TAX_IDENTIFIER_FIELDS = ["panNumber", "uan", "pfAccountNumber", "pensionAccountNumber", "esicNumber"] as const;
+
+/** India's financial year runs April–March, e.g. "2026-27". */
+function currentFinancialYear(now = new Date()): string {
+  const ist = new Date(now.getTime() + 330 * 60_000);
+  const start = ist.getUTCMonth() >= 3 ? ist.getUTCFullYear() : ist.getUTCFullYear() - 1;
+  return `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
+}
 
 /** Keeps the last 4 characters visible, masks the rest — e.g. "1234567890" -> "••••••7890". */
 function maskTail(value: string): string {
@@ -53,12 +67,34 @@ export class IdentityFinanceService {
     return {
       identityDocuments: identityDocuments.map((d) => ({ ...d, documentNumber: maskTail(d.documentNumber) })),
       bankAccounts: bankAccounts.map((b) => ({ ...b, accountNumber: maskTail(b.accountNumber) })),
-      taxProfile,
+      taxProfile: taxProfile ? this.maskTaxProfile(taxProfile) : taxProfile,
     };
+  }
+
+  /** PAN / UAN / PF / pension / ESIC numbers are sensitive identifiers: masked in every read, revealed per field with an audit entry. */
+  private maskTaxProfile<T extends Record<string, unknown>>(profile: T): T {
+    const copy: Record<string, unknown> = { ...profile };
+    for (const field of TAX_IDENTIFIER_FIELDS) {
+      const value = copy[field];
+      if (typeof value === "string" && value.length > 0) copy[field] = maskTail(value);
+    }
+    return copy as T;
+  }
+
+  private isHr(): boolean {
+    return this.requestContext.roles.some((r) => r === "org_admin" || r === "hr_ops");
   }
 
   async reveal(employeeId: string, dto: RevealSensitiveFieldDto) {
     const tenantId = await this.assertSelfOrAdmin(employeeId);
+
+    if (dto.recordType === "TaxProfile") {
+      const profile = await this.repository.findTaxProfile(tenantId, employeeId);
+      if (!profile || profile.id !== dto.recordId) throw new NotFoundAppError("OBJ-TAX-PROFILE", "Tax profile not found.");
+      const field = dto.field ?? "panNumber";
+      await this.auditService.record({ entityType: "TaxProfile", entityId: profile.id, action: `SensitiveFieldRevealed:${field}` });
+      return { field, value: profile[field] ?? null };
+    }
 
     if (dto.recordType === "IdentityDocument") {
       const documents = await this.repository.findIdentityDocuments(tenantId, employeeId);
@@ -75,19 +111,74 @@ export class IdentityFinanceService {
     return { field: "accountNumber", value: record.accountNumber };
   }
 
+  /**
+   * HR may record an identity document directly. An employee adding their own
+   * stages it: the document is created as "Pending" and a change request lands
+   * in HR's existing approval queue — only HR approving it (never the
+   * requester) marks it Verified.
+   */
   async addIdentityDocument(employeeId: string, dto: CreateIdentityDocumentDto) {
     const tenantId = await this.assertSelfOrAdmin(employeeId);
-    return this.repository.createIdentityDocument(tenantId, employeeId, dto);
+    const document = await this.repository.createIdentityDocument(tenantId, employeeId, dto);
+    if (this.isHr()) return document;
+    const { userId } = this.requireAuthenticated();
+    const request = await this.repository.createIdentityDocumentChangeRequest(tenantId, employeeId, document.id, userId, dto.documentNumber);
+    return { ...document, documentNumber: maskTail(document.documentNumber), pendingApproval: true, changeRequestId: request.id };
   }
 
+  /** HR may add an account directly; an employee's new account is a request that HR must approve before it exists. */
   async addBankAccount(employeeId: string, dto: CreateBankAccountDto) {
     const tenantId = await this.assertSelfOrAdmin(employeeId);
-    return this.repository.createBankAccount(tenantId, employeeId, dto);
+    if (this.isHr()) return this.repository.createBankAccount(tenantId, employeeId, dto);
+    const { userId } = this.requireAuthenticated();
+    const request = await this.repository.createBankAccountChangeRequest(tenantId, employeeId, userId, {
+      accountHolderName: dto.accountHolderName,
+      accountNumber: dto.accountNumber,
+      ifscCode: dto.ifscCode,
+      bankName: dto.bankName,
+      branchName: dto.branchName,
+    });
+    return { pendingApproval: true, request };
   }
 
   async upsertTaxProfile(employeeId: string, dto: UpsertTaxProfileDto) {
     const tenantId = await this.assertSelfOrAdmin(employeeId);
-    return this.repository.upsertTaxProfile(tenantId, employeeId, dto);
+    const input: UpsertTaxProfileDto = { ...dto };
+    // A client that echoes back the masked value it was shown must never overwrite the real number with the mask.
+    if (typeof input.panNumber === "string") {
+      const pan = input.panNumber.trim().toUpperCase();
+      if (/[^A-Z0-9]/.test(pan)) {
+        // Not even alphanumeric (•, *, …) — a masked value echoed back by a client. Never overwrite the real number with it.
+        delete input.panNumber;
+      } else if (pan !== "" && !isValidPan(pan) && !PAN_PLACEHOLDERS.includes(pan)) {
+        // Right characters, wrong shape (e.g. an "XXXXXX234F" mask): reject loudly rather than store junk that would fail Form 16 / TDS filing.
+        throw new ValidationAppError([{ field: "panNumber", code: "INVALID_PAN", message: "PAN must look like ABCDE1234F." }]);
+      } else {
+        input.panNumber = pan;
+      }
+    }
+
+    // The regime is a once-a-year election: after it is made for a financial year an employee cannot flip it (HR can correct it).
+    if (input.taxRegime && !this.isHr()) {
+      const fy = input.regimeElectedForFy ?? currentFinancialYear();
+      const existing = await this.repository.findTaxProfile(tenantId, employeeId);
+      if (existing?.taxRegime && (existing.regimeElectedForFy ?? fy) === fy && existing.taxRegime !== input.taxRegime) {
+        throw new AppError({
+          errorRef: "ERR-TAX-001",
+          code: "TAX-001",
+          category: "state-conflict",
+          severity: "medium",
+          httpStatus: 409,
+          message: `You have already chosen the ${existing.taxRegime} regime for FY ${fy}. The choice can be changed only once a year — contact HR if it needs correcting.`,
+          retryable: false,
+          tenantSafe: true,
+          objectRef: "OBJ-TAX-PROFILE",
+        });
+      }
+      input.regimeElectedForFy = fy;
+    }
+    const saved = await this.repository.upsertTaxProfile(tenantId, employeeId, input);
+    return this.maskTaxProfile(saved);
   }
 
   async listInvestmentDeclarations(employeeId: string) {
@@ -178,8 +269,13 @@ export class IdentityFinanceService {
       throw new ForbiddenAppError(this.requestContext.correlationId);
     }
 
+    const document = await this.repository.findIdentityDocumentById(tenantId, request.identityDocumentId);
     if (decision === "Approved") {
       await this.repository.updateIdentityDocumentNumber(tenantId, request.identityDocumentId, request.proposedDocumentNumber);
+      // A brand-new document an employee added is only trusted once HR has approved it.
+      if (document?.status === "Pending") await this.repository.updateIdentityDocumentStatus(tenantId, document.id, "Verified");
+    } else if (document?.status === "Pending") {
+      await this.repository.updateIdentityDocumentStatus(tenantId, document.id, "Rejected");
     }
 
     return this.repository.updateIdentityDocumentChangeRequestStatus(tenantId, id, {

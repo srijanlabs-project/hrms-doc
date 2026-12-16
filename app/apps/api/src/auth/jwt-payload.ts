@@ -10,4 +10,7 @@ export interface MfaPendingPayload {
   sub: string;
   tenantId: string;
   purpose: "mfa-pending";
+  /** Carried through so completing MFA issues the same kind of session the login started as. */
+  client?: "web" | "mobile";
+  deviceLabel?: string;
 }

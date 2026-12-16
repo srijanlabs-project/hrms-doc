@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  UAT / dev build: cleartext (http://) is permitted so the app can reach a LAN or emulator-loopback API.
+  PRODUCTION MUST BE HTTPS-ONLY: set cleartextTrafficPermitted="false" (or delete this file and the
+  android:networkSecurityConfig attribute) and set server.cleartext=false in capacitor.config.ts.
+-->
+<network-security-config>
+    <!-- capacitor:cleartext orig=true -->
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

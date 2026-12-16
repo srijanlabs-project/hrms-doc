@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { RequestContextService } from "../context/request-context.service";
-import { AuthenticationAppError, NotFoundAppError } from "../errors/errors";
+import { AuthenticationAppError, ForbiddenAppError, NotFoundAppError } from "../errors/errors";
 import { FilesService } from "../files/files.service";
 import { PrismaService } from "../prisma/prisma.service";
 import type { CreateTemplateDto } from "./dto/create-template.dto";
@@ -35,8 +35,17 @@ export class DocumentGenerationService {
     return this.templates.create(this.requireTenantId(), dto);
   }
 
+  /** HR can list anyone's letters; everyone else only their own — letters carry offer/salary/disciplinary content. */
   async listForEmployee(employeeId: string) {
-    return this.generatedDocuments.findForEmployee(this.requireTenantId(), employeeId);
+    const { tenantId, userId } = this.requireAuthenticated();
+    const user = await this.prisma.withTenant(tenantId, (tx) =>
+      tx.user.findFirst({ where: { id: userId, tenantId }, select: { employeeId: true, roles: true } }),
+    );
+    const isHr = !!user?.roles.some((r) => r === "org_admin" || r === "hr_ops");
+    if (!isHr && user?.employeeId !== employeeId) {
+      throw new ForbiddenAppError(this.requestContext.correlationId);
+    }
+    return this.generatedDocuments.findForEmployee(tenantId, employeeId);
   }
 
   /** extraFields lets callers (e.g. PayrollDocumentService) merge in context beyond the base Employee record — overrides base fields on key collision. */

@@ -1,0 +1,135 @@
+@import "@fontsource-variable/inter";
+@import "tailwindcss";
+
+/*
+ * Staffsy design language (docs/design/mobile-design-language.webp):
+ * Primary #6B8F3A · Primary Light #A9C76E · Accent #DDE8C2 · Background #FFF9EF
+ * Surface #FFFFFF · Border #E6E8DD · Alert #E76E6B. Frosted glass on a calm cream/green ground.
+ * Feature code uses brand-*, emerald-* and red-* utilities — remapping them here re-skins every screen.
+ */
+@theme {
+  --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --color-brand-50: #f3f7e8;
+  --color-brand-100: #dde8c2;
+  --color-brand-200: #c9dba1;
+  --color-brand-300: #a9c76e;
+  --color-brand-400: #93b456;
+  --color-brand-500: #7fa148;
+  --color-brand-600: #6b8f3a;
+  --color-brand-700: #557530;
+  --color-brand-800: #3f5a22;
+  --color-brand-900: #2b3f16;
+
+  /* "Success" greens follow the brand so Approved/Present/Active read as one family. */
+  --color-emerald-50: #f3f7e8;
+  --color-emerald-100: #dde8c2;
+  --color-emerald-300: #a9c76e;
+  --color-emerald-400: #93b456;
+  --color-emerald-500: #7fa148;
+  --color-emerald-600: #6b8f3a;
+  --color-emerald-700: #557530;
+  --color-emerald-800: #3f5a22;
+
+  /* Alert #E76E6B, with a darker step for text on white (accessible). */
+  --color-red-50: #fdeeed;
+  --color-red-100: #fadcdb;
+  --color-red-200: #f5c0be;
+  --color-red-400: #ea8582;
+  --color-red-500: #e76e6b;
+  --color-red-600: #d4504c;
+  --color-red-700: #b13b38;
+
+  --color-ink: #1f2a12;
+  --color-muted: #667058;
+  --color-line: #e6e8dd;
+  --color-surface: #fff9ef;
+}
+
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+  background-color: #fff9ef;
+  /* The soft green "wave" in the corners that every mockup screen sits on. */
+  background-image:
+    radial-gradient(120% 55% at 105% -8%, rgba(169, 199, 110, 0.5) 0%, rgba(221, 232, 194, 0.38) 38%, rgba(255, 249, 239, 0) 72%),
+    radial-gradient(90% 40% at -10% 104%, rgba(221, 232, 194, 0.55) 0%, rgba(255, 249, 239, 0) 70%);
+  background-attachment: fixed;
+}
+
+button,
+[role="button"] {
+  touch-action: manipulation;
+  user-select: none;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(107, 143, 58, 0.4);
+  }
+  100% {
+    box-shadow: 0 0 0 20px rgba(107, 143, 58, 0);
+  }
+}
+.animate-sheet-up {
+  animation: sheet-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.animate-fade-in {
+  animation: fade-in 0.18s ease-out;
+}
+.pulse-ring {
+  animation: pulse-ring 2s ease-out infinite;
+}
+.pb-safe {
+  padding-bottom: calc(var(--safe-bottom) + 0.5rem);
+}
+.pt-safe {
+  padding-top: var(--safe-top);
+}
+
+/* Frosted glass surface — translucent white + blur + hairline light border. */
+.glass {
+  background: rgba(255, 255, 255, 0.68);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 4px 24px rgba(107, 143, 58, 0.08), 0 1px 2px rgba(31, 42, 18, 0.04);
+}

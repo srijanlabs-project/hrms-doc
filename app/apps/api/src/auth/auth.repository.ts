@@ -75,12 +75,27 @@ export class AuthRepository {
     tenantId: string,
     userId: string,
     expiresAt: Date,
-    deviceInfo?: { userAgent?: string; ipAddress?: string },
+    deviceInfo?: { userAgent?: string; ipAddress?: string; client?: string; deviceLabel?: string },
   ): Promise<Session> {
     return this.prisma.withTenant(tenantId, (tx) =>
       tx.session.create({
-        data: { tenantId, userId, expiresAt, userAgent: deviceInfo?.userAgent, ipAddress: deviceInfo?.ipAddress },
+        data: {
+          tenantId,
+          userId,
+          expiresAt,
+          userAgent: deviceInfo?.userAgent,
+          ipAddress: deviceInfo?.ipAddress,
+          client: deviceInfo?.client ?? "web",
+          deviceLabel: deviceInfo?.deviceLabel,
+        },
       }),
+    );
+  }
+
+  /** Sliding-session support for mobile: pushes a still-valid session's expiry forward. */
+  extendSession(tenantId: string, sessionId: string, expiresAt: Date): Promise<Session> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.session.update({ where: { id: sessionId }, data: { expiresAt } }),
     );
   }
 

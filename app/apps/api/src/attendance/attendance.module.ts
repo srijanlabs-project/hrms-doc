@@ -4,6 +4,20 @@ import { FlexRepository } from "../workforce/flex/flex.repository";
 import { AttendanceController } from "./attendance.controller";
 import { AttendanceRepository } from "./attendance.repository";
 import { AttendanceService } from "./attendance.service";
+import { BiometricAdapterRegistry } from "./biometric/biometric-adapter.registry";
+import { BiometricDeviceService } from "./biometric/biometric-device.service";
+import { BiometricIngestService } from "./biometric/biometric-ingest.service";
+import { BiometricDeviceController, BiometricIngestController } from "./biometric/biometric.controller";
+import { BiometricRepository } from "./biometric/biometric.repository";
+import { GenericAdapter } from "./biometric/generic.adapter";
+import { HikvisionAdapter } from "./biometric/hikvision.adapter";
+import { GeofenceController } from "./geofence/geofence.controller";
+import { GeofenceRepository } from "./geofence/geofence.repository";
+import { GeofenceService } from "./geofence/geofence.service";
+import { AttendancePunchRepository } from "./punch/attendance-punch.repository";
+import { MobilePunchService } from "./punch/mobile-punch.service";
+import { PunchController } from "./punch/punch.controller";
+import { PunchRecorderService } from "./punch/punch-recorder.service";
 import { AttendanceQrTokenController } from "./qr/attendance-qr-token.controller";
 import { AttendanceQrTokenRepository } from "./qr/attendance-qr-token.repository";
 import { AttendanceQrTokenService } from "./qr/attendance-qr-token.service";
@@ -16,14 +30,32 @@ import { AttendanceQrTokenService } from "./qr/attendance-qr-token.service";
  */
 @Module({
   imports: [PeopleModule],
-  controllers: [AttendanceController, AttendanceQrTokenController],
+  controllers: [
+    AttendanceController,
+    AttendanceQrTokenController,
+    PunchController,
+    GeofenceController,
+    BiometricDeviceController,
+    BiometricIngestController,
+  ],
   providers: [
     AttendanceService,
     AttendanceRepository,
     FlexRepository,
     AttendanceQrTokenRepository,
     AttendanceQrTokenService,
+    AttendancePunchRepository,
+    PunchRecorderService,
+    MobilePunchService,
+    GeofenceRepository,
+    GeofenceService,
+    BiometricRepository,
+    BiometricDeviceService,
+    BiometricIngestService,
+    BiometricAdapterRegistry,
+    HikvisionAdapter,
+    GenericAdapter,
   ],
-  exports: [AttendanceRepository, AttendanceService],
+  exports: [AttendanceRepository, AttendanceService, MobilePunchService, GeofenceRepository],
 })
 export class AttendanceModule {}

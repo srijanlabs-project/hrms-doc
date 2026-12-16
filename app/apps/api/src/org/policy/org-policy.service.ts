@@ -22,8 +22,11 @@ export class OrgPolicyService {
     private readonly currentEmployee: CurrentEmployeeService,
   ) {}
 
+  /** HR sees every version (Draft/Active/Archived); employees only see policies that are in force. */
   async list() {
-    return this.repository.findAll(this.requireTenantId());
+    const all = await this.repository.findAll(this.requireTenantId());
+    const isHr = this.requestContext.roles.some((r) => r === "org_admin" || r === "hr_ops");
+    return isHr ? all : all.filter((p) => p.status === "Active");
   }
 
   async create(dto: CreateOrgPolicyDto) {

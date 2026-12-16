@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from "@nestjs/common";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { CreateTravelAdvanceDto } from "./dto/create-travel-advance.dto";
 import { DecideTravelAdvanceDto } from "./dto/decide-travel-advance.dto";
@@ -14,7 +14,7 @@ export class TravelAdvanceController {
 
   @Post()
   @HttpCode(201)
-  async request(@Query("travelRequestId") travelRequestId: string, @Body() dto: CreateTravelAdvanceDto) {
+  async request(@Query("travelRequestId", new ParseUUIDPipe()) travelRequestId: string, @Body() dto: CreateTravelAdvanceDto) {
     const data = await this.service.request(travelRequestId, dto);
     return { data };
   }

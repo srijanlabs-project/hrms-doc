@@ -1,4 +1,7 @@
 import { Injectable } from "@nestjs/common";
+import { AuthRepository } from "../../auth/auth.repository";
+import { ForbiddenAppError as SodForbiddenError } from "../../platform/errors/errors";
+import { violatesSegregationOfDuties } from "../../platform/security/segregation-of-duties";
 import { LeaveLedgerRepository } from "../ledger/leave-ledger.repository";
 import { CurrentEmployeeService } from "../../people/current-employee.service";
 import { ArrearRepository } from "../../payroll/arrear/arrear.repository";
@@ -47,6 +50,7 @@ export class LeaveEncashmentService {
     private readonly compensationRepository: CompensationRepository,
     private readonly currentEmployee: CurrentEmployeeService,
     private readonly requestContext: RequestContextService,
+    private readonly authRepository: AuthRepository,
   ) {}
 
   async create(dto: CreateEncashmentRequestDto) {
@@ -92,6 +96,7 @@ export class LeaveEncashmentService {
   async approve(id: string) {
     const { tenantId, userId } = this.requireAuthenticated();
     const request = await this.findOrThrow(tenantId, id);
+    await this.assertNotOwnRequest(tenantId, userId, request.employeeId);
 
     const count = await this.repository.decide(tenantId, id, { status: "Approved", decidedByUserId: userId });
     if (count === 0) {
@@ -123,6 +128,7 @@ export class LeaveEncashmentService {
   async reject(id: string, dto: RejectEncashmentRequestDto) {
     const { tenantId, userId } = this.requireAuthenticated();
     const request = await this.findOrThrow(tenantId, id);
+    await this.assertNotOwnRequest(tenantId, userId, request.employeeId);
     const count = await this.repository.decide(tenantId, id, {
       status: "Rejected",
       decisionNote: dto.decisionNote,
@@ -132,6 +138,14 @@ export class LeaveEncashmentService {
       throw stateConflict("Only a Pending request can be rejected.", request.status);
     }
     return this.repository.findById(tenantId, id);
+  }
+
+  /** Nobody approves their own request — not even HR. */
+  private async assertNotOwnRequest(tenantId: string, userId: string, requesterEmployeeId: string): Promise<void> {
+    const user = await this.authRepository.findUserById(tenantId, userId);
+    if (violatesSegregationOfDuties(requesterEmployeeId, user?.employeeId)) {
+      throw new SodForbiddenError(this.requestContext.correlationId);
+    }
   }
 
   private async findOrThrow(tenantId: string, id: string) {

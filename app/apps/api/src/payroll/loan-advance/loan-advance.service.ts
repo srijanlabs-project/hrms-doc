@@ -1,8 +1,11 @@
 import { Injectable } from "@nestjs/common";
+import { AuthRepository } from "../../auth/auth.repository";
+import { ForbiddenAppError as SodForbiddenError } from "../../platform/errors/errors";
+import { violatesSegregationOfDuties } from "../../platform/security/segregation-of-duties";
 import { CurrentEmployeeService } from "../../people/current-employee.service";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { AppError } from "../../platform/errors/app-error";
-import { AuthenticationAppError, NotFoundAppError } from "../../platform/errors/errors";
+import { AuthenticationAppError, NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
 import { round2 } from "../calc/payroll-calculator";
 import type { ApproveLoanAdvanceRequestDto } from "./dto/approve-loan-advance-request.dto";
 import type { CreateLoanAdvanceRequestDto } from "./dto/create-loan-advance-request.dto";
@@ -36,10 +39,16 @@ export class LoanAdvanceService {
     private readonly repository: LoanAdvanceRepository,
     private readonly currentEmployee: CurrentEmployeeService,
     private readonly requestContext: RequestContextService,
+    private readonly authRepository: AuthRepository,
   ) {}
 
   async create(dto: CreateLoanAdvanceRequestDto) {
     const { tenantId, employee } = await this.currentEmployee.resolve();
+    if (dto.monthlyInstallment > dto.principal) {
+      throw new ValidationAppError([
+        { field: "monthlyInstallment", code: "INSTALLMENT_EXCEEDS_PRINCIPAL", message: "The monthly installment cannot be more than the amount you are borrowing." },
+      ]);
+    }
     return this.repository.create(tenantId, {
       employeeId: employee.id,
       type: dto.type,
@@ -64,6 +73,7 @@ export class LoanAdvanceService {
   async approve(id: string, dto?: ApproveLoanAdvanceRequestDto) {
     const { tenantId, userId } = this.requireAuthenticated();
     const request = await this.findOrThrow(tenantId, id);
+    await this.assertNotOwnRequest(tenantId, userId, request.employeeId);
     const count = await this.repository.decide(tenantId, id, {
       status: "Active",
       outstandingBalance: round2(request.principal),
@@ -79,6 +89,7 @@ export class LoanAdvanceService {
   async reject(id: string, dto: RejectLoanAdvanceRequestDto) {
     const { tenantId, userId } = this.requireAuthenticated();
     const request = await this.findOrThrow(tenantId, id);
+    await this.assertNotOwnRequest(tenantId, userId, request.employeeId);
     const count = await this.repository.decide(tenantId, id, {
       status: "Rejected",
       decisionNote: dto.decisionNote,
@@ -88,6 +99,14 @@ export class LoanAdvanceService {
       throw stateConflict("Only a Requested loan/advance can be rejected.", request.status);
     }
     return this.repository.findById(tenantId, id);
+  }
+
+  /** Nobody approves their own request — not even HR. */
+  private async assertNotOwnRequest(tenantId: string, userId: string, requesterEmployeeId: string): Promise<void> {
+    const user = await this.authRepository.findUserById(tenantId, userId);
+    if (violatesSegregationOfDuties(requesterEmployeeId, user?.employeeId)) {
+      throw new SodForbiddenError(this.requestContext.correlationId);
+    }
   }
 
   private async findOrThrow(tenantId: string, id: string) {

@@ -1,4 +1,6 @@
 import { Injectable } from "@nestjs/common";
+import { ForbiddenAppError as SodForbiddenError } from "../../platform/errors/errors";
+import { violatesSegregationOfDuties } from "../../platform/security/segregation-of-duties";
 import { AuthRepository } from "../../auth/auth.repository";
 import { DelegationService } from "../../auth/delegation/delegation.service";
 import { CurrentEmployeeService } from "../../people/current-employee.service";
@@ -83,6 +85,10 @@ export class TimesheetService {
     }
 
     const user = await this.authRepository.findUserById(tenantId, userId);
+    // Nobody approves their own request — not even HR. Runs before the admin override on purpose.
+    if (violatesSegregationOfDuties(entry.employeeId, user?.employeeId)) {
+      throw new SodForbiddenError(this.requestContext.correlationId);
+    }
     const isAssignedApprover = !!user?.employeeId && user.employeeId === entry.approverId;
     const isAdminOverride = !!user?.roles.some((role) => role === "org_admin" || role === "hr_ops");
     let isDelegatedApprover = false;

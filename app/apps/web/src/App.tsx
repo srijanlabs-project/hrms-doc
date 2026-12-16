@@ -1,6 +1,8 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/shell/AppShell";
 import { AttendancePage } from "./features/attendance/AttendancePage";
+import { BiometricDevicesPage } from "./features/biometric/BiometricDevicesPage";
+import { GeofencePage } from "./features/geofence/GeofencePage";
 import { AdminConsolePage } from "./features/admin/AdminConsolePage";
 import { WorkforceAnalyticsPage } from "./features/analytics/WorkforceAnalyticsPage";
 import { CustomReportBuilderPage } from "./features/analytics/CustomReportBuilderPage";
@@ -85,6 +87,8 @@ export default function App() {
           <Route path="/leave/calendar" element={<LeaveCalendarPage />} />
           <Route path="/approvals" element={<ApprovalsPage />} />
           <Route path="/attendance" element={<AttendancePage />} />
+          <Route path="/attendance/geofencing" element={<GeofencePage />} />
+          <Route path="/attendance/biometric-devices" element={<BiometricDevicesPage />} />
           <Route path="/payroll" element={<PayrollWorkspacePage />} />
           <Route path="/payslips" element={<PayslipsPage />} />
           <Route path="/recruitment" element={<RecruitmentPage />} />

@@ -46,7 +46,9 @@ export class AuthGuard implements CanActivate {
         ? GqlExecutionContext.create(context).getContext().req
         : context.switchToHttp().getRequest<Request>();
     const correlationId = this.requestContext.correlationId;
-    const token = (req.cookies as Record<string, string> | undefined)?.[SESSION_COOKIE_NAME];
+    // Web sends the httpOnly session cookie; the mobile app sends the same JWT as a bearer token.
+    const bearer = /^Bearer\s+(.+)$/i.exec(req.headers?.authorization ?? "")?.[1];
+    const token = (req.cookies as Record<string, string> | undefined)?.[SESSION_COOKIE_NAME] ?? bearer;
     if (!token) {
       throw new AuthenticationAppError(correlationId, SIGN_IN_MESSAGE);
     }

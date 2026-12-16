@@ -6,16 +6,24 @@ import { AuditService } from "../platform/audit/audit.service";
 import { RequestContextService } from "../platform/context/request-context.service";
 import { AuthenticationAppError, ForbiddenAppError } from "../platform/errors/errors";
 import { AuthRepository } from "./auth.repository";
-import { OTP_MAX_ATTEMPTS, OTP_TTL_MS, SESSION_TTL_MS } from "./constants";
+import { MOBILE_SESSION_TTL_MS, OTP_MAX_ATTEMPTS, OTP_TTL_MS, SESSION_TTL_MS } from "./constants";
 import type { RequestOtpDto } from "./dto/request-otp.dto";
 import type { VerifyOtpDto } from "./dto/verify-otp.dto";
 import type { JwtPayload, MfaPendingPayload } from "./jwt-payload";
 import { MfaService } from "./mfa/mfa.service";
 import { OTP_PROVIDER, type OtpProvider } from "./otp/otp-provider";
 
+export interface SessionDeviceInfo {
+  userAgent?: string;
+  ipAddress?: string;
+  client?: "web" | "mobile";
+  deviceLabel?: string;
+}
+
 export interface LoginResult {
   token: string;
   expiresAt: Date;
+  client: "web" | "mobile";
   user: { id: string; email: string; roles: string[] };
 }
 
@@ -83,7 +91,8 @@ export class AuthService {
    * completeMfaChallenge() can redeem, so email-OTP alone is never enough
    * for an MFA-enrolled account.
    */
-  async verifyOtp(dto: VerifyOtpDto, deviceInfo?: { userAgent?: string; ipAddress?: string }): Promise<VerifyOtpResult> {
+  async verifyOtp(dto: VerifyOtpDto, deviceInfo?: SessionDeviceInfo): Promise<VerifyOtpResult> {
+    const sessionInfo: SessionDeviceInfo = { ...deviceInfo, client: dto.client ?? "web", deviceLabel: dto.deviceLabel };
     const correlationId = this.requestContext.correlationId;
 
     const tenant = await this.repository.findTenantByCode(dto.tenantCode);
@@ -111,12 +120,18 @@ export class AuthService {
 
     const activeMfaFactor = await this.mfaService.findActiveFactorForUser(tenant.id, user.id);
     if (activeMfaFactor) {
-      const payload: MfaPendingPayload = { sub: user.id, tenantId: tenant.id, purpose: "mfa-pending" };
+      const payload: MfaPendingPayload = {
+        sub: user.id,
+        tenantId: tenant.id,
+        purpose: "mfa-pending",
+        client: sessionInfo.client,
+        deviceLabel: sessionInfo.deviceLabel,
+      };
       const pendingToken = this.jwtService.sign(payload, { expiresIn: MFA_PENDING_TTL_S });
       return { mfaRequired: true, pendingToken };
     }
 
-    return this.issueSession(tenant.id, user, deviceInfo);
+    return this.issueSession(tenant.id, user, sessionInfo);
   }
 
   async completeMfaChallenge(pendingToken: string, code: string): Promise<LoginResult> {
@@ -140,7 +155,26 @@ export class AuthService {
       throw new AuthenticationAppError(correlationId, "That code didn't match. Check your authenticator app and try again.");
     }
 
-    return this.issueSession(payload.tenantId, user);
+    return this.issueSession(payload.tenantId, user, { client: payload.client ?? "web", deviceLabel: payload.deviceLabel });
+  }
+
+  /**
+   * Sliding session for mobile: a still-valid mobile session is extended and
+   * a fresh token (same session id) is issued. Web sessions deliberately
+   * cannot be refreshed — their 12h cookie is the fixed security window.
+   */
+  async refreshSession(): Promise<LoginResult> {
+    const { tenantId, userId, sessionId } = this.requireAuthenticated();
+    const session = await this.repository.findActiveSession(tenantId, sessionId, userId);
+    const user = await this.repository.findUserById(tenantId, userId);
+    if (!session || !user || user.status !== "Active" || session.client !== "mobile") {
+      throw new AuthenticationAppError(this.requestContext.correlationId, "This session cannot be refreshed.");
+    }
+    const expiresAt = new Date(Date.now() + MOBILE_SESSION_TTL_MS);
+    await this.repository.extendSession(tenantId, sessionId, expiresAt);
+    const payload: JwtPayload = { sub: user.id, tenantId, sid: sessionId, roles: user.roles };
+    const token = this.jwtService.sign(payload, { expiresIn: Math.floor(MOBILE_SESSION_TTL_MS / 1000) });
+    return { token, expiresAt, client: "mobile", user: { id: user.id, email: user.email, roles: user.roles } };
   }
 
   /**
@@ -231,15 +265,17 @@ export class AuthService {
   private async issueSession(
     tenantId: string,
     user: User,
-    deviceInfo?: { userAgent?: string; ipAddress?: string },
+    deviceInfo?: SessionDeviceInfo,
   ): Promise<LoginResult> {
-    const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+    const client = deviceInfo?.client ?? "web";
+    const ttlMs = client === "mobile" ? MOBILE_SESSION_TTL_MS : SESSION_TTL_MS;
+    const expiresAt = new Date(Date.now() + ttlMs);
     const session = await this.repository.createSession(tenantId, user.id, expiresAt, deviceInfo);
 
     const payload: JwtPayload = { sub: user.id, tenantId, sid: session.id, roles: user.roles };
-    const token = this.jwtService.sign(payload, { expiresIn: Math.floor(SESSION_TTL_MS / 1000) });
+    const token = this.jwtService.sign(payload, { expiresIn: Math.floor(ttlMs / 1000) });
 
-    return { token, expiresAt, user: { id: user.id, email: user.email, roles: user.roles } };
+    return { token, expiresAt, client, user: { id: user.id, email: user.email, roles: user.roles } };
   }
 
   private requireAuthenticated(): { tenantId: string; userId: string; sessionId: string } {

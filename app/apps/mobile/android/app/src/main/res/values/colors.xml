@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Staffsy brand: green primary, warm cream surface. -->
+    <color name="staffsy_green">#6B8F3A</color>
+    <color name="staffsy_green_dark">#3F5A22</color>
+    <color name="staffsy_green_light">#A9C76E</color>
+    <color name="staffsy_green_accent">#DDE8C2</color>
+    <color name="staffsy_cream">#FFF9EF</color>
+    <color name="ic_launcher_background">#6B8F3A</color>
+    <color name="colorPrimary">#6B8F3A</color>
+    <color name="colorPrimaryDark">#6B8F3A</color>
+    <color name="colorAccent">#6B8F3A</color>
+</resources>

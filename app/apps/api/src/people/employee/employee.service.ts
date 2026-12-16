@@ -10,7 +10,9 @@ import { NotFoundAppError, TenantBoundaryError, ValidationAppError } from "../..
 import { DepartmentRepository } from "../../org/department/department.repository";
 import { translateValidationErrors } from "../../platform/excel/friendly-validation";
 import { AlumniService } from "../alumni/alumni.service";
+import { AuthRepository } from "../../auth/auth.repository";
 import { EmployeeCodeResolverService } from "./employee-code-resolver.service";
+import { redactPersonalData, type Viewer } from "./employee-privacy";
 import { CreateEmployeeDto } from "./dto/create-employee.dto";
 import { EMPLOYEE_IMPORT_COLUMNS } from "./dto/employee-import.columns";
 import type { SeparateEmployeeDto } from "./dto/separate-employee.dto";
@@ -58,10 +60,20 @@ export class EmployeeService {
     private readonly audit: AuditService,
     private readonly alumniService: AlumniService,
     private readonly codeResolver: EmployeeCodeResolverService,
+    private readonly authRepository: AuthRepository,
   ) {}
 
+  /** Personal contact details and date of birth are only returned to HR, the employee themself, or their direct manager. */
+  private async viewer(tenantId: string): Promise<Viewer> {
+    const userId = this.requestContext.userId;
+    const user = userId ? await this.authRepository.findUserById(tenantId, userId) : null;
+    return { roles: this.requestContext.roles, employeeId: user?.employeeId ?? null };
+  }
+
   async list() {
-    return this.repository.findAll(this.requireTenantId());
+    const tenantId = this.requireTenantId();
+    const [employees, viewer] = await Promise.all([this.repository.findAll(tenantId), this.viewer(tenantId)]);
+    return employees.map((e) => redactPersonalData(viewer, e));
   }
 
   async get(id: string) {
@@ -70,7 +82,7 @@ export class EmployeeService {
     if (!employee) {
       throw new NotFoundAppError("OBJ-EMPLOYEE", "The requested employee could not be found.");
     }
-    return employee;
+    return redactPersonalData(await this.viewer(tenantId), employee);
   }
 
   async create(dto: CreateEmployeeDto) {

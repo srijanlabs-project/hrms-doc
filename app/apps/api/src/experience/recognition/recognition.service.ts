@@ -3,6 +3,7 @@ import { AuthRepository } from "../../auth/auth.repository";
 import { NotificationService } from "../../notifications/notification.service";
 import { CurrentEmployeeService } from "../../people/current-employee.service";
 import { EmployeeRepository } from "../../people/employee/employee.repository";
+import { RequestContextService } from "../../platform/context/request-context.service";
 import { NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
 import type { GiveRecognitionDto } from "./dto/give-recognition.dto";
 import { RecognitionRepository } from "./recognition.repository";
@@ -22,6 +23,7 @@ export class RecognitionService {
     private readonly authRepository: AuthRepository,
     private readonly notificationService: NotificationService,
     private readonly currentEmployee: CurrentEmployeeService,
+    private readonly requestContext: RequestContextService,
   ) {}
 
   async give(dto: GiveRecognitionDto) {
@@ -41,7 +43,8 @@ export class RecognitionService {
       toEmployeeId: dto.toEmployeeId,
       value: dto.value,
       message: dto.message,
-      points: dto.points ?? DEFAULT_POINTS,
+      // Peers always award the standard amount; only HR may grant a custom number of points (otherwise anyone could mint reward points).
+      points: this.requestContext.roles.some((r) => r === "org_admin" || r === "hr_ops") ? (dto.points ?? DEFAULT_POINTS) : DEFAULT_POINTS,
     });
 
     const recipientUser = await this.authRepository.findUserByEmployeeId(tenantId, dto.toEmployeeId);

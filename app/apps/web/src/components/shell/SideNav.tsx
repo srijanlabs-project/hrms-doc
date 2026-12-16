@@ -23,9 +23,11 @@ import {
   Headset,
   Home,
   ListChecks,
+  MapPin,
   Megaphone,
   Network,
   Receipt,
+  ScanFace,
   Plane,
   Server,
   ScrollText,
@@ -141,6 +143,9 @@ function buildSections(roles: string[]): NavSection[] {
         { label: "Succession Planning", to: "/talent/succession", icon: ShieldCheck, groupLabel: "Recruitment & Talent" },
         { label: "Calibration", to: "/performance/calibration", icon: TrendingUp, groupLabel: "Recruitment & Talent" },
         { label: "Contractors", to: "/contractors", icon: UserCog, groupLabel: "Recruitment & Talent" },
+
+        { label: "Geofencing", to: "/attendance/geofencing", icon: MapPin, groupLabel: "Time & Attendance" },
+        { label: "Biometric Devices", to: "/attendance/biometric-devices", icon: ScanFace, groupLabel: "Time & Attendance" },
 
         { label: "Payroll", to: "/payroll", icon: Wallet, groupLabel: "Payroll & Compensation" },
         { label: "Statutory Compliance", to: "/compliance", icon: ClipboardCheck, groupLabel: "Payroll & Compensation" },

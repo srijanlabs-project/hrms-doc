@@ -46,6 +46,16 @@ export class EmployeeRepository {
     );
   }
 
+  /** Single-code lookup for hot paths (biometric device pushes) where building the whole index per event would be wasteful. */
+  findByEmployeeCode(tenantId: string, employeeCode: string): Promise<{ id: string; employeeCode: string } | null> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.employee.findFirst({
+        where: { tenantId, employeeCode, deletedAt: null },
+        select: { id: true, employeeCode: true },
+      }),
+    );
+  }
+
   /** "All upload" gap closure — employeeCode->id map for spreadsheet-friendly Excel imports, same shape as CompanySetupRepository.indexEmployees(). */
   async indexByEmployeeCode(tenantId: string): Promise<Map<string, string>> {
     const rows = await this.prisma.withTenant(tenantId, (tx) =>

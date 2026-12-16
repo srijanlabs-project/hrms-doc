@@ -250,12 +250,12 @@ export function CompensationTab({ employeeId, isAdmin }: { employeeId: string; i
           }}
         >
           <input
-            placeholder="PAN Number"
-            defaultValue={identityFinance.data?.taxProfile?.panNumber ?? ""}
+            placeholder={identityFinance.data?.taxProfile?.panNumber ? `PAN on file: ${identityFinance.data.taxProfile.panNumber} (type to replace)` : "PAN Number"}
+            value={panNumber}
             onChange={(e) => setPanNumber(e.target.value)}
             className="input"
           />
-          <button type="submit" className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold hover:bg-surface-hover">
+          <button type="submit" disabled={!panNumber.trim()} className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold hover:bg-surface-hover disabled:opacity-50">
             Save
           </button>
         </form>

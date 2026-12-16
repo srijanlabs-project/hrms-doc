@@ -235,6 +235,14 @@ export class IdentityFinanceRepository {
     );
   }
 
+  findIdentityDocumentById(tenantId: string, id: string): Promise<IdentityDocument | null> {
+    return this.prisma.withTenant(tenantId, (tx) => tx.identityDocument.findFirst({ where: { id, tenantId } }));
+  }
+
+  updateIdentityDocumentStatus(tenantId: string, id: string, status: string) {
+    return this.prisma.withTenant(tenantId, (tx) => tx.identityDocument.update({ where: { id }, data: { status } }));
+  }
+
   updateIdentityDocumentNumber(tenantId: string, identityDocumentId: string, documentNumber: string) {
     return this.prisma.withTenant(tenantId, (tx) =>
       tx.identityDocument.update({ where: { id: identityDocumentId }, data: { documentNumber } }),

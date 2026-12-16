@@ -30,8 +30,7 @@ export class AuthController {
     if ("mfaRequired" in result) {
       return { data: result };
     }
-    this.setSessionCookie(res, result);
-    return { data: { user: result.user, expiresAt: result.expiresAt } };
+    return this.respondWithSession(res, result);
   }
 
   @Public()
@@ -39,8 +38,15 @@ export class AuthController {
   @HttpCode(200)
   async mfaChallenge(@Body() dto: MfaChallengeDto, @Res({ passthrough: true }) res: Response) {
     const result = await this.service.completeMfaChallenge(dto.pendingToken, dto.code);
-    this.setSessionCookie(res, result);
-    return { data: { user: result.user, expiresAt: result.expiresAt } };
+    return this.respondWithSession(res, result);
+  }
+
+  /** Mobile sliding session — see AuthService.refreshSession. */
+  @Post("refresh")
+  @HttpCode(200)
+  async refresh() {
+    const result = await this.service.refreshSession();
+    return { data: { token: result.token, user: result.user, expiresAt: result.expiresAt } };
   }
 
   @Roles("org_admin", "hr_ops")
@@ -88,6 +94,15 @@ export class AuthController {
   async revokeSession(@Param("id") id: string) {
     await this.service.revokeSessionById(id);
     return { data: { revoked: true } };
+  }
+
+  /** Web gets an httpOnly cookie only; mobile gets the bearer token in the body (and no cookie). */
+  private respondWithSession(res: Response, result: LoginResult) {
+    if (result.client === "mobile") {
+      return { data: { user: result.user, expiresAt: result.expiresAt, token: result.token } };
+    }
+    this.setSessionCookie(res, result);
+    return { data: { user: result.user, expiresAt: result.expiresAt } };
   }
 
   private setSessionCookie(res: Response, result: LoginResult) {

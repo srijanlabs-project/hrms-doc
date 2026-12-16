@@ -18,6 +18,7 @@ import { SecurityModule } from "./security/security.module";
 import { PermissionsMatrixModule } from "./security/permissions-matrix/permissions-matrix.module";
 import { OpsModule } from "./ops/ops.module";
 import { ImplementationModule } from "./implementation/implementation.module";
+import { MobileModule } from "./mobile/mobile.module";
 import { ExitModule } from "./exit/exit.module";
 import { EventsModule } from "./platform/events/events.module";
 import { ExpenseModule } from "./expense/expense.module";
@@ -125,6 +126,7 @@ import { WorkplaceModule } from "./workplace/workplace.module";
     ImplementationModule,
     TestingModule,
     AdministrationModule,
+    MobileModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: AllExceptionsFilter }],
 })

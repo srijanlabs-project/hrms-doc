@@ -1,4 +1,4 @@
-import { IsEmail, IsString, Length, Matches } from "class-validator";
+import { IsEmail, IsIn, IsOptional, IsString, Length, Matches } from "class-validator";
 
 export class VerifyOtpDto {
   @IsString()
@@ -12,4 +12,14 @@ export class VerifyOtpDto {
   @IsString()
   @Length(4, 10)
   otp!: string;
+
+  /** "mobile" gets a bearer token in the response body (no cookie) and a 30-day sliding session. Defaults to "web". */
+  @IsOptional()
+  @IsIn(["web", "mobile"])
+  client?: "web" | "mobile";
+
+  @IsOptional()
+  @IsString()
+  @Length(1, 120)
+  deviceLabel?: string;
 }

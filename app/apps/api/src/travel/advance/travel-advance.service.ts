@@ -1,4 +1,6 @@
 import { Injectable } from "@nestjs/common";
+import { ForbiddenAppError as SodForbiddenError } from "../../platform/errors/errors";
+import { violatesSegregationOfDuties } from "../../platform/security/segregation-of-duties";
 import { AuthRepository } from "../../auth/auth.repository";
 import { NotificationService } from "../../notifications/notification.service";
 import { CurrentEmployeeService } from "../../people/current-employee.service";
@@ -93,6 +95,10 @@ export class TravelAdvanceService {
     const travelRequest = await this.travelRequestRepository.findById(tenantId, advance.travelRequestId);
 
     const user = await this.authRepository.findUserById(tenantId, userId);
+    // Nobody approves their own request — not even HR. Runs before the admin override on purpose.
+    if (violatesSegregationOfDuties(advance.employeeId, user?.employeeId)) {
+      throw new SodForbiddenError(this.requestContext.correlationId);
+    }
     const isAssignedApprover = !!user?.employeeId && travelRequest?.approverId === user.employeeId;
     const isAdminOverride = !!user?.roles.some((role) => role === "org_admin" || role === "hr_ops");
     if (!isAssignedApprover && !isAdminOverride) {
