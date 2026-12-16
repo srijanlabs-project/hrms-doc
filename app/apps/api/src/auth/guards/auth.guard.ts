@@ -12,6 +12,9 @@ import type { JwtPayload } from "../jwt-payload";
 
 const SIGN_IN_MESSAGE = "Sign in to continue.";
 
+/** Account states (spec section 14) whose existing sessions must stop working at once. */
+const BLOCKED_USER_STATUSES = ["Locked", "Suspended", "Deprovisioned"];
+
 /**
  * Global guard (registered in AppModule). Verifies the session cookie's JWT
  * signature and expiry, then confirms the session hasn't been revoked in the
@@ -65,11 +68,18 @@ export class AuthGuard implements CanActivate {
       throw new AuthenticationAppError(correlationId, SIGN_IN_MESSAGE);
     }
 
+    // Roles and account state come from the database, not the token: a demoted, suspended or
+    // offboarded person must lose access immediately, not when their (up to 30-day mobile) session ends.
+    const user = await this.authRepository.findUserById(payload.tenantId, payload.sub);
+    if (!user || BLOCKED_USER_STATUSES.includes(user.status)) {
+      throw new AuthenticationAppError(correlationId, SIGN_IN_MESSAGE);
+    }
+
     this.requestContext.setAuthenticated({
       tenantId: payload.tenantId,
       userId: payload.sub,
       sessionId: payload.sid,
-      roles: payload.roles,
+      roles: user.roles,
     });
     return true;
   }
