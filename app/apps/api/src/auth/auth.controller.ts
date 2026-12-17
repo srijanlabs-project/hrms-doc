@@ -17,8 +17,8 @@ export class AuthController {
   @Public()
   @Post("otp/request")
   @HttpCode(200)
-  async requestOtp(@Body() dto: RequestOtpDto) {
-    const data = await this.service.requestOtp(dto);
+  async requestOtp(@Body() dto: RequestOtpDto, @Req() req: Request) {
+    const data = await this.service.requestOtp(dto, req.ip);
     return { data };
   }
 

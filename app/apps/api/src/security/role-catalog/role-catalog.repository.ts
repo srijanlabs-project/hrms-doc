@@ -25,6 +25,40 @@ export class RoleCatalogRepository {
     return this.prisma.withTenant(tenantId, (tx) => tx.permissionDefinition.findFirst({ where: { id, tenantId } }));
   }
 
+  findPermissionByCode(tenantId: string, code: string): Promise<PermissionDefinition | null> {
+    return this.prisma.withTenant(tenantId, (tx) => tx.permissionDefinition.findFirst({ where: { tenantId, code } }));
+  }
+
+  updatePermission(
+    tenantId: string,
+    id: string,
+    data: { name?: string; category?: string; description?: string },
+  ): Promise<PermissionDefinition> {
+    return this.prisma.withTenant(tenantId, async (tx) => {
+      await tx.permissionDefinition.updateMany({ where: { id, tenantId }, data });
+      return tx.permissionDefinition.findFirstOrThrow({ where: { id, tenantId } });
+    });
+  }
+
+  async deletePermission(tenantId: string, id: string): Promise<void> {
+    await this.prisma.withTenant(tenantId, (tx) => tx.permissionDefinition.deleteMany({ where: { id, tenantId } }));
+  }
+
+  findRoleByCode(tenantId: string, code: string): Promise<RoleDefinition | null> {
+    return this.prisma.withTenant(tenantId, (tx) => tx.roleDefinition.findFirst({ where: { tenantId, code } }));
+  }
+
+  updateRole(tenantId: string, id: string, data: { name?: string; description?: string }): Promise<RoleDefinitionWithPermissions> {
+    return this.prisma.withTenant(tenantId, async (tx) => {
+      await tx.roleDefinition.updateMany({ where: { id, tenantId }, data });
+      return tx.roleDefinition.findFirstOrThrow({ where: { id, tenantId }, include: includePermissions });
+    });
+  }
+
+  async deleteRole(tenantId: string, id: string): Promise<void> {
+    await this.prisma.withTenant(tenantId, (tx) => tx.roleDefinition.deleteMany({ where: { id, tenantId } }));
+  }
+
   createRole(tenantId: string, data: Omit<Prisma.RoleDefinitionUncheckedCreateInput, "tenantId">): Promise<RoleDefinition> {
     return this.prisma.withTenant(tenantId, (tx) => tx.roleDefinition.create({ data: { ...data, tenantId } }));
   }

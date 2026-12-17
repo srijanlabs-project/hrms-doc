@@ -1,18 +1,15 @@
 import { Injectable } from "@nestjs/common";
+import { csvEscape } from "../../platform/csv/csv-escape";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { AuthenticationAppError, NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
 import { CustomReportRepository } from "./custom-report.repository";
+import { parseFiltersParam, validateFilterValues, type ReportFilters } from "./report-filters";
 import { REPORT_FIELD_REGISTRY, REPORTABLE_ENTITY_TYPES, type ReportableEntityType } from "./field-registry";
-
-function csvEscape(value: unknown): string {
-  const str = value === null || value === undefined ? "" : String(value);
-  return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
-}
 
 interface RunInput {
   entityType: ReportableEntityType;
   selectedFields: string[];
-  filters?: Record<string, string | number | boolean>;
+  filters?: ReportFilters;
 }
 
 /**
@@ -65,7 +62,19 @@ export class CustomReportService {
   async runAdHoc(input: RunInput) {
     const { tenantId } = this.requireAuthenticated();
     this.validateFields(input.entityType, input.selectedFields, input.filters);
-    return this.repository.runQuery(tenantId, input.entityType, input.selectedFields, input.filters ?? {});
+    return this.runQuery(tenantId, input.entityType, input.selectedFields, input.filters ?? {});
+  }
+
+  /** Prisma rejects a filter whose value type doesn't match the column; surface that as a 422, not a 500. */
+  private async runQuery(tenantId: string, entityType: ReportableEntityType, fields: string[], filters: ReportFilters) {
+    try {
+      return await this.repository.runQuery(tenantId, entityType, fields, filters);
+    } catch (err) {
+      if (err instanceof Error && err.name === "PrismaClientValidationError") {
+        throw new ValidationAppError([{ field: "filters", code: "INVALID_FILTER", message: "One or more filter values do not match the field type." }]);
+      }
+      throw err;
+    }
   }
 
   async runSaved(id: string) {
@@ -75,9 +84,25 @@ export class CustomReportService {
       throw new NotFoundAppError("OBJ-REPORT-DEFINITION", "Report definition not found.");
     }
     const entityType = definition.entityType as ReportableEntityType;
-    const filters = (definition.filters as Record<string, string | number | boolean> | null) ?? {};
-    const rows = await this.repository.runQuery(tenantId, entityType, definition.selectedFields, filters);
+    this.validateFields(entityType, definition.selectedFields, definition.filters ?? undefined);
+    const rows = await this.runQuery(tenantId, entityType, definition.selectedFields, (definition.filters as ReportFilters | null) ?? {});
     return { definition, rows };
+  }
+
+  /** Entry point for the GET export route, whose inputs arrive as raw query-string values. */
+  async exportCsvFromQuery(entityType: string | undefined, selectedFields: string | undefined, filters: string | undefined) {
+    if (!entityType || !(REPORTABLE_ENTITY_TYPES as readonly string[]).includes(entityType)) {
+      throw new ValidationAppError([{ field: "entityType", code: "INVALID", message: "Choose a valid entity type." }]);
+    }
+    const parsed = parseFiltersParam(filters);
+    if (!parsed.ok) {
+      throw new ValidationAppError([{ field: "filters", code: "INVALID_FILTER", message: parsed.message }]);
+    }
+    return this.exportCsv({
+      entityType: entityType as ReportableEntityType,
+      selectedFields: selectedFields ? selectedFields.split(",") : [],
+      filters: parsed.filters,
+    });
   }
 
   async exportCsv(input: RunInput): Promise<{ filename: string; csv: string }> {
@@ -93,11 +118,15 @@ export class CustomReportService {
   private validateFields(
     entityType: ReportableEntityType,
     selectedFields: string[],
-    filters?: Record<string, unknown>,
+    filters?: unknown,
   ) {
+    const filterCheck = validateFilterValues(filters);
+    if (!filterCheck.ok) {
+      throw new ValidationAppError([{ field: "filters", code: "INVALID_FILTER", message: filterCheck.message }]);
+    }
     const allowed = new Set(REPORT_FIELD_REGISTRY[entityType]);
     const invalidFields = selectedFields.filter((field) => !allowed.has(field));
-    const invalidFilterKeys = Object.keys(filters ?? {}).filter((key) => !allowed.has(key));
+    const invalidFilterKeys = Object.keys((filters as Record<string, unknown> | undefined) ?? {}).filter((key) => !allowed.has(key));
 
     if (selectedFields.length === 0 || invalidFields.length > 0 || invalidFilterKeys.length > 0) {
       throw new ValidationAppError([

@@ -76,6 +76,12 @@ export class AccessReviewRepository {
     );
   }
 
+  countOtherActiveOrgAdmins(tenantId: string, excludeUserId: string) {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.user.count({ where: { tenantId, deletedAt: null, status: "Active", roles: { has: "org_admin" }, id: { not: excludeUserId } } }),
+    );
+  }
+
   suspendUser(tenantId: string, userId: string) {
     return this.prisma.withTenant(tenantId, (tx) => tx.user.update({ where: { id: userId }, data: { status: "Suspended" } }));
   }

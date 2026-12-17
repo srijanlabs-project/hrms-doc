@@ -3,6 +3,7 @@ import { createReadStream, type ReadStream } from "node:fs";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Injectable } from "@nestjs/common";
+import { sanitizeStorageName } from "./file-policy";
 
 const UPLOAD_ROOT = join(process.cwd(), "uploads");
 
@@ -16,7 +17,7 @@ const UPLOAD_ROOT = join(process.cwd(), "uploads");
 @Injectable()
 export class FileStorageService {
   async save(tenantId: string, buffer: Buffer, originalName: string): Promise<string> {
-    const safeName = originalName.replace(/[/\\]/g, "_");
+    const safeName = sanitizeStorageName(originalName);
     const storageKey = `${tenantId}/${randomUUID()}-${safeName}`;
     await mkdir(join(UPLOAD_ROOT, tenantId), { recursive: true });
     await writeFile(join(UPLOAD_ROOT, storageKey), buffer);

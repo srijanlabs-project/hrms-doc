@@ -1,9 +1,14 @@
-import { IsDateString, IsIn, IsOptional, Matches } from "class-validator";
+import { IsDateString, IsIn, IsOptional, IsUUID, Matches } from "class-validator";
 
 const ATTENDANCE_STATUSES = ["Present", "Absent", "HalfDay"] as const;
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 export class MarkAttendanceDto {
+  /** HR only: mark on behalf of another employee. Employees can only mark themselves. */
+  @IsOptional()
+  @IsUUID()
+  employeeId?: string;
+
   @IsDateString()
   date!: string;
 

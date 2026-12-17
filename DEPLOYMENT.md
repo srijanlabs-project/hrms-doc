@@ -28,7 +28,9 @@ cross-origin cookie setup to worry about — one Railway service, one URL.
    | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` — Railway's variable-reference syntax, pick the Postgres service from the picker in their UI |
    | `JWT_SECRET` | a random secret, e.g. generate one with `openssl rand -hex 32` |
    | `PLATFORM_PROVISIONING_KEY` | a random secret (same command as above) — gates `POST /api/v1/platform/tenants`, the tenant-creation bootstrap endpoint (see "Creating additional tenants" below) |
-   | `NODE_ENV` | `production` (the Dockerfile already sets this, but Railway can override — set it explicitly to be safe) |
+   | `FIELD_ENCRYPTION_KEY` | `openssl rand -base64 32`. Encrypts bank account numbers and MFA secrets. Set it before real data exists; changing it later makes already-encrypted values unreadable. |
+| `ALLOW_STATIC_OTP` | `true` while the fixed UAT sign-in code is still in use (acknowledges the risk and silences the boot warning). Remove once the real OTP provider is wired. |
+| `NODE_ENV` | `production` (the Dockerfile already sets this, but Railway can override — set it explicitly to be safe) |
 
    `PORT` is injected automatically by Railway — the app already reads
    `process.env.PORT`, nothing to do there.
@@ -64,6 +66,14 @@ not linked from any logged-in nav): it asks for the `PLATFORM_PROVISIONING_KEY`
 value plus a workspace code, tenant name, and first admin email, and creates
 the tenant plus its first `org_admin` user. The new admin then logs in
 normally at `/login` with the OTP flow (code `123456` in this UAT build).
+
+## Production safety checks
+
+On boot with `NODE_ENV=production` the API refuses to start without a real `JWT_SECRET`
+and logs loud errors for a missing `FIELD_ENCRYPTION_KEY` or the static OTP provider.
+`PLATFORM_PROVISIONING_KEY` has no default in production: unset means tenant provisioning is
+disabled. Swagger (`/api/docs`) and GraphQL introspection are off unless `ENABLE_API_DOCS=true`
+(GraphQL introspection stays off). Sign-in endpoints are rate limited per address and per account.
 
 ## Known limitations of this UAT build
 

@@ -45,7 +45,7 @@ export class ImportBatchController {
   /** "All upload" gap closure — parses the uploaded .xlsx into rows, then runs the exact same processRows() the JSON-body endpoint above uses. */
   @Post("upload")
   @HttpCode(200)
-  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_UPLOAD_BYTES } }))
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 20, parts: 25 } }))
   async upload(
     @Query("entityType") entityType: string,
     @Query("dryRun") dryRun: string | undefined,

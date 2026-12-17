@@ -64,12 +64,20 @@ export class EventService {
 
   async rsvp(eventId: string, dto: RsvpEventDto) {
     const { tenantId, employee } = await this.currentEmployee.resolve();
-    await this.findOrThrow(tenantId, eventId);
+    const event = await this.findOrThrow(tenantId, eventId);
+    if (event.status !== "Published") {
+      // A Draft event is not visible to staff, so treat it as nonexistent rather than confirming it exists.
+      throw new NotFoundAppError("OBJ-EXPERIENCE-EVENT", "Event not found.");
+    }
     return this.repository.upsertRsvp(tenantId, eventId, employee.id, dto.response);
   }
 
   async myRsvp(eventId: string) {
     const { tenantId, employee } = await this.currentEmployee.resolve();
+    const event = await this.findOrThrow(tenantId, eventId);
+    if (event.status !== "Published") {
+      throw new NotFoundAppError("OBJ-EXPERIENCE-EVENT", "Event not found.");
+    }
     return this.repository.findMyRsvp(tenantId, eventId, employee.id);
   }
 

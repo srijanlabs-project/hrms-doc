@@ -73,6 +73,19 @@ export class AppraisalRepository {
     return this.prisma.withTenant(tenantId, (tx) => tx.appraisal.update({ where: { id }, data }));
   }
 
+  /** Guarded status transition (fromStatus -> data.status); returns rows changed so a lost race can be reported as 409. */
+  async transition(
+    tenantId: string,
+    id: string,
+    fromStatus: string,
+    data: Parameters<AppraisalRepository["update"]>[2],
+  ): Promise<number> {
+    const result = await this.prisma.withTenant(tenantId, (tx) =>
+      tx.appraisal.updateMany({ where: { id, tenantId, status: fromStatus }, data }),
+    );
+    return result.count;
+  }
+
   /** Finalized appraisals not yet pulled into any calibration session — the pool CalibrationService.generateCases() draws from. */
   findEligibleForCalibration(
     tenantId: string,

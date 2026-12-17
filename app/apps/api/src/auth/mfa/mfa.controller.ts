@@ -3,6 +3,7 @@ import { RequestContextService } from "../../platform/context/request-context.se
 import { AuthenticationAppError } from "../../platform/errors/errors";
 import { AuthRepository } from "../auth.repository";
 import { ConfirmMfaEnrollmentDto } from "./dto/confirm-mfa-enrollment.dto";
+import { RevokeMfaFactorDto } from "./dto/revoke-mfa-factor.dto";
 import { MfaService } from "./mfa.service";
 
 /** MFA self-service (enrollment/verification/revocation) — HTTP only, no business logic. */
@@ -41,8 +42,8 @@ export class MfaController {
 
   @Delete("factors/:id")
   @HttpCode(200)
-  async revoke(@Param("id") id: string) {
-    const data = await this.service.revoke(id);
+  async revoke(@Param("id") id: string, @Body() dto: RevokeMfaFactorDto) {
+    const data = await this.service.revoke(id, dto.code);
     return { data };
   }
 

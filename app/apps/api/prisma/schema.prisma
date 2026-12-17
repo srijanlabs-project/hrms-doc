@@ -106,6 +106,7 @@ model Tenant {
   bankAccounts                   BankAccount[]
   bankAccountChangeRequests      BankAccountChangeRequest[]
   identityDocumentChangeRequests IdentityDocumentChangeRequest[]
+  sensitiveFieldChangeRequests   SensitiveFieldChangeRequest[]
   taxProfiles                    TaxProfile[]
   investmentDeclarations         InvestmentDeclaration[]
   priorEmploymentIncomes         PriorEmploymentIncome[]
@@ -190,6 +191,7 @@ model Tenant {
   surveys                        Survey[]
   surveyQuestions                SurveyQuestion[]
   surveyResponses                SurveyResponse[]
+  surveyRespondents              SurveyRespondent[]
   surveyAnswers                  SurveyAnswer[]
   recognitions                   Recognition[]
   cultureLibraryItems            CultureLibraryItem[]
@@ -566,6 +568,7 @@ model Employee {
   successionSuccessorFor         SuccessionSuccessor[]           @relation("SuccessionSuccessorEmployee")
   benefitEnrollments             BenefitEnrollment[]
   surveyResponses                SurveyResponse[]
+  surveyRespondents              SurveyRespondent[]
   recognitionsGiven              Recognition[]                   @relation("RecognitionFromEmployee")
   recognitionsReceived           Recognition[]                   @relation("RecognitionToEmployee")
   milestoneCelebrations          MilestoneCelebration[]
@@ -604,6 +607,7 @@ model Employee {
   identityDocumentChangeRequests IdentityDocumentChangeRequest[]
   bankAccounts                   BankAccount[]
   bankAccountChangeRequests      BankAccountChangeRequest[]
+  sensitiveFieldChangeRequests   SensitiveFieldChangeRequest[]
   taxProfile                     TaxProfile?
   investmentDeclarations         InvestmentDeclaration[]
   priorEmploymentIncomes         PriorEmploymentIncome[]
@@ -2863,6 +2867,10 @@ model LifeEvent {
   eventDate      DateTime @map("event_date") @db.Date
   windowClosesAt DateTime @map("window_closes_at") @db.Date
 
+  /// HR verification (e.g. marriage/birth certificate seen) — only a verified event opens an enrollment window.
+  verifiedAt       DateTime? @map("verified_at") @db.Timestamptz(6)
+  verifiedByUserId String?   @map("verified_by_user_id") @db.Uuid
+
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
@@ -4084,6 +4092,38 @@ model BankAccountChangeRequest {
   @@map("bank_account_change_requests")
 }
 
+/// Maker-checker staging for employee-initiated edits to fields that drive
+/// payroll/statutory outcomes: TaxProfile.panNumber / taxResidencyCountry and
+/// PersonalDetail.currentState (selects Professional Tax / LWF slabs). The
+/// proposed values sit here as JSON until a different HR user approves
+/// (violatesSegregationOfDuties) — HR editing directly bypasses this table.
+model SensitiveFieldChangeRequest {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  /// TaxProfile | PersonalDetail
+  target          String
+  proposedChanges Json   @map("proposed_changes")
+
+  requestedByUserId String @map("requested_by_user_id") @db.Uuid
+
+  /// Pending | Approved | Rejected
+  status          String    @default("Pending")
+  decidedByUserId String?   @map("decided_by_user_id") @db.Uuid
+  decidedAt       DateTime? @map("decided_at") @db.Timestamptz(6)
+  decisionNote    String?   @map("decision_note")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, employeeId])
+  @@map("sensitive_field_change_requests")
+}
+
 /// Wave 1 People Management deepening pass, docs/.../07-tax-information.md.
 /// One flat profile per employee. regimeElectedForFy makes taxRegime a real
 /// per-FY election (see below) rather than a bare preference field — no
@@ -5115,6 +5155,10 @@ model FormDefinition {
   name        String
   description String?
 
+  /// Draft | Published. A published form is the version consumers should render; its fields are frozen until it is unpublished.
+  status      String    @default("Draft")
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(6)
+
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -5271,6 +5315,9 @@ model MfaFactor {
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   verifiedAt DateTime? @map("verified_at") @db.Timestamptz(6)
   revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  /// TOTP time-step (unix seconds / 30) of the last code accepted for this factor — a code may not be accepted twice.
+  lastUsedTotpStep Int? @map("last_used_totp_step")
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
 
@@ -5559,7 +5606,7 @@ model RosterSwapRequest {
   requestedByEmployeeId String    @map("requested_by_employee_id") @db.Uuid
   counterpartEmployeeId String    @map("counterpart_employee_id") @db.Uuid
   reason                String?
-  /// Pending | Approved | Rejected | Withdrawn
+  /// AwaitingCounterpart | Pending | Approved | Rejected | Withdrawn
   status                String    @default("Pending")
   decisionNote          String?   @map("decision_note")
   decidedByUserId       String?   @map("decided_by_user_id") @db.Uuid
@@ -6038,6 +6085,7 @@ model Survey {
   tenant    Tenant           @relation(fields: [tenantId], references: [id])
   questions SurveyQuestion[]
   responses SurveyResponse[]
+  respondents SurveyRespondent[]
 
   @@index([tenantId])
   @@index([tenantId, status])
@@ -6070,17 +6118,38 @@ model SurveyResponse {
   id          String   @id @default(uuid()) @db.Uuid
   tenantId    String   @map("tenant_id") @db.Uuid
   surveyId    String   @map("survey_id") @db.Uuid
-  employeeId  String   @map("employee_id") @db.Uuid
+  /// NULL for responses to anonymous surveys: nothing links the answers to a person. "Has this person
+  /// responded" lives in SurveyRespondent instead.
+  employeeId  String?  @map("employee_id") @db.Uuid
+  /// Coarsened to the day for anonymous surveys so the timestamp cannot be correlated with access logs.
   submittedAt DateTime @default(now()) @map("submitted_at") @db.Timestamptz(6)
 
   tenant   Tenant         @relation(fields: [tenantId], references: [id])
   survey   Survey         @relation(fields: [surveyId], references: [id], onDelete: Cascade)
-  employee Employee       @relation(fields: [employeeId], references: [id])
+  employee Employee?      @relation(fields: [employeeId], references: [id])
   answers  SurveyAnswer[]
 
   @@unique([tenantId, surveyId, employeeId])
   @@index([tenantId])
   @@map("survey_responses")
+}
+
+/// "Has responded" marker, deliberately separate from the answers: one row per employee per survey enforces
+/// the single-submission rule without storing anything that links an anonymous survey's answers to a person.
+model SurveyRespondent {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  surveyId   String   @map("survey_id") @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  survey   Survey   @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@unique([tenantId, surveyId, employeeId])
+  @@index([tenantId])
+  @@map("survey_respondents")
 }
 
 model SurveyAnswer {
@@ -6538,6 +6607,9 @@ model Visitor {
 
   hostEmployeeId String   @map("host_employee_id") @db.Uuid
   scheduledAt    DateTime @map("scheduled_at") @db.Timestamptz(6)
+
+  /// Short gate-pass code the host shares with the visitor; reception can verify it at check-in.
+  passCode String? @map("pass_code")
 
   /// Requested | Approved | CheckedIn | CheckedOut | Cancelled | Expired
   status String @default("Requested")
@@ -8070,6 +8142,17 @@ model AttendancePunch {
   /// Face | Fingerprint | Card | Password (biometric source only)
   verifyMode String? @map("verify_mode")
 
+  /// Mobile-only context captured at punch time (all optional; older clients omit them).
+  deviceModel String? @map("device_model")
+  osVersion   String? @map("os_version")
+  /// Wi-Fi corroboration: BSSID/SSID the phone was connected to (never enforced, recorded for review).
+  wifiBssid   String? @map("wifi_bssid")
+  wifiSsid    String? @map("wifi_ssid")
+  /// Optional selfie (StoredFile id) when the tenant policy `attendance.selfie.required` is Optional/Required.
+  selfieFileId String? @map("selfie_file_id") @db.Uuid
+  /// Set for punches captured offline: when the phone says it happened. punchedAt is clamped to the server's rules.
+  offlineCapturedAt DateTime? @map("offline_captured_at") @db.Timestamptz(6)
+
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   tenant   Tenant    @relation(fields: [tenantId], references: [id])
@@ -8134,4 +8217,118 @@ model BiometricEvent {
   @@unique([deviceId, employeeNo, eventTime])
   @@index([tenantId, createdAt])
   @@map("biometric_events")
+}
+
+/// Mobile phase 2 (2026-12): employee-initiated corrections of a day's attendance
+/// ("missed punch"). Approved requests write/patch the AttendanceDay (source "Regularization").
+/// No Prisma relations on purpose (scalar ids + RLS) so these tables don't touch the Employee/Tenant models.
+model AttendanceRegularization {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  employeeId  String    @map("employee_id") @db.Uuid
+  date        DateTime  @db.Date
+  /// HH:mm (IST) — at least one of the two is required.
+  inTime      String?   @map("in_time")
+  outTime     String?   @map("out_time")
+  reason      String
+  /// Pending | Approved | Rejected | Cancelled
+  status      String    @default("Pending")
+  /// Manager at submission time (null = HR queue).
+  approverId  String?   @map("approver_id") @db.Uuid
+  decidedByUserId String? @map("decided_by_user_id") @db.Uuid
+  decidedAt   DateTime? @map("decided_at") @db.Timestamptz(6)
+  decisionNote String?  @map("decision_note")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([tenantId, employeeId])
+  @@index([tenantId, approverId, status])
+  @@map("attendance_regularizations")
+}
+
+/// Field visit / on-duty log: client + place, in/out with captured location.
+model FieldVisit {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  employeeId  String    @map("employee_id") @db.Uuid
+  clientName  String    @map("client_name")
+  place       String
+  notes       String?
+  checkInAt   DateTime  @map("check_in_at") @db.Timestamptz(6)
+  checkOutAt  DateTime? @map("check_out_at") @db.Timestamptz(6)
+  inLatitude  Float?    @map("in_latitude")
+  inLongitude Float?    @map("in_longitude")
+  inAccuracyMeters Float? @map("in_accuracy_meters")
+  outLatitude Float?    @map("out_latitude")
+  outLongitude Float?   @map("out_longitude")
+  mockLocation Boolean  @default(false) @map("mock_location")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([tenantId, employeeId, checkInAt])
+  @@index([tenantId, checkInAt])
+  @@map("field_visits")
+}
+
+/// Per-user notification category switches. Absent row = enabled. Critical categories ignore these.
+model NotificationPreference {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  category  String
+  enabled   Boolean  @default(true)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([tenantId, userId, category])
+  @@index([tenantId, userId])
+  @@map("notification_preferences")
+}
+
+/// Employee-initiated resignation. Approval does NOT separate the employee — HR still runs the
+/// separation (people/employees/:id/separate) with the agreed last day.
+model ResignationRequest {
+  id               String    @id @default(uuid()) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  employeeId       String    @map("employee_id") @db.Uuid
+  reason           String
+  proposedLastDay  DateTime  @map("proposed_last_day") @db.Date
+  noticePeriodDays Int       @map("notice_period_days")
+  /// Pending | Approved | Rejected | Withdrawn
+  status           String    @default("Pending")
+  approverId       String?   @map("approver_id") @db.Uuid
+  approvedLastDay  DateTime? @map("approved_last_day") @db.Date
+  decidedByUserId  String?   @map("decided_by_user_id") @db.Uuid
+  decidedAt        DateTime? @map("decided_at") @db.Timestamptz(6)
+  decisionNote     String?   @map("decision_note")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([tenantId, employeeId])
+  @@index([tenantId, approverId, status])
+  @@map("resignation_requests")
+}
+
+/// Employee asks for a new asset ("Request") or to hand one back ("Return"); manager/HR decides, HR fulfils.
+model AssetRequest {
+  id            String    @id @default(uuid()) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  employeeId    String    @map("employee_id") @db.Uuid
+  /// Request | Return
+  kind          String
+  category      String
+  description   String
+  justification String?
+  /// Return only: the AssetAssignment being handed back.
+  assignmentId  String?   @map("assignment_id") @db.Uuid
+  /// Pending | Approved | Rejected | Fulfilled | Cancelled
+  status        String    @default("Pending")
+  approverId    String?   @map("approver_id") @db.Uuid
+  decidedByUserId String? @map("decided_by_user_id") @db.Uuid
+  decidedAt     DateTime? @map("decided_at") @db.Timestamptz(6)
+  decisionNote  String?   @map("decision_note")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([tenantId, employeeId])
+  @@index([tenantId, approverId, status])
+  @@map("asset_requests")
 }

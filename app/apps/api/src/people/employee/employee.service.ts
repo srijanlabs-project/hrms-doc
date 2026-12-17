@@ -12,6 +12,7 @@ import { translateValidationErrors } from "../../platform/excel/friendly-validat
 import { AlumniService } from "../alumni/alumni.service";
 import { AuthRepository } from "../../auth/auth.repository";
 import { EmployeeCodeResolverService } from "./employee-code-resolver.service";
+import { assertNotOwnRecord } from "../../platform/security/segregation-of-duties";
 import { redactPersonalData, type Viewer } from "./employee-privacy";
 import { CreateEmployeeDto } from "./dto/create-employee.dto";
 import { EMPLOYEE_IMPORT_COLUMNS } from "./dto/employee-import.columns";
@@ -212,12 +213,15 @@ export class EmployeeService {
   async updateOrgAssignment(id: string, dto: UpdateOrgAssignmentDto) {
     const tenantId = this.requireTenantId();
     await this.get(id);
+    // HR cannot re-grade / re-position / re-classify themself — someone else must.
+    await assertNotOwnRecord(this.authRepository, this.requestContext.correlationId, tenantId, this.requestContext.userId!, id);
     return this.repository.updateOrgAssignment(tenantId, id, dto);
   }
 
   async separate(id: string, dto: SeparateEmployeeDto) {
     const tenantId = this.requireTenantId();
     const employee = await this.get(id);
+    await assertNotOwnRecord(this.authRepository, this.requestContext.correlationId, tenantId, this.requestContext.userId!, id);
     if (NOT_SEPARABLE_STATUSES.includes(employee.status)) {
       throw stateConflict(`Cannot mark this employee as separated from status "${employee.status}".`, employee.status);
     }

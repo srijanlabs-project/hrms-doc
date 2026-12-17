@@ -36,6 +36,14 @@ export class FeedRepository {
     );
   }
 
+  async findLikedPostIds(tenantId: string, employeeId: string, postIds: string[]): Promise<Set<string>> {
+    if (postIds.length === 0) return new Set();
+    const rows = await this.prisma.withTenant(tenantId, (tx) =>
+      tx.feedLike.findMany({ where: { tenantId, employeeId, postId: { in: postIds } }, select: { postId: true } }),
+    );
+    return new Set(rows.map((r) => r.postId));
+  }
+
   findPostById(tenantId: string, id: string): Promise<FeedPost | null> {
     return this.prisma.withTenant(tenantId, (tx) => tx.feedPost.findFirst({ where: { id, tenantId } }));
   }

@@ -1,12 +1,16 @@
 import { Injectable } from "@nestjs/common";
 import { AuthRepository } from "../../auth/auth.repository";
+import { assertFileUploadedByCaller } from "../../common/files/file-ownership";
 import { AuditService } from "../../platform/audit/audit.service";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { AppError } from "../../platform/errors/app-error";
 import { AuthenticationAppError, ForbiddenAppError, NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
 import { isValidPan } from "../../payroll/calc/pan-tan-validator";
+import { PrismaService } from "../../platform/prisma/prisma.service";
 import { violatesSegregationOfDuties } from "../../platform/security/segregation-of-duties";
 import { EmployeeRepository } from "../employee/employee.repository";
+import { differsFromCurrent, pickAllowedFields } from "../sensitive-change/sensitive-change.service";
+import { SensitiveChangeService } from "../sensitive-change/sensitive-change.service";
 import type { CreateBankAccountChangeRequestDto } from "./dto/create-bank-account-change-request.dto";
 import type { CreateBankAccountDto } from "./dto/create-bank-account.dto";
 import type { CreateIdentityDocumentChangeRequestDto } from "./dto/create-identity-document-change-request.dto";
@@ -55,6 +59,8 @@ export class IdentityFinanceService {
     private readonly authRepository: AuthRepository,
     private readonly requestContext: RequestContextService,
     private readonly auditService: AuditService,
+    private readonly sensitiveChanges: SensitiveChangeService,
+    private readonly prisma: PrismaService,
   ) {}
 
   async getAll(employeeId: string) {
@@ -119,6 +125,7 @@ export class IdentityFinanceService {
    */
   async addIdentityDocument(employeeId: string, dto: CreateIdentityDocumentDto) {
     const tenantId = await this.assertSelfOrAdmin(employeeId);
+    await this.assertFileAttachable(tenantId, dto.fileId, "fileId");
     const document = await this.repository.createIdentityDocument(tenantId, employeeId, dto);
     if (this.isHr()) return document;
     const { userId } = this.requireAuthenticated();
@@ -177,8 +184,28 @@ export class IdentityFinanceService {
       }
       input.regimeElectedForFy = fy;
     }
-    const saved = await this.repository.upsertTaxProfile(tenantId, employeeId, input);
-    return this.maskTaxProfile(saved);
+
+    // PAN and tax-residency country feed TDS / Form 16: an employee's edit is staged for HR approval instead of being applied; HR edits directly.
+    let pending: Awaited<ReturnType<SensitiveChangeService["stage"]>> | undefined;
+    if (!this.isHr()) {
+      const existing = await this.repository.findTaxProfile(tenantId, employeeId);
+      const proposed = pickAllowedFields("TaxProfile", input as Record<string, unknown>);
+      const changed: Record<string, string> = {};
+      if (differsFromCurrent(proposed.panNumber, existing?.panNumber)) changed.panNumber = proposed.panNumber!;
+      if (differsFromCurrent(proposed.taxResidencyCountry, existing?.taxResidencyCountry)) changed.taxResidencyCountry = proposed.taxResidencyCountry!;
+      delete input.panNumber;
+      delete input.taxResidencyCountry;
+      if (Object.keys(changed).length > 0) {
+        pending = await this.sensitiveChanges.stage(tenantId, employeeId, this.requireAuthenticated().userId, "TaxProfile", changed);
+      }
+    }
+
+    const hasDirectFields = Object.values(input).some((v) => v !== undefined);
+    const saved = hasDirectFields
+      ? await this.repository.upsertTaxProfile(tenantId, employeeId, input)
+      : await this.repository.findTaxProfile(tenantId, employeeId);
+    const masked = saved ? this.maskTaxProfile(saved) : saved;
+    return pending ? { ...(masked ?? {}), pendingApproval: true, changeRequest: pending } : masked;
   }
 
   async listInvestmentDeclarations(employeeId: string) {
@@ -188,6 +215,7 @@ export class IdentityFinanceService {
 
   async upsertInvestmentDeclaration(employeeId: string, dto: UpsertInvestmentDeclarationDto) {
     const tenantId = await this.assertSelfOrAdmin(employeeId);
+    await this.assertFileAttachable(tenantId, dto.proofFileId, "proofFileId");
     return this.repository.upsertInvestmentDeclaration(tenantId, employeeId, dto);
   }
 
@@ -245,6 +273,11 @@ export class IdentityFinanceService {
   async requestIdentityDocumentChange(employeeId: string, dto: CreateIdentityDocumentChangeRequestDto) {
     const tenantId = await this.assertSelfOrAdmin(employeeId);
     const { userId } = this.requestContext.store ?? {};
+    // The document must be one of THIS employee's — otherwise a request against someone else's document id would overwrite their number on approval.
+    const document = await this.repository.findIdentityDocumentById(tenantId, dto.identityDocumentId);
+    if (!document || document.employeeId !== employeeId) {
+      throw new NotFoundAppError("OBJ-IDENTITY-DOCUMENT", "Identity document not found.");
+    }
     return this.repository.createIdentityDocumentChangeRequest(tenantId, employeeId, dto.identityDocumentId, userId!, dto.documentNumber);
   }
 
@@ -283,6 +316,13 @@ export class IdentityFinanceService {
       decidedByUserId: userId!,
       decisionNote: dto.note,
     });
+  }
+
+  /** A client-supplied file id may only be bound if the caller uploaded it (HR exempt). */
+  private async assertFileAttachable(tenantId: string, fileId: string | undefined, field: string): Promise<void> {
+    if (!fileId) return;
+    const { userId } = this.requireAuthenticated();
+    await assertFileUploadedByCaller(this.prisma, { tenantId, userId, fileId, field });
   }
 
   private requireAuthenticated(): { tenantId: string; userId: string } {

@@ -1,9 +1,19 @@
 import { Injectable } from "@nestjs/common";
 import ExcelJS from "exceljs";
+import { ValidationAppError } from "../errors/errors";
+import { precheckXlsxZip } from "./zip-precheck";
 import type { ColumnDef, TemplateSheetDef } from "./excel-template.types";
 
 const REQUIRED_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFCE8B2" } };
 const DATA_VALIDATION_ROW_COUNT = 500;
+export const MAX_IMPORT_DATA_ROWS = 5000;
+export const MAX_IMPORT_COLUMNS = 100;
+/** Hard ceiling on physical rows scanned (blank formatted rows count) — beyond this the sheet is rejected outright. */
+const MAX_SCANNED_ROWS = 20_000;
+
+function rejectUpload(message: string): never {
+  throw new ValidationAppError([{ field: "file", code: "INVALID_WORKBOOK", message }]);
+}
 
 /**
  * Shared xlsx template-generation + parsing engine, used by every bulk-import
@@ -84,8 +94,15 @@ export class ExcelService {
     sheets: TemplateSheetDef[],
     matchFirstSheetRegardlessOfName = false,
   ): Promise<Record<string, Record<string, unknown>[]>> {
+    const precheck = precheckXlsxZip(buffer);
+    if (!precheck.ok) rejectUpload(precheck.message);
+
     const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(buffer);
+    try {
+      await workbook.xlsx.load(buffer);
+    } catch {
+      rejectUpload("The Excel file could not be read. Make sure it is a valid .xlsx workbook.");
+    }
 
     const result: Record<string, Record<string, unknown>[]> = {};
     for (let i = 0; i < sheets.length; i++) {
@@ -100,6 +117,9 @@ export class ExcelService {
   }
 
   private parseWorksheet(worksheet: ExcelJS.Worksheet, columns: ColumnDef[]): Record<string, unknown>[] {
+    if (worksheet.columnCount > MAX_IMPORT_COLUMNS) {
+      rejectUpload(`The sheet "${worksheet.name}" has more than ${MAX_IMPORT_COLUMNS} columns. Use the downloaded template.`);
+    }
     const headerRow = worksheet.getRow(1);
     const columnIndexByKey = new Map<string, number>();
     headerRow.eachCell((cell, colNumber) => {
@@ -115,6 +135,9 @@ export class ExcelService {
 
     const rows: Record<string, unknown>[] = [];
     const lastRow = Math.max(worksheet.rowCount, worksheet.actualRowCount);
+    if (lastRow > MAX_SCANNED_ROWS) {
+      rejectUpload(`The sheet "${worksheet.name}" is too large. Import at most ${MAX_IMPORT_DATA_ROWS} rows per file.`);
+    }
     for (let rowNumber = 2; rowNumber <= lastRow; rowNumber++) {
       const excelRow = worksheet.getRow(rowNumber);
       const row: Record<string, unknown> = {};
@@ -132,6 +155,9 @@ export class ExcelService {
       }
 
       if (hasAnyValue) {
+        if (rows.length >= MAX_IMPORT_DATA_ROWS) {
+          rejectUpload(`The sheet "${worksheet.name}" has more than ${MAX_IMPORT_DATA_ROWS} rows. Split it into smaller files.`);
+        }
         rows.push(row);
       }
     }

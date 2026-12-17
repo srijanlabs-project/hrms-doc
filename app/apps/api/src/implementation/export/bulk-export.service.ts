@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { csvEscape } from "../../platform/csv/csv-escape";
 import { LegalEntityService } from "../../org/legal-entity/legal-entity.service";
 import { DepartmentRepository } from "../../org/department/department.repository";
 import { LeavePolicyService } from "../../leave/policy/leave-policy.service";
@@ -6,11 +7,6 @@ import { EmployeeRepository } from "../../people/employee/employee.repository";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { AuthenticationAppError, ValidationAppError } from "../../platform/errors/errors";
 import { EXPORTABLE_ENTITY_TYPES, EXPORT_FIELDS, type ExportableEntityType } from "./export-field-registry";
-
-function csvEscape(value: unknown): string {
-  const str = value === null || value === undefined ? "" : String(value);
-  return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
-}
 
 /**
  * W0·E31 Implementation and Migration — bulk export, the read-side

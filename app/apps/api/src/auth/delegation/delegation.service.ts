@@ -3,6 +3,7 @@ import { AuthRepository } from "../auth.repository";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { AuthenticationAppError, ForbiddenAppError, NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
 import { CreateDelegationDto } from "./dto/create-delegation.dto";
+import { validateDelegationWindow } from "./delegation-window";
 import { DelegationRepository } from "./delegation.repository";
 
 /**
@@ -29,12 +30,21 @@ export class DelegationService {
         { field: "delegateUserId", code: "SELF_DELEGATION", message: "You cannot delegate to yourself." },
       ]);
     }
-    if (new Date(dto.endDate) < new Date(dto.startDate)) {
-      throw new ValidationAppError([{ field: "endDate", code: "BEFORE_START", message: "endDate must be on or after startDate." }]);
+    const windowErrors = validateDelegationWindow(new Date(dto.startDate), new Date(dto.endDate));
+    if (windowErrors.length > 0) {
+      throw new ValidationAppError(windowErrors);
     }
     const delegate = await this.authRepository.findUserById(tenantId, dto.delegateUserId);
     if (!delegate) {
       throw new ValidationAppError([{ field: "delegateUserId", code: "NOT_FOUND", message: "That user was not found." }]);
+    }
+    // The delegate must be a live account whose employee (if any) has not left — a suspended, locked or
+    // separated person must not be handed approval authority.
+    const employeeStatus = delegate.employeeId ? await this.authRepository.findEmployeeStatusForUser(tenantId, delegate.id) : null;
+    if (delegate.status !== "Active" || (employeeStatus !== null && ["Separated", "Archived"].includes(employeeStatus))) {
+      throw new ValidationAppError([
+        { field: "delegateUserId", code: "DELEGATE_NOT_ACTIVE", message: "The delegate must be an active user." },
+      ]);
     }
     return this.repository.create(tenantId, userId, userId, dto);
   }

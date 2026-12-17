@@ -35,7 +35,11 @@ export class BackgroundService {
 
   async setSkillTarget(employeeId: string, skillId: string, dto: SetSkillTargetDto) {
     const tenantId = await this.assertSelfOrAdmin(employeeId);
-    return this.repository.setSkillTarget(tenantId, skillId, dto.targetProficiencyLevel);
+    const skill = await this.repository.setSkillTarget(tenantId, employeeId, skillId, dto.targetProficiencyLevel);
+    if (!skill) {
+      throw new NotFoundAppError("OBJ-SKILL", "Skill not found.");
+    }
+    return skill;
   }
 
   async addSkill(employeeId: string, dto: CreateSkillDto) {

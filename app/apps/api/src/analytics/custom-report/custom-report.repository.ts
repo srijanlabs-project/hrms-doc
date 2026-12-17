@@ -48,7 +48,7 @@ export class CustomReportRepository {
     tenantId: string,
     entityType: ReportableEntityType,
     selectedFields: string[],
-    filters: Record<string, string | number | boolean>,
+    filters: Record<string, string | number | boolean | null>,
   ): Promise<Record<string, unknown>[]> {
     const select: Record<string, boolean> = {};
     for (const field of selectedFields) {

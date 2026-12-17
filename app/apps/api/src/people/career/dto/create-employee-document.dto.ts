@@ -1,4 +1,4 @@
-import { IsIn, IsOptional, IsString, Length } from "class-validator";
+import { IsIn, IsOptional, IsString, IsUUID, Length } from "class-validator";
 
 const DOCUMENT_TYPES = ["OfferLetter", "Payslip", "Certificate", "IdProof", "Contract", "Other"] as const;
 
@@ -15,6 +15,6 @@ export class CreateEmployeeDocumentDto {
   referenceUrl?: string;
 
   @IsOptional()
-  @IsString()
+  @IsUUID()
   fileId?: string;
 }

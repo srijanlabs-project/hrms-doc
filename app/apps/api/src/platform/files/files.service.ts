@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { RequestContextService } from "../context/request-context.service";
-import { AuthenticationAppError, NotFoundAppError } from "../errors/errors";
+import { AuthenticationAppError, NotFoundAppError, ValidationAppError } from "../errors/errors";
+import { checkUpload } from "./file-policy";
 import { FileAccessService } from "./file-access.service";
 import { FileStorageService } from "./file-storage.service";
 import { StoredFileRepository } from "./stored-file.repository";
@@ -29,11 +30,16 @@ export class FilesService {
 
   async upload(file: UploadableFile) {
     const { tenantId, userId } = this.requireAuthenticated();
-    const storageKey = await this.storage.save(tenantId, file.buffer, file.originalname);
+    const check = checkUpload(file.mimetype, file.buffer);
+    if (!check.ok) {
+      throw new ValidationAppError([{ field: "file", code: "FILE_TYPE_NOT_ALLOWED", message: check.message }]);
+    }
+    const originalName = (file.originalname ?? "file").replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 200) || "file";
+    const storageKey = await this.storage.save(tenantId, file.buffer, originalName);
     return this.repository.create(tenantId, {
-      originalName: file.originalname,
-      mimeType: file.mimetype,
-      sizeBytes: file.size,
+      originalName,
+      mimeType: check.mimeType,
+      sizeBytes: file.buffer.length,
       storageKey,
       uploadedByUserId: userId,
     });

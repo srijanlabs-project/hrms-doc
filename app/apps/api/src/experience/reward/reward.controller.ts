@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { CreateRewardItemDto } from "./dto/create-reward-item.dto";
 import { DecideRedemptionDto } from "./dto/decide-redemption.dto";
@@ -40,7 +41,7 @@ export class RewardController {
 
   @Post("redemptions/:rewardItemId")
   @HttpCode(201)
-  async redeem(@Param("rewardItemId") rewardItemId: string) {
+  async redeem(@Param("rewardItemId", new StrictUuidPipe({ field: "rewardItemId" })) rewardItemId: string) {
     const data = await this.service.redeem(rewardItemId);
     return { data };
   }
@@ -61,7 +62,7 @@ export class RewardController {
   @Roles(...ADMIN_ROLES)
   @Post("redemptions/:id/fulfill")
   @HttpCode(200)
-  async fulfill(@Param("id") id: string, @Body() dto: DecideRedemptionDto) {
+  async fulfill(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: DecideRedemptionDto) {
     const data = await this.service.fulfill(id, dto.decisionNote);
     return { data };
   }
@@ -69,7 +70,7 @@ export class RewardController {
   @Roles(...ADMIN_ROLES)
   @Post("redemptions/:id/cancel")
   @HttpCode(200)
-  async cancel(@Param("id") id: string, @Body() dto: DecideRedemptionDto) {
+  async cancel(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: DecideRedemptionDto) {
     const data = await this.service.cancel(id, dto.decisionNote);
     return { data };
   }

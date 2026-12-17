@@ -62,9 +62,11 @@ export class OvertimeRepository {
       decisionNote?: string;
       decidedByUserId: string;
     },
-  ): Promise<void> {
-    await this.prisma.withTenant(tenantId, (tx) =>
-      tx.overtimeRequest.updateMany({ where: { id, tenantId }, data: { ...data, decidedAt: new Date() } }),
+  ): Promise<number> {
+    // Guarded Pending -> decided transition; 0 rows = another decision already won (no side effects may run).
+    const result = await this.prisma.withTenant(tenantId, (tx) =>
+      tx.overtimeRequest.updateMany({ where: { id, tenantId, status: "Pending" }, data: { ...data, decidedAt: new Date() } }),
     );
+    return result.count;
   }
 }

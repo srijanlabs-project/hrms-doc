@@ -5,6 +5,7 @@ import { EmployeeRepository } from "../../people/employee/employee.repository";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { AppError } from "../../platform/errors/app-error";
 import { AuthenticationAppError, ForbiddenAppError, NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
+import { violatesSegregationOfDuties } from "../../platform/security/segregation-of-duties";
 import { ShiftService } from "../shift/shift.service";
 import type { RequestSwapDto } from "./dto/request-swap.dto";
 import type { UpsertRosterEntryDto } from "./dto/upsert-roster-entry.dto";
@@ -126,12 +127,31 @@ export class RosterService {
         { field: "counterpartEmployeeId", code: "NOT_FOUND", message: "Counterpart employee not found." },
       ]);
     }
+    if (await this.repository.findOpenSwapForEntry(tenantId, rosterEntryId)) {
+      throw stateConflict("This roster entry already has an open swap request.");
+    }
+    // The counterpart cannot take a shift on a day they already work one — fail fast with 422, not a unique-key 500 at approval.
+    if (await this.repository.findEntryForEmployeeOnDate(tenantId, dto.counterpartEmployeeId, entry.date)) {
+      throw new ValidationAppError([
+        { field: "counterpartEmployeeId", code: "COUNTERPART_HAS_ENTRY", message: "The counterpart already has a roster entry on that date." },
+      ]);
+    }
     return this.repository.createSwapRequest(tenantId, {
       rosterEntryId,
       requestedByEmployeeId: employee.id,
       counterpartEmployeeId: dto.counterpartEmployeeId,
       reason: dto.reason,
     });
+  }
+
+  /** Counterpart's accept/decline of a proposed swap. Accepting hands it to the requester's manager for approval. */
+  async respondToSwap(id: string, accept: boolean) {
+    const { tenantId, employee } = await this.currentEmployee.resolve();
+    const count = await this.repository.respondToSwap(tenantId, id, employee.id, accept);
+    if (count === 0) {
+      throw new NotFoundAppError("OBJ-ROSTER-SWAP", "Swap request not found, not addressed to you, or no longer awaiting your response.");
+    }
+    return this.repository.findSwapById(tenantId, id);
   }
 
   async listMySwaps() {
@@ -151,21 +171,43 @@ export class RosterService {
     if (!swap) {
       throw new NotFoundAppError("OBJ-ROSTER-SWAP", "Swap request not found.");
     }
+    if (swap.status === "AwaitingCounterpart") {
+      throw stateConflict("The counterpart has not accepted this swap yet.");
+    }
     if (swap.status !== "Pending") {
       throw stateConflict(`This swap request is already ${swap.status.toLowerCase()}.`);
     }
 
     const requester = await this.employeeRepository.findById(tenantId, swap.requestedByEmployeeId);
     const user = await this.authRepository.findUserById(tenantId, userId);
+    // Segregation of duties: neither party to the swap may decide it, regardless of role (no admin override).
+    if (
+      violatesSegregationOfDuties(swap.requestedByEmployeeId, user?.employeeId) ||
+      violatesSegregationOfDuties(swap.counterpartEmployeeId, user?.employeeId)
+    ) {
+      throw new ForbiddenAppError(this.requestContext.correlationId);
+    }
     const isAssignedApprover = !!requester?.managerId && !!user?.employeeId && user.employeeId === requester.managerId;
     const isAdminOverride = !!user?.roles.some((role) => role === "org_admin" || role === "hr_ops");
     if (!isAssignedApprover && !isAdminOverride) {
       throw new ForbiddenAppError(this.requestContext.correlationId);
     }
 
-    await this.repository.decideSwap(tenantId, id, { status: decision, decisionNote: note, decidedByUserId: userId });
     if (decision === "Approved") {
-      await this.repository.reassignEntry(tenantId, swap.rosterEntryId, swap.counterpartEmployeeId);
+      const outcome = await this.repository.approveSwapAndReassign(tenantId, swap, { decisionNote: note, decidedByUserId: userId });
+      if (outcome === "lost") {
+        throw stateConflict("This swap request was already decided or withdrawn.");
+      }
+      if (outcome === "collision") {
+        throw new ValidationAppError([
+          { field: "counterpartEmployeeId", code: "COUNTERPART_HAS_ENTRY", message: "The counterpart already has a roster entry on that date, or the entry has changed hands." },
+        ]);
+      }
+    } else {
+      const won = await this.repository.decideSwap(tenantId, id, { status: "Rejected", decisionNote: note, decidedByUserId: userId });
+      if (won !== 1) {
+        throw stateConflict("This swap request was already decided or withdrawn.");
+      }
     }
     return this.repository.findSwapById(tenantId, id);
   }

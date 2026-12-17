@@ -23,6 +23,32 @@ export class BookingRepository {
     );
   }
 
+  /**
+   * Capacity check + duplicate check + insert in one transaction, serialised per (resource, date) by a
+   * transaction-scoped advisory lock, so parallel requests cannot both pass the capacity check and overbook.
+   * Also enforces one Confirmed booking per employee per resource per day.
+   */
+  createWithinCapacity(
+    tenantId: string,
+    data: { resourceId: string; employeeId: string; bookingDate: Date; notes?: string; capacity: number },
+  ): Promise<{ ok: true; booking: BookingWithDetail } | { ok: false; reason: "FULL" | "DUPLICATE" }> {
+    const { capacity, ...row } = data;
+    return this.prisma.withTenant(tenantId, async (tx) => {
+      const lockKey = `booking:${row.resourceId}:${row.bookingDate.toISOString().slice(0, 10)}`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
+      const mine = await tx.workplaceBooking.count({
+        where: { tenantId, resourceId: row.resourceId, employeeId: row.employeeId, bookingDate: row.bookingDate, status: "Confirmed" },
+      });
+      if (mine > 0) return { ok: false as const, reason: "DUPLICATE" as const };
+      const taken = await tx.workplaceBooking.count({
+        where: { tenantId, resourceId: row.resourceId, bookingDate: row.bookingDate, status: "Confirmed" },
+      });
+      if (taken >= capacity) return { ok: false as const, reason: "FULL" as const };
+      const booking = await tx.workplaceBooking.create({ data: { ...row, tenantId }, include: includeDetail });
+      return { ok: true as const, booking };
+    });
+  }
+
   findById(tenantId: string, id: string): Promise<BookingWithDetail | null> {
     return this.prisma.withTenant(tenantId, (tx) =>
       tx.workplaceBooking.findFirst({ where: { id, tenantId }, include: includeDetail }),

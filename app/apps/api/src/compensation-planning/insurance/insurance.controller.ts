@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put } from "@nestjs/common";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { CreateInsuranceClaimDto } from "./dto/create-insurance-claim.dto";
 import { CreateInsurancePolicyDto } from "./dto/create-insurance-policy.dto";
@@ -26,13 +27,23 @@ export class InsuranceController {
   @Post("policies/:policyId/enrollments/:employeeId")
   @HttpCode(201)
   @Roles("org_admin", "hr_ops")
-  async enroll(@Param("policyId") policyId: string, @Param("employeeId") employeeId: string) {
+  async enroll(@Param("policyId", new StrictUuidPipe({ field: "policyId" })) policyId: string, @Param("employeeId", new StrictUuidPipe({ field: "employeeId" })) employeeId: string) {
     return { data: await this.service.enroll(policyId, employeeId) };
+  }
+
+  @Post("policies/:policyId/enrollments/:employeeId/not-covered")
+  @HttpCode(200)
+  @Roles("org_admin", "hr_ops")
+  async markNotCovered(
+    @Param("policyId", new StrictUuidPipe({ field: "policyId" })) policyId: string,
+    @Param("employeeId", new StrictUuidPipe({ field: "employeeId" })) employeeId: string,
+  ) {
+    return { data: await this.service.markNotCovered(policyId, employeeId) };
   }
 
   @Get("policies/:policyId/enrollments")
   @Roles("org_admin", "hr_ops")
-  async listEnrollmentsForPolicy(@Param("policyId") policyId: string) {
+  async listEnrollmentsForPolicy(@Param("policyId", new StrictUuidPipe({ field: "policyId" })) policyId: string) {
     return { data: await this.service.listEnrollmentsForPolicy(policyId) };
   }
 
@@ -43,7 +54,7 @@ export class InsuranceController {
 
   @Post("enrollments/:id/e-card")
   @HttpCode(201)
-  async generateECard(@Param("id") id: string) {
+  async generateECard(@Param("id", new StrictUuidPipe()) id: string) {
     return { data: await this.service.generateECard(id) };
   }
 
@@ -67,7 +78,7 @@ export class InsuranceController {
   @Put("claims/:id")
   @HttpCode(200)
   @Roles("org_admin", "hr_ops")
-  async updateClaimStatus(@Param("id") id: string, @Body() dto: UpdateInsuranceClaimDto) {
+  async updateClaimStatus(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: UpdateInsuranceClaimDto) {
     return { data: await this.service.updateClaimStatus(id, dto) };
   }
 }

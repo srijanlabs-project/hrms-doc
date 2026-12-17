@@ -1,3 +1,4 @@
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { CreateSurveyDto } from "./dto/create-survey.dto";
@@ -33,7 +34,7 @@ export class SurveyController {
   @Roles("org_admin", "hr_ops")
   @Post(":id/publish")
   @HttpCode(200)
-  async publish(@Param("id") id: string) {
+  async publish(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.publish(id);
     return { data };
   }
@@ -41,21 +42,21 @@ export class SurveyController {
   @Roles("org_admin", "hr_ops")
   @Post(":id/close")
   @HttpCode(200)
-  async close(@Param("id") id: string) {
+  async close(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.close(id);
     return { data };
   }
 
   @Post(":id/responses")
   @HttpCode(201)
-  async respond(@Param("id") id: string, @Body() dto: SubmitSurveyResponseDto) {
+  async respond(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: SubmitSurveyResponseDto) {
     const data = await this.service.respond(id, dto);
     return { data };
   }
 
   @Roles("org_admin", "hr_ops")
   @Get(":id/results")
-  async getResults(@Param("id") id: string) {
+  async getResults(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.getResults(id);
     return { data };
   }

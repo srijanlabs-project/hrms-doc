@@ -5,6 +5,11 @@ import { NotFoundAppError } from "../../platform/errors/errors";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { AuditService } from "../../platform/audit/audit.service";
 import { AccessReviewRepository } from "./access-review.repository";
+import {
+  assertNotLastOrgAdmin,
+  holdsPrivilegedRole,
+  roleGovernanceError,
+} from "../../people/user-access/role-policy";
 
 function stateConflict(message: string) {
   return new AppError({
@@ -76,6 +81,19 @@ export class AccessReviewService {
 
   async revokeItem(itemId: string, notes?: string) {
     const item = await this.findPendingItemOrThrow(itemId);
+    // Revoking suspends the account, so it carries the same governance as removing roles: never yourself, admin-tier targets only by an org_admin, never the last org_admin.
+    if (item.userId === this.requestContext.userId) {
+      throw roleGovernanceError("You cannot revoke your own access.");
+    }
+    const target = await this.authRepository.findUserById(this.tenantId, item.userId);
+    if (target && holdsPrivilegedRole(target.roles)) {
+      if (!this.requestContext.roles.includes("org_admin")) {
+        throw roleGovernanceError("Only an org admin can revoke access for an admin-level user (org_admin, hr_ops).");
+      }
+      if (target.roles.includes("org_admin") && target.status === "Active") {
+        assertNotLastOrgAdmin(await this.repository.countOtherActiveOrgAdmins(this.tenantId, item.userId));
+      }
+    }
     const decided = await this.repository.decideItem(this.tenantId, item.id, "Revoked", this.requestContext.userId!, notes);
 
     await this.repository.suspendUser(this.tenantId, item.userId);

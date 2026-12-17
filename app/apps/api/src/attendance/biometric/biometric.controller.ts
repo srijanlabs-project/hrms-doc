@@ -53,7 +53,7 @@ export class BiometricIngestController {
 
   @Post(":tenantCode/:deviceId")
   @HttpCode(200)
-  @UseInterceptors(AnyFilesInterceptor())
+  @UseInterceptors(AnyFilesInterceptor({ limits: { fileSize: 1_000_000, files: 2, fields: 50, parts: 60 } }))
   async ingest(
     @Param("tenantCode") tenantCode: string,
     @Param("deviceId") deviceId: string,

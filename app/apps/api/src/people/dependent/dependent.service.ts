@@ -39,7 +39,11 @@ export class DependentService {
 
   async remove(employeeId: string, id: string) {
     const tenantId = await this.assertSelfOrAdmin(employeeId);
-    return this.repository.delete(tenantId, id);
+    const removed = await this.repository.delete(tenantId, employeeId, id);
+    if (removed === 0) {
+      throw new NotFoundAppError("OBJ-DEPENDENT", "Dependent not found.");
+    }
+    return { id };
   }
 
   private async assertSelfOrAdmin(employeeId: string): Promise<string> {

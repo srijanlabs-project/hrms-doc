@@ -25,7 +25,8 @@ export class ProvisioningService {
       tx.user.create({
         data: {
           tenantId: tenant.id,
-          email: dto.adminEmail,
+          // Login lowercases the lookup, so a mixed-case address would never be able to sign in.
+          email: dto.adminEmail.trim().toLowerCase(),
           roles: ["org_admin"],
         },
       }),

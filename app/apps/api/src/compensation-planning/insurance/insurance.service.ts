@@ -1,14 +1,16 @@
 import { Injectable } from "@nestjs/common";
 import { CurrentEmployeeService } from "../../people/current-employee.service";
+import { EmployeeRepository } from "../../people/employee/employee.repository";
 import { DependentRepository } from "../../people/dependent/dependent.repository";
 import { DocumentGenerationService } from "../../platform/document-generation/document-generation.service";
 import { DocumentTemplateRepository } from "../../platform/document-generation/document-template.repository";
 import { RequestContextService } from "../../platform/context/request-context.service";
-import { AuthenticationAppError, NotFoundAppError } from "../../platform/errors/errors";
+import { AuthenticationAppError, NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
 import type { CreateInsuranceClaimDto } from "./dto/create-insurance-claim.dto";
 import type { CreateInsurancePolicyDto } from "./dto/create-insurance-policy.dto";
 import type { UpdateInsuranceClaimDto } from "./dto/update-insurance-claim.dto";
 import { InsuranceRepository } from "./insurance.repository";
+import { TpaProviderRepository } from "./tpa-provider.repository";
 
 const ECARD_TEMPLATE_NAME = "Insurance E-Card";
 const ECARD_BODY = `EMPLOYEE HEALTH / INSURANCE CARD
@@ -40,6 +42,8 @@ export class InsuranceService {
     private readonly documentGeneration: DocumentGenerationService,
     private readonly currentEmployee: CurrentEmployeeService,
     private readonly requestContext: RequestContextService,
+    private readonly tpaRepository: TpaProviderRepository,
+    private readonly employeeRepository: EmployeeRepository,
   ) {}
 
   async createPolicy(dto: CreateInsurancePolicyDto) {
@@ -65,7 +69,19 @@ export class InsuranceService {
     if (!policy) {
       throw new NotFoundAppError("OBJ-INSURANCE-POLICY", "Insurance policy not found.");
     }
+    await this.assertEmployeeInTenant(tenantId, employeeId);
     return this.repository.createEnrollment(tenantId, policyId, employeeId);
+  }
+
+  /** HR flags an employee as NOT covered by this policy; claims against it are then rejected. */
+  async markNotCovered(policyId: string, employeeId: string) {
+    const { tenantId } = this.requireAuthenticated();
+    const policy = await this.repository.findPolicyById(tenantId, policyId);
+    if (!policy) {
+      throw new NotFoundAppError("OBJ-INSURANCE-POLICY", "Insurance policy not found.");
+    }
+    await this.assertEmployeeInTenant(tenantId, employeeId);
+    return this.repository.setCoverage(tenantId, policyId, employeeId, "OptedOut");
   }
 
   async listEnrollmentsForPolicy(policyId: string) {
@@ -83,6 +99,22 @@ export class InsuranceService {
     const policy = await this.repository.findPolicyById(tenantId, dto.policyId);
     if (!policy) {
       throw new NotFoundAppError("OBJ-INSURANCE-POLICY", "Insurance policy not found.");
+    }
+    if (policy.sumInsured != null && dto.claimAmount > policy.sumInsured) {
+      throw new ValidationAppError([
+        { field: "claimAmount", code: "EXCEEDS_SUM_INSURED", message: `claimAmount cannot exceed the policy's sum insured (${policy.sumInsured}).` },
+      ]);
+    }
+    // Product decision: HR records coverage; claims are filed separately. The only coverage rule enforced
+    // here is that an explicit "not covered" flag (OptedOut) set by HR blocks the claim.
+    const enrollment = await this.repository.findEnrollment(tenantId, dto.policyId, employee.id);
+    if (enrollment && enrollment.status !== "Active") {
+      throw new ValidationAppError([
+        { field: "policyId", code: "NOT_COVERED", message: "You are not covered under this policy. Contact HR." },
+      ]);
+    }
+    if (dto.tpaId && !(await this.tpaRepository.findById(tenantId, dto.tpaId))) {
+      throw new ValidationAppError([{ field: "tpaId", code: "NOT_FOUND", message: "TPA provider not found." }]);
     }
     return this.repository.createClaim(tenantId, employee.id, {
       policyId: dto.policyId,
@@ -109,6 +141,11 @@ export class InsuranceService {
     const claim = await this.repository.findClaimById(tenantId, id);
     if (!claim) {
       throw new NotFoundAppError("OBJ-INSURANCE-CLAIM", "Insurance claim not found.");
+    }
+    if (dto.settledAmount != null && dto.settledAmount > claim.claimAmount) {
+      throw new ValidationAppError([
+        { field: "settledAmount", code: "EXCEEDS_CLAIM", message: "settledAmount cannot exceed the claimed amount." },
+      ]);
     }
     return this.repository.updateClaimStatus(tenantId, id, { status: dto.status, settledAmount: dto.settledAmount });
   }
@@ -142,6 +179,12 @@ export class InsuranceService {
       category: "Other",
       bodyTemplate: ECARD_BODY,
     });
+  }
+
+  private async assertEmployeeInTenant(tenantId: string, employeeId: string): Promise<void> {
+    if (!(await this.employeeRepository.findById(tenantId, employeeId))) {
+      throw new NotFoundAppError("OBJ-EMPLOYEE", "Employee not found.");
+    }
   }
 
   private requireAuthenticated(): { tenantId: string } {

@@ -1,4 +1,4 @@
-import { IsInt, IsOptional, IsString, Max, Min } from "class-validator";
+import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from "class-validator";
 
 export class SubmitFeedback360ResponseDto {
   @IsInt()
@@ -8,9 +8,11 @@ export class SubmitFeedback360ResponseDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   strengths?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   developmentAreas?: string;
 }

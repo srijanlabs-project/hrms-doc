@@ -60,6 +60,17 @@ export class RequisitionRepository {
     );
   }
 
+  /** Unauthenticated career portal listing — external openings only (internal-mobility requisitions are never public). */
+  findPublishedExternal(tenantId: string): Promise<Array<{ id: string; title: string; headcount: number }>> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.requisition.findMany({
+        where: { tenantId, status: "Published", isInternal: false },
+        select: { id: true, title: true, headcount: true },
+        orderBy: { title: "asc" },
+      }),
+    );
+  }
+
   /** Internal Mobility jobs board — Published and marked internal. Includes compensation band, unlike the referral lookup, since employees weighing an internal move need it. */
   findPublishedInternal(tenantId: string): Promise<RequisitionWithRefs[]> {
     return this.prisma.withTenant(tenantId, (tx) =>

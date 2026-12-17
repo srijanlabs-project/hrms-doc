@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/common";
+import { StrictStringPipe, StrictUuidPipe } from "../../common/pipes/strict-pipes";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { BenefitsService } from "./benefits.service";
 import { CreateBenefitPlanDto } from "./dto/create-plan.dto";
@@ -58,7 +59,7 @@ export class BenefitsController {
 
   @Roles(...ADMIN_ROLES)
   @Get("enrollments")
-  async listAllEnrollments(@Query("status") status?: string) {
+  async listAllEnrollments(@Query("status", new StrictStringPipe({ optional: true, field: "status", maxLength: 30 })) status?: string) {
     const data = await this.service.listAllEnrollments(status);
     return { data };
   }
@@ -72,7 +73,7 @@ export class BenefitsController {
 
   @Post("enrollments/:id/waive")
   @HttpCode(200)
-  async waive(@Param("id") id: string, @Body() dto: WaiveBenefitDto) {
+  async waive(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: WaiveBenefitDto) {
     const data = await this.service.waive(id, dto.reason);
     return { data };
   }
@@ -80,8 +81,16 @@ export class BenefitsController {
   @Roles(...ADMIN_ROLES)
   @Post("enrollments/:id/terminate")
   @HttpCode(200)
-  async terminate(@Param("id") id: string) {
+  async terminate(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.terminate(id);
+    return { data };
+  }
+
+  @Roles(...ADMIN_ROLES)
+  @Post("enrollments/:id/reinstate")
+  @HttpCode(200)
+  async reinstate(@Param("id", new StrictUuidPipe()) id: string) {
+    const data = await this.service.reinstate(id);
     return { data };
   }
 
@@ -103,6 +112,21 @@ export class BenefitsController {
   @Get("life-events/my")
   async listMyLifeEvents() {
     const data = await this.service.listMyLifeEvents();
+    return { data };
+  }
+
+  @Roles(...ADMIN_ROLES)
+  @Get("life-events/pending")
+  async listPendingLifeEvents() {
+    const data = await this.service.listPendingLifeEvents();
+    return { data };
+  }
+
+  @Roles(...ADMIN_ROLES)
+  @Post("life-events/:id/verify")
+  @HttpCode(200)
+  async verifyLifeEvent(@Param("id", new StrictUuidPipe()) id: string) {
+    const data = await this.service.verifyLifeEvent(id);
     return { data };
   }
 

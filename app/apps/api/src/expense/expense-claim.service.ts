@@ -14,8 +14,12 @@ import {
   AuthenticationAppError,
   ForbiddenAppError,
   NotFoundAppError,
+  ValidationAppError,
 } from "../platform/errors/errors";
+import { validateClaimBounds } from "./expense-claim-validation";
 import { violatesSegregationOfDuties } from "../platform/security/segregation-of-duties";
+import { assertFileUploadedByCaller } from "../common/files/file-ownership";
+import { PrismaService } from "../platform/prisma/prisma.service";
 import { WebhookDispatchService } from "../webhook/webhook.service";
 import { ExpenseClaimRepository } from "./expense-claim.repository";
 import type { CreateExpenseClaimDto } from "./dto/create-expense-claim.dto";
@@ -63,22 +67,65 @@ export class ExpenseClaimService {
     private readonly expensePolicyRepository: ExpensePolicyRepository,
     private readonly mileageRateRepository: MileageRateRepository,
     private readonly departmentBudgetRepository: DepartmentBudgetRepository,
+    private readonly prisma: PrismaService,
   ) {}
 
   async create(dto: CreateExpenseClaimDto) {
     const { tenantId, employee } = await this.currentEmployee.resolve();
 
+    const { userId } = this.requireAuthenticated();
+    const expenseDate = new Date(dto.expenseDate);
+
+    const boundErrors = validateClaimBounds({ amount: dto.amount, gstAmount: dto.gstAmount, expenseDate });
+    if (boundErrors.length > 0) {
+      throw new ValidationAppError(boundErrors);
+    }
+
     // "Mileage/fuel rules" catalog gap closure — self-driven vehicle claims
-    // compute `amount` server-side from an active MileageRate, the same
-    // "computed once at submission" convention as PerDiemClaim.computedAmount.
-    // Falls back to the client-submitted amount when no rate is configured
-    // (today's state for every tenant) — never blocks submission.
+    // compute `amount` server-side from an active MileageRate. A Mileage claim with no distance/vehicle or
+    // no configured rate is rejected: the client-supplied amount must never be trusted for it.
     let amount = dto.amount;
-    if (dto.category === "Mileage" && dto.distanceKm && dto.vehicleType) {
-      const rate = await this.mileageRateRepository.findActiveForVehicleType(tenantId, dto.vehicleType);
-      if (rate) {
-        amount = Math.round(dto.distanceKm * rate.ratePerKm * 100) / 100;
+    if (dto.category === "Mileage") {
+      if (!dto.distanceKm || !dto.vehicleType) {
+        throw new ValidationAppError([
+          { field: "distanceKm", code: "MILEAGE_DETAILS_REQUIRED", message: "A Mileage claim requires distanceKm and vehicleType." },
+        ]);
       }
+      const rate = await this.mileageRateRepository.findActiveForVehicleType(tenantId, dto.vehicleType);
+      if (!rate) {
+        throw new ValidationAppError([
+          { field: "vehicleType", code: "NO_MILEAGE_RATE", message: `No active mileage rate is configured for ${dto.vehicleType}.` },
+        ]);
+      }
+      amount = Math.round(dto.distanceKm * rate.ratePerKm * 100) / 100;
+      if (dto.gstAmount !== undefined && dto.gstAmount > amount) {
+        throw new ValidationAppError([{ field: "gstAmount", code: "OUT_OF_RANGE", message: "gstAmount must be between 0 and the claim amount." }]);
+      }
+    }
+
+    // Receipt must be the caller's own upload and not already used by another live claim.
+    if (dto.receiptFileId) {
+      await assertFileUploadedByCaller(this.prisma, { tenantId, userId, fileId: dto.receiptFileId, field: "receiptFileId" });
+      if (await this.repository.findByReceiptFile(tenantId, dto.receiptFileId)) {
+        throw stateConflict("This receipt is already attached to another expense claim.", "ReceiptInUse");
+      }
+    }
+
+    // A linked trip must be the caller's own and already approved (or completed).
+    if (dto.travelRequestId) {
+      const trip = await this.repository.findTravelRequestForClaim(tenantId, dto.travelRequestId);
+      if (!trip || trip.employeeId !== employee.id || !["Approved", "Completed"].includes(trip.status)) {
+        throw new ValidationAppError([
+          { field: "travelRequestId", code: "INVALID_TRIP", message: "travelRequestId must be one of your own approved trips." },
+        ]);
+      }
+    }
+
+    if (!dto.acknowledgeDuplicate && (await this.repository.findDuplicate(tenantId, employee.id, expenseDate, amount, dto.category))) {
+      throw stateConflict(
+        "An identical claim (same date, amount and category) already exists. Resubmit with acknowledgeDuplicate=true if this is intentional.",
+        "Duplicate",
+      );
     }
 
     // Grade/Designation/Department-scoped category-cap check — warn-only,
@@ -288,7 +335,11 @@ export class ExpenseClaimService {
       await this.approvalInstanceRepository.finalizeInstance(tenantId, instance.id, "Rejected");
     }
 
-    await this.repository.decide(tenantId, id, { status: finalDecision, decisionNote: note, decidedByUserId: userId });
+    // Guarded Pending -> decided transition: only the winner of a concurrent decide/cancel runs side effects.
+    const won = await this.repository.decide(tenantId, id, { status: finalDecision, decisionNote: note, decidedByUserId: userId });
+    if (won !== 1) {
+      throw stateConflict("This claim was already decided or cancelled.", "Decided");
+    }
 
     const employeeUser = await this.authRepository.findUserByEmployeeId(tenantId, claim.employeeId);
     if (employeeUser) {

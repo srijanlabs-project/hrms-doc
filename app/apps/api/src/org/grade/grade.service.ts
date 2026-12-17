@@ -14,8 +14,11 @@ export class GradeService {
     private readonly requestContext: RequestContextService,
   ) {}
 
+  /** Pay bands (min/max compensation) are HR-only; everyone else sees the grade's identity so dropdowns still work. */
   async list() {
-    return this.repository.findAll(this.requireTenantId());
+    const tenantId = this.requireTenantId();
+    const isHr = this.requestContext.roles.some((r) => r === "org_admin" || r === "hr_ops");
+    return isHr ? this.repository.findAll(tenantId) : this.repository.findAllBasic(tenantId);
   }
 
   async create(dto: CreateGradeDto) {

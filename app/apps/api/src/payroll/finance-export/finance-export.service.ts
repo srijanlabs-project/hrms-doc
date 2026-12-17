@@ -1,12 +1,9 @@
 import { Injectable } from "@nestjs/common";
+import { csvEscape } from "../../platform/csv/csv-escape";
 import { IdentityFinanceRepository } from "../../people/identity-finance/identity-finance.repository";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { AuthenticationAppError, NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
 import { PayrollRunRepository } from "../run/payroll-run.repository";
-
-function csvEscape(value: string): string {
-  return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
-}
 
 /**
  * v1 slice of docs/08-submodule-specifications/27-integration-platform/05-finance-systems-integration.md.

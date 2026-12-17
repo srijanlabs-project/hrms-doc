@@ -20,7 +20,7 @@ export class TravelAdvanceController {
   }
 
   @Get()
-  async listForTravelRequest(@Query("travelRequestId") travelRequestId: string) {
+  async listForTravelRequest(@Query("travelRequestId", new ParseUUIDPipe()) travelRequestId: string) {
     const data = await this.service.listForTravelRequest(travelRequestId);
     return { data };
   }

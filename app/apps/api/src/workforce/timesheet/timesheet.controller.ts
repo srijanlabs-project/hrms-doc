@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from "@nestjs/common";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { CreateTimesheetEntryDto } from "./dto/create-timesheet-entry.dto";
 import { DecideTimesheetEntryDto } from "./dto/decide-timesheet-entry.dto";
@@ -37,22 +38,29 @@ export class TimesheetController {
 
   @Post(":id/approve")
   @HttpCode(200)
-  async approve(@Param("id") id: string, @Body() dto: DecideTimesheetEntryDto) {
+  async approve(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: DecideTimesheetEntryDto) {
     const data = await this.service.decide(id, "Approved", dto.note);
     return { data };
   }
 
   @Post(":id/reject")
   @HttpCode(200)
-  async reject(@Param("id") id: string, @Body() dto: DecideTimesheetEntryDto) {
+  async reject(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: DecideTimesheetEntryDto) {
     const data = await this.service.decide(id, "Rejected", dto.note);
     return { data };
   }
 
   @Post(":id/withdraw")
   @HttpCode(200)
-  async withdraw(@Param("id") id: string) {
+  async withdraw(@Param("id", new StrictUuidPipe()) id: string) {
     await this.service.withdraw(id);
     return { data: { withdrawn: true } };
+  }
+
+  @Post(":id/resubmit")
+  @HttpCode(200)
+  async resubmit(@Param("id", ParseUUIDPipe) id: string) {
+    const data = await this.service.resubmit(id);
+    return { data };
   }
 }

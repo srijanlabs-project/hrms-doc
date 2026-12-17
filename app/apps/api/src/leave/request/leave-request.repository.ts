@@ -78,17 +78,76 @@ export class LeaveRequestRepository {
     );
   }
 
+  /**
+   * Guarded atomic Pending -> decided transition. Returns the number of rows changed: 0 means another
+   * decision (or a cancellation) already won the race, so the caller must NOT run any side effects.
+   */
   async decide(
     tenantId: string,
     id: string,
     data: { status: string; decisionNote?: string; decidedByUserId: string },
-  ): Promise<void> {
-    await this.prisma.withTenant(tenantId, (tx) =>
+  ): Promise<number> {
+    const result = await this.prisma.withTenant(tenantId, (tx) =>
       tx.leaveRequest.updateMany({
-        where: { id, tenantId },
+        where: { id, tenantId, status: "Pending" },
         data: { ...data, decidedAt: new Date() },
       }),
     );
+    return result.count;
+  }
+
+  /**
+   * Creates the request unless the employee already has a Pending/Approved request overlapping the
+   * range (two half-days on the same date with different portions are allowed). Serialised per employee
+   * with a transaction-scoped advisory lock so concurrent submissions cannot both pass the check.
+   */
+  createUnlessOverlapping(
+    tenantId: string,
+    data: Omit<Prisma.LeaveRequestUncheckedCreateInput, "tenantId">,
+  ): Promise<LeaveRequestWithEmployee | null> {
+    return this.prisma.withTenant(tenantId, async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"leave:" + data.employeeId}))`;
+      const start = data.startDate as Date;
+      const end = data.endDate as Date;
+      const candidates = await tx.leaveRequest.findMany({
+        where: {
+          tenantId,
+          employeeId: data.employeeId,
+          deletedAt: null,
+          status: { in: ["Pending", "Approved"] },
+          startDate: { lte: end },
+          endDate: { gte: start },
+        },
+        select: { startDate: true, endDate: true, halfDayPortion: true },
+      });
+      const sameSingleDay = start.getTime() === end.getTime();
+      const clash = candidates.some((c) => {
+        const bothHalf = !!c.halfDayPortion && !!data.halfDayPortion;
+        const candidateSingleDay = c.startDate.getTime() === c.endDate.getTime();
+        if (bothHalf && sameSingleDay && candidateSingleDay && c.halfDayPortion !== data.halfDayPortion) return false;
+        return true;
+      });
+      if (clash) return null;
+      return tx.leaveRequest.create({ data: { ...data, tenantId }, include: includeEmployee });
+    });
+  }
+
+  /** Days of Pending requests that will draw on the balance once approved (LWP days excluded). */
+  async sumPendingReservedByType(
+    tenantId: string,
+    employeeId: string,
+    yearStart: Date,
+    yearEnd: Date,
+  ): Promise<Record<string, number>> {
+    const rows = await this.prisma.withTenant(tenantId, (tx) =>
+      tx.leaveRequest.findMany({
+        where: { tenantId, employeeId, deletedAt: null, status: "Pending", startDate: { lte: yearEnd }, endDate: { gte: yearStart } },
+        select: { leaveType: true, days: true, lwpDays: true },
+      }),
+    );
+    const out: Record<string, number> = {};
+    for (const r of rows) out[r.leaveType] = (out[r.leaveType] ?? 0) + Math.max(0, r.days - r.lwpDays);
+    return out;
   }
 
   /** Keeps approverId in sync with an ApprovalInstance's current step — null for a Role-type step, where no single employee is "the" approver. */

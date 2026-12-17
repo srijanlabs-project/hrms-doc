@@ -1,4 +1,6 @@
 import { Module } from "@nestjs/common";
+import { AuthRepository } from "../auth/auth.repository";
+import { NotificationsModule } from "../notifications/notifications.module";
 import { PeopleModule } from "../people/people.module";
 import { FlexRepository } from "../workforce/flex/flex.repository";
 import { AttendanceController } from "./attendance.controller";
@@ -11,6 +13,11 @@ import { BiometricDeviceController, BiometricIngestController } from "./biometri
 import { BiometricRepository } from "./biometric/biometric.repository";
 import { GenericAdapter } from "./biometric/generic.adapter";
 import { HikvisionAdapter } from "./biometric/hikvision.adapter";
+import { FieldVisitController } from "./field-visit/field-visit.controller";
+import { FieldVisitService } from "./field-visit/field-visit.service";
+import { RegularizationController } from "./regularization/regularization.controller";
+import { RegularizationRepository } from "./regularization/regularization.repository";
+import { RegularizationService } from "./regularization/regularization.service";
 import { GeofenceController } from "./geofence/geofence.controller";
 import { GeofenceRepository } from "./geofence/geofence.repository";
 import { GeofenceService } from "./geofence/geofence.service";
@@ -29,7 +36,7 @@ import { AttendanceQrTokenService } from "./qr/attendance-qr-token.service";
  * already imports this module for payable-days calculation.
  */
 @Module({
-  imports: [PeopleModule],
+  imports: [PeopleModule, NotificationsModule],
   controllers: [
     AttendanceController,
     AttendanceQrTokenController,
@@ -37,6 +44,8 @@ import { AttendanceQrTokenService } from "./qr/attendance-qr-token.service";
     GeofenceController,
     BiometricDeviceController,
     BiometricIngestController,
+    RegularizationController,
+    FieldVisitController,
   ],
   providers: [
     AttendanceService,
@@ -55,6 +64,10 @@ import { AttendanceQrTokenService } from "./qr/attendance-qr-token.service";
     BiometricAdapterRegistry,
     HikvisionAdapter,
     GenericAdapter,
+    AuthRepository,
+    RegularizationRepository,
+    RegularizationService,
+    FieldVisitService,
   ],
   exports: [AttendanceRepository, AttendanceService, MobilePunchService, GeofenceRepository],
 })

@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { Roles } from "../auth/decorators/roles.decorator";
+import { StrictUuidPipe } from "../common/pipes/strict-pipes";
 import { CreateExpenseClaimDto } from "./dto/create-expense-claim.dto";
 import { DecideExpenseClaimDto } from "./dto/decide-expense-claim.dto";
 import { ExpenseClaimService } from "./expense-claim.service";
@@ -45,28 +46,28 @@ export class ExpenseClaimController {
   @Roles("org_admin", "hr_ops")
   @Post("violations/:id/acknowledge")
   @HttpCode(200)
-  async acknowledgeViolation(@Param("id") id: string) {
+  async acknowledgeViolation(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.acknowledgeViolation(id);
     return { data };
   }
 
   @Post(":id/approve")
   @HttpCode(200)
-  async approve(@Param("id") id: string, @Body() dto: DecideExpenseClaimDto) {
+  async approve(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: DecideExpenseClaimDto) {
     const data = await this.service.decide(id, "Approved", dto.note);
     return { data };
   }
 
   @Post(":id/reject")
   @HttpCode(200)
-  async reject(@Param("id") id: string, @Body() dto: DecideExpenseClaimDto) {
+  async reject(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: DecideExpenseClaimDto) {
     const data = await this.service.decide(id, "Rejected", dto.note);
     return { data };
   }
 
   @Post(":id/cancel")
   @HttpCode(200)
-  async cancel(@Param("id") id: string) {
+  async cancel(@Param("id", new StrictUuidPipe()) id: string) {
     await this.service.cancel(id);
     return { data: { cancelled: true } };
   }
@@ -74,7 +75,7 @@ export class ExpenseClaimController {
   @Roles("org_admin", "hr_ops")
   @Post(":id/mark-paid")
   @HttpCode(200)
-  async markPaid(@Param("id") id: string) {
+  async markPaid(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.markPaid(id);
     return { data };
   }

@@ -26,6 +26,38 @@ export class RewardRedemptionRepository {
     );
   }
 
+  /**
+   * Balance check + redemption insert in ONE transaction, serialised per employee with a transaction-scoped
+   * advisory lock, so parallel redeem calls cannot each see the same balance and overspend points.
+   */
+  redeemAtomically(
+    tenantId: string,
+    employeeId: string,
+    rewardItemId: string,
+  ): Promise<{ ok: true; redemption: RewardRedemptionWithItem } | { ok: false; reason: "ITEM_UNAVAILABLE" } | { ok: false; reason: "INSUFFICIENT"; needed: number; available: number }> {
+    return this.prisma.withTenant(tenantId, async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"reward:" + employeeId}))`;
+      const item = await tx.rewardCatalogItem.findFirst({ where: { id: rewardItemId, tenantId } });
+      if (!item || !item.active) return { ok: false as const, reason: "ITEM_UNAVAILABLE" as const };
+      const [received, spent] = await Promise.all([
+        tx.recognition.aggregate({ where: { tenantId, toEmployeeId: employeeId }, _sum: { points: true } }),
+        tx.rewardRedemption.aggregate({
+          where: { tenantId, employeeId, status: { in: ["Requested", "Fulfilled"] } },
+          _sum: { pointsSpent: true },
+        }),
+      ]);
+      const available = (received._sum.points ?? 0) - (spent._sum.pointsSpent ?? 0);
+      if (available < item.pointsCost) {
+        return { ok: false as const, reason: "INSUFFICIENT" as const, needed: item.pointsCost, available };
+      }
+      const redemption = await tx.rewardRedemption.create({
+        data: { tenantId, employeeId, rewardItemId, pointsSpent: item.pointsCost },
+        include: includeAll,
+      });
+      return { ok: true as const, redemption };
+    });
+  }
+
   findForEmployee(tenantId: string, employeeId: string): Promise<RewardRedemptionWithItem[]> {
     return this.prisma.withTenant(tenantId, (tx) =>
       tx.rewardRedemption.findMany({ where: { tenantId, employeeId }, include: includeAll, orderBy: { createdAt: "desc" } }),

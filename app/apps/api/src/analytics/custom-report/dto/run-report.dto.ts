@@ -11,5 +11,5 @@ export class RunReportDto {
 
   @IsOptional()
   @IsObject()
-  filters?: Record<string, string | number | boolean>;
+  filters?: Record<string, string | number | boolean | null>;
 }

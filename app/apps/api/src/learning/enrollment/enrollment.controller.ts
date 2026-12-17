@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { CreateEnrollmentDto } from "./dto/create-enrollment.dto";
 import { SubmitAssessmentDto } from "./dto/submit-assessment.dto";
@@ -30,21 +31,23 @@ export class EnrollmentController {
 
   @Post(":id/complete")
   @HttpCode(200)
-  async complete(@Param("id") id: string) {
+  async complete(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.complete(id);
     return { data };
   }
 
+  /** HR/admin manual score entry only — learners take the quiz via POST learning/enrollments/:id/submit-quiz. */
+  @Roles("org_admin", "hr_ops")
   @Post(":id/assessment")
   @HttpCode(200)
-  async submitAssessment(@Param("id") id: string, @Body() dto: SubmitAssessmentDto) {
-    const data = await this.service.submitAssessment(id, dto.score, dto.maxScore);
+  async submitAssessment(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: SubmitAssessmentDto) {
+    const data = await this.service.recordAssessmentAsHr(id, dto.score, dto.maxScore);
     return { data };
   }
 
   @Post(":id/withdraw")
   @HttpCode(200)
-  async withdraw(@Param("id") id: string) {
+  async withdraw(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.withdraw(id);
     return { data };
   }

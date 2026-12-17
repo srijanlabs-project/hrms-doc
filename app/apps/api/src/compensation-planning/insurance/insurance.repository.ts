@@ -20,7 +20,22 @@ export class InsuranceRepository {
   }
 
   createEnrollment(tenantId: string, policyId: string, employeeId: string): Promise<InsuranceEnrollment> {
-    return this.prisma.withTenant(tenantId, (tx) => tx.insuranceEnrollment.create({ data: { tenantId, policyId, employeeId } }));
+    return this.setCoverage(tenantId, policyId, employeeId, "Active");
+  }
+
+  /** HR's coverage flag: Active = covered, OptedOut = explicitly NOT covered (blocks claims). Idempotent upsert. */
+  setCoverage(tenantId: string, policyId: string, employeeId: string, status: "Active" | "OptedOut"): Promise<InsuranceEnrollment> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.insuranceEnrollment.upsert({
+        where: { policyId_employeeId: { policyId, employeeId } },
+        create: { tenantId, policyId, employeeId, status },
+        update: { status },
+      }),
+    );
+  }
+
+  findEnrollment(tenantId: string, policyId: string, employeeId: string): Promise<InsuranceEnrollment | null> {
+    return this.prisma.withTenant(tenantId, (tx) => tx.insuranceEnrollment.findFirst({ where: { tenantId, policyId, employeeId } }));
   }
 
   findEnrollmentsForEmployee(tenantId: string, employeeId: string): Promise<(InsuranceEnrollment & { policy: InsurancePolicy })[]> {

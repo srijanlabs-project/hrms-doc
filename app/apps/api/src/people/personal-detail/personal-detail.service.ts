@@ -4,6 +4,7 @@ import { AuditService } from "../../platform/audit/audit.service";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { ForbiddenAppError, NotFoundAppError } from "../../platform/errors/errors";
 import { EmployeeRepository } from "../employee/employee.repository";
+import { differsFromCurrent, SensitiveChangeService } from "../sensitive-change/sensitive-change.service";
 import type { CreateEmergencyContactDto } from "./dto/create-emergency-contact.dto";
 import type { MedicalField } from "./dto/reveal-medical-field.dto";
 import type { UpsertPersonalDetailDto } from "./dto/upsert-personal-detail.dto";
@@ -47,6 +48,7 @@ export class PersonalDetailService {
     private readonly authRepository: AuthRepository,
     private readonly requestContext: RequestContextService,
     private readonly auditService: AuditService,
+    private readonly sensitiveChanges: SensitiveChangeService,
   ) {}
 
   async get(employeeId: string) {
@@ -74,7 +76,25 @@ export class PersonalDetailService {
 
   async upsert(employeeId: string, dto: UpsertPersonalDetailDto) {
     const tenantId = await this.assertSelfOrAdmin(employeeId);
-    return this.repository.upsert(tenantId, employeeId, dto);
+    const input: UpsertPersonalDetailDto = { ...dto };
+    // get() shows medical fields as a placeholder; a client echoing that back must never overwrite the real value.
+    for (const field of MEDICAL_FIELDS) {
+      if (input[field] === REDACTED) delete input[field];
+    }
+    const isHr = this.requestContext.roles.some((r) => r === "org_admin" || r === "hr_ops");
+    let pending: Awaited<ReturnType<SensitiveChangeService["stage"]>> | undefined;
+    // currentState selects the Professional Tax / LWF slab in payroll, so an employee's change is staged for HR approval; HR edits directly.
+    if (!isHr && input.currentState !== undefined) {
+      const existing = await this.repository.findByEmployeeId(tenantId, employeeId);
+      const proposed = input.currentState;
+      delete input.currentState;
+      if (differsFromCurrent(proposed, existing?.currentState)) {
+        const userId = this.requestContext.userId!;
+        pending = await this.sensitiveChanges.stage(tenantId, employeeId, userId, "PersonalDetail", { currentState: proposed });
+      }
+    }
+    const saved = await this.repository.upsert(tenantId, employeeId, input);
+    return pending ? { ...saved, pendingApproval: true, changeRequest: pending } : saved;
   }
 
   async addEmergencyContact(employeeId: string, dto: CreateEmergencyContactDto) {

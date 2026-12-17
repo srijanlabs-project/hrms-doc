@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { Prisma as PrismaNs } from "@prisma/client";
 import type { Prisma, Survey, SurveyAnswer, SurveyQuestion, SurveyResponse } from "@prisma/client";
 import { PrismaService } from "../../platform/prisma/prisma.service";
 
@@ -80,35 +81,50 @@ export class SurveyRepository {
     return result.count;
   }
 
-  findResponseByEmployee(tenantId: string, surveyId: string, employeeId: string): Promise<SurveyResponse | null> {
-    return this.prisma.withTenant(tenantId, (tx) =>
-      tx.surveyResponse.findFirst({ where: { tenantId, surveyId, employeeId } }),
-    );
+  /** "Has responded" lookup — reads the separate marker table, never the (possibly anonymous) answers. */
+  findRespondent(tenantId: string, surveyId: string, employeeId: string) {
+    return this.prisma.withTenant(tenantId, (tx) => tx.surveyRespondent.findFirst({ where: { tenantId, surveyId, employeeId } }));
   }
 
-  findResponsesForEmployee(tenantId: string, employeeId: string): Promise<SurveyResponse[]> {
-    return this.prisma.withTenant(tenantId, (tx) => tx.surveyResponse.findMany({ where: { tenantId, employeeId } }));
+  findRespondentsForEmployee(tenantId: string, employeeId: string) {
+    return this.prisma.withTenant(tenantId, (tx) => tx.surveyRespondent.findMany({ where: { tenantId, employeeId } }));
   }
 
-  createResponse(
+  /**
+   * One transaction: insert the respondent marker (unique -> single submission) and the answers. For an
+   * anonymous survey the stored response carries NO employeeId and a day-coarsened timestamp, so nothing
+   * links the answers to the marker. Returns null when the employee had already responded.
+   */
+  async createResponse(
     tenantId: string,
     data: {
       surveyId: string;
       employeeId: string;
+      anonymous: boolean;
       answers: { questionId: string; ratingValue?: number; textValue?: string }[];
     },
-  ): Promise<SurveyResponseWithAnswers> {
-    const { answers, ...responseData } = data;
-    return this.prisma.withTenant(tenantId, (tx) =>
-      tx.surveyResponse.create({
-        data: {
-          ...responseData,
-          tenantId,
-          answers: { create: answers.map((a) => ({ ...a, tenantId })) },
-        },
-        include: { answers: true },
-      }),
-    );
+  ): Promise<SurveyResponseWithAnswers | null> {
+    const { answers, anonymous, employeeId, surveyId } = data;
+    try {
+      return await this.prisma.withTenant(tenantId, async (tx) => {
+        await tx.surveyRespondent.create({ data: { tenantId, surveyId, employeeId } });
+        const submittedAt = new Date();
+        if (anonymous) submittedAt.setUTCHours(0, 0, 0, 0);
+        return tx.surveyResponse.create({
+          data: {
+            tenantId,
+            surveyId,
+            employeeId: anonymous ? null : employeeId,
+            submittedAt,
+            answers: { create: answers.map((a) => ({ ...a, tenantId })) },
+          },
+          include: { answers: true },
+        });
+      });
+    } catch (err) {
+      if (err instanceof PrismaNs.PrismaClientKnownRequestError && err.code === "P2002") return null;
+      throw err;
+    }
   }
 
   findResponsesWithAnswers(tenantId: string, surveyId: string): Promise<SurveyResponseWithAnswers[]> {

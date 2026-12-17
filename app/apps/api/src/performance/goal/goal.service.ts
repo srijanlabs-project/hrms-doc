@@ -60,10 +60,13 @@ export class GoalService {
     const { tenantId, employee } = await this.currentEmployee.resolve();
     const reports = await this.employeeRepository.findByManagerId(tenantId, employee.id);
     if (reports.length === 0) return [];
-    return this.repository.findForEmployees(
+    const goals = await this.repository.findForEmployees(
       tenantId,
       reports.map((r) => r.id),
     );
+    // Name each goal's owner so a manager's list is readable (reports are already loaded — no extra query).
+    const byId = new Map(reports.map((r) => [r.id, { id: r.id, legalName: r.legalName, employeeCode: r.employeeCode }]));
+    return goals.map((g) => ({ ...g, employee: byId.get(g.employeeId) ?? null }));
   }
 
   async updateProgress(id: string, progress: number, note?: string) {

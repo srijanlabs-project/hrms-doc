@@ -11,6 +11,7 @@ import { MfaController } from "./mfa/mfa.controller";
 import { MfaRepository } from "./mfa/mfa.repository";
 import { MfaService } from "./mfa/mfa.service";
 import { OTP_PROVIDER, StaticDevOtpProvider } from "./otp/otp-provider";
+import { resolveJwtSecret } from "../platform/config/production-config";
 import { RoleCatalogRepository } from "../security/role-catalog/role-catalog.repository";
 
 /**
@@ -36,9 +37,9 @@ import { RoleCatalogRepository } from "../security/role-catalog/role-catalog.rep
 @Module({
   imports: [
     JwtModule.register({
-      // Dev-only fallback secret. Production deployment must set JWT_SECRET
-      // to a securely managed value — see .env.example.
-      secret: process.env.JWT_SECRET ?? "dev-only-insecure-secret-change-me",
+      // The development fallback secret is only ever used outside production; production boot
+      // refuses to start without a real JWT_SECRET (see platform/config/production-config.ts).
+      secret: resolveJwtSecret(),
       signOptions: { algorithm: "HS256" },
     }),
   ],

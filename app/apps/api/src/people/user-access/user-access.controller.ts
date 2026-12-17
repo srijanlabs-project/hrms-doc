@@ -4,7 +4,7 @@ import { ProvisionLoginDto } from "./dto/provision-login.dto";
 import { UpdateRolesDto } from "./dto/update-roles.dto";
 import { UserAccessService } from "./user-access.service";
 
-/** HTTP only — no business logic. Admin-gated: granting sign-in access and changing roles are both privilege operations. */
+/** HTTP only — no business logic. Admin-gated: granting sign-in access and changing roles are both privilege operations. hr_ops may enter, but the service restricts admin-tier roles (org_admin, hr_ops) to org_admin callers and blocks self-changes. */
 @Roles("org_admin", "hr_ops")
 @Controller("people/user-access")
 export class UserAccessController {

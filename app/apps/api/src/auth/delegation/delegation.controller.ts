@@ -1,3 +1,4 @@
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { CreateDelegationDto } from "./dto/create-delegation.dto";
 import { DelegationService } from "./delegation.service";
@@ -22,7 +23,7 @@ export class DelegationController {
 
   @Post(":id/revoke")
   @HttpCode(200)
-  async revoke(@Param("id") id: string) {
+  async revoke(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.revoke(id);
     return { data };
   }

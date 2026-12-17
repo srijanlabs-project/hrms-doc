@@ -74,11 +74,17 @@ export class StaticDevAiProvider implements AiProvider {
 
     if (text.includes("headcount") || text.includes("how many employees")) {
       const count = await this.data.getHeadcount(tenantId);
+      if (count === "restricted") {
+        return this.reply("Headcount figures are available to managers and HR only.");
+      }
       return this.reply(`Your organization currently has ${count} employee record(s).`);
     }
 
     if (text.includes("attrition") || text.includes("workforce trend") || text.includes("headcount trend")) {
       const trend = await this.data.getWorkforceTrendSummary();
+      if (trend === "restricted") {
+        return this.reply("Workforce trend and attrition figures are available to HR administrators only.");
+      }
       if (!trend) {
         return this.reply("No workforce trend data is available yet.");
       }

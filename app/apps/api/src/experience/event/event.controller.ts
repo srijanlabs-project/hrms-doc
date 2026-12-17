@@ -1,3 +1,4 @@
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { CreateEventDto } from "./dto/create-event.dto";
@@ -35,20 +36,20 @@ export class EventController {
   @Roles(...ADMIN_ROLES)
   @Post(":id/publish")
   @HttpCode(200)
-  async publish(@Param("id") id: string) {
+  async publish(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.publish(id);
     return { data };
   }
 
   @Post(":id/rsvp")
   @HttpCode(200)
-  async rsvp(@Param("id") id: string, @Body() dto: RsvpEventDto) {
+  async rsvp(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: RsvpEventDto) {
     const data = await this.service.rsvp(id, dto);
     return { data };
   }
 
   @Get(":id/rsvp/mine")
-  async myRsvp(@Param("id") id: string) {
+  async myRsvp(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.myRsvp(id);
     return { data };
   }

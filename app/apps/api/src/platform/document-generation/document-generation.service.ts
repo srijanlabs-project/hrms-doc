@@ -6,10 +6,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import type { CreateTemplateDto } from "./dto/create-template.dto";
 import { DocumentTemplateRepository } from "./document-template.repository";
 import { GeneratedDocumentRepository } from "./generated-document.repository";
-
-function renderTemplate(body: string, fields: Record<string, string>): string {
-  return body.replace(/{{\s*(\w+)\s*}}/g, (match, key: string) => fields[key] ?? match);
-}
+import { renderTemplate } from "./render-template";
 
 /**
  * Document Generation + Template engines (Foundation & Platform, E00) — the
@@ -27,8 +24,11 @@ export class DocumentGenerationService {
     private readonly requestContext: RequestContextService,
   ) {}
 
+  /** Template bodies (letter wording, merge fields) are HR-only; everyone else gets just id + name. */
   async listTemplates() {
-    return this.templates.findAll(this.requireTenantId());
+    const all = await this.templates.findAll(this.requireTenantId());
+    const isHr = this.requestContext.roles.some((r) => r === "org_admin" || r === "hr_ops");
+    return isHr ? all : all.map((t) => ({ id: t.id, name: t.name }));
   }
 
   async createTemplate(dto: CreateTemplateDto) {

@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { RequestContextService } from "../../platform/context/request-context.service";
-import { AuthenticationAppError, NotFoundAppError } from "../../platform/errors/errors";
+import { AuthenticationAppError, NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
 import { CustomFieldRepository } from "./custom-field.repository";
 import type { CreateCustomFieldDefinitionDto } from "./dto/create-custom-field-definition.dto";
 import type { SetCustomFieldValueDto } from "./dto/set-custom-field-value.dto";
@@ -20,6 +20,13 @@ export class CustomFieldService {
 
   async createDefinition(dto: CreateCustomFieldDefinitionDto) {
     const { tenantId } = this.requireAuthenticated();
+    const existing = await this.repository.findDefinitionsForEntity(tenantId, dto.entityType);
+    if (existing.some((d) => d.fieldKey === dto.fieldKey)) {
+      throw new ValidationAppError([{ field: "fieldKey", code: "DUPLICATE", message: "A field with this key already exists." }]);
+    }
+    if (dto.fieldType === "Select" && (dto.options ?? []).length === 0) {
+      throw new ValidationAppError([{ field: "options", code: "REQUIRED", message: "A Select field needs at least one option." }]);
+    }
     return this.repository.createDefinition(tenantId, { ...dto, options: dto.options ?? [] });
   }
 

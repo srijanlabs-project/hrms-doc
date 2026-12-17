@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { RequestContextService } from "../platform/context/request-context.service";
-import { AuthenticationAppError } from "../platform/errors/errors";
+import { AuthenticationAppError, ValidationAppError } from "../platform/errors/errors";
+import { categoryForType, isCriticalCategory, NOTIFICATION_CATEGORIES } from "./notification-categories";
 import type { CreateNotificationInput } from "./notification.repository";
 import { NotificationRepository } from "./notification.repository";
 
@@ -12,8 +13,29 @@ export class NotificationService {
   ) {}
 
   /** Called by other modules (e.g. leave) to notify a specific user — not necessarily the caller. */
-  notify(tenantId: string, userId: string, input: CreateNotificationInput) {
+  async notify(tenantId: string, userId: string, input: CreateNotificationInput) {
+    // Non-critical categories honour the recipient's preferences (a switched-off category is simply not created).
+    const category = categoryForType(input.type);
+    if (!isCriticalCategory(category)) {
+      const disabled = await this.repository.findDisabledCategories(tenantId, userId);
+      if (disabled.includes(category)) return null;
+    }
     return this.repository.create(tenantId, userId, input);
+  }
+
+  async listPreferences() {
+    const { tenantId, userId } = this.requireAuthenticated();
+    const disabled = new Set(await this.repository.findDisabledCategories(tenantId, userId));
+    return NOTIFICATION_CATEGORIES.map((c) => ({ ...c, enabled: c.critical || !disabled.has(c.key) }));
+  }
+
+  async setPreference(category: string, enabled: boolean) {
+    const { tenantId, userId } = this.requireAuthenticated();
+    const known = NOTIFICATION_CATEGORIES.find((c) => c.key === category);
+    if (!known) throw new ValidationAppError([{ field: "category", code: "UNKNOWN_CATEGORY", message: "Unknown notification category." }]);
+    if (known.critical) throw new ValidationAppError([{ field: "category", code: "CRITICAL_CATEGORY", message: "This category is always on." }]);
+    await this.repository.setPreference(tenantId, userId, category, enabled);
+    return this.listPreferences();
   }
 
   async list() {

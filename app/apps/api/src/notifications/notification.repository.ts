@@ -43,4 +43,22 @@ export class NotificationRepository {
       tx.notification.updateMany({ where: { tenantId, userId, readAt: null }, data: { readAt: new Date() } }),
     );
   }
+
+  /** Categories this user switched OFF (absent row = enabled). */
+  async findDisabledCategories(tenantId: string, userId: string): Promise<string[]> {
+    const rows = await this.prisma.withTenant(tenantId, (tx) =>
+      tx.notificationPreference.findMany({ where: { tenantId, userId, enabled: false }, select: { category: true } }),
+    );
+    return rows.map((r) => r.category);
+  }
+
+  setPreference(tenantId: string, userId: string, category: string, enabled: boolean) {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.notificationPreference.upsert({
+        where: { tenantId_userId_category: { tenantId, userId, category } },
+        create: { tenantId, userId, category, enabled },
+        update: { enabled },
+      }),
+    );
+  }
 }

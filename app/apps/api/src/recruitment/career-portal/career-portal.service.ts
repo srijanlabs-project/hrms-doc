@@ -1,11 +1,11 @@
 import { Injectable } from "@nestjs/common";
 import { AuthRepository } from "../../auth/auth.repository";
 import { NotFoundAppError } from "../../platform/errors/errors";
-import { AppError } from "../../platform/errors/app-error";
 import { ApplicationRepository } from "../candidate/application.repository";
 import { CandidateRepository } from "../candidate/candidate.repository";
 import { RequisitionRepository } from "../requisition/requisition.repository";
 import type { ApplyCareerPortalDto } from "./dto/apply-career-portal.dto";
+import { toPublicStatus } from "./public-status";
 
 /**
  * "Candidate/career portal" + "candidate application-status self-service"
@@ -27,66 +27,56 @@ export class CareerPortalService {
 
   async listOpenPositions(tenantCode: string) {
     const tenantId = await this.resolveTenantId(tenantCode);
-    return this.requisitionRepository.findPublished(tenantId);
+    // An unknown organization looks exactly like one with no openings.
+    if (!tenantId) return [];
+    return this.requisitionRepository.findPublishedExternal(tenantId);
   }
 
+  /**
+   * Always answers with the same acknowledgement once the request is well-formed — a duplicate
+   * application is not distinguishable from a fresh one, so the endpoint can't be used to learn
+   * who has applied where. Unknown organization / unknown, closed or internal-only openings all
+   * share one not-found answer.
+   */
   async apply(dto: ApplyCareerPortalDto) {
+    const email = dto.email.trim().toLowerCase();
     const tenantId = await this.resolveTenantId(dto.tenantCode);
-    const requisition = await this.requisitionRepository.findById(tenantId, dto.requisitionId);
-    if (!requisition || requisition.status !== "Published") {
+    const requisition = tenantId ? await this.requisitionRepository.findById(tenantId, dto.requisitionId) : null;
+    if (!tenantId || !requisition || requisition.status !== "Published" || requisition.isInternal) {
       throw new NotFoundAppError("OBJ-REQUISITION", "This opening is not currently accepting applications.");
     }
 
-    let candidate = await this.candidateRepository.findByEmail(tenantId, dto.email);
+    let candidate = await this.candidateRepository.findByEmail(tenantId, email);
     if (!candidate) {
-      candidate = await this.candidateRepository.create(tenantId, {
-        fullName: dto.fullName,
-        email: dto.email,
-        source: "Direct",
-      });
+      candidate = await this.candidateRepository.create(tenantId, { fullName: dto.fullName, email, source: "Direct" });
     }
 
     try {
-      return await this.applicationRepository.create(tenantId, dto.requisitionId, candidate.id);
+      await this.applicationRepository.create(tenantId, dto.requisitionId, candidate.id);
     } catch {
-      throw new AppError({
-        errorRef: "ERR-APPLICATION-002",
-        code: "APPLICATION-002",
-        category: "state-conflict",
-        severity: "medium",
-        httpStatus: 409,
-        message: "You have already applied to this position.",
-        retryable: false,
-        tenantSafe: true,
-        objectRef: "OBJ-APPLICATION",
-      });
+      // Most likely the (requisition, candidate) unique constraint: already applied. Same acknowledgement.
     }
+    return { received: true };
   }
 
   /** "Candidate application-status self-service" gap closure — minimal status lookup, no account required. */
   async getStatus(tenantCode: string, email: string, requisitionId: string) {
+    const notFound = () => new NotFoundAppError("OBJ-APPLICATION", "No application found for these details.");
     const tenantId = await this.resolveTenantId(tenantCode);
-    const candidate = await this.candidateRepository.findByEmail(tenantId, email);
-    if (!candidate) {
-      throw new NotFoundAppError("OBJ-APPLICATION", "No application found for this email.");
-    }
+    if (!tenantId) throw notFound();
+    const candidate = await this.candidateRepository.findByEmail(tenantId, email.trim().toLowerCase());
+    if (!candidate) throw notFound();
     const applications = await this.applicationRepository.findForRequisition(tenantId, requisitionId);
     const application = applications.find((a) => a.candidateId === candidate.id);
-    if (!application) {
-      throw new NotFoundAppError("OBJ-APPLICATION", "No application found for this email and position.");
-    }
+    if (!application) throw notFound();
     return {
-      stage: application.stage,
+      stage: toPublicStatus(application.stage),
       appliedAt: application.createdAt,
-      rejectionReason: application.rejectionReason,
     };
   }
 
-  private async resolveTenantId(tenantCode: string): Promise<string> {
+  private async resolveTenantId(tenantCode: string): Promise<string | null> {
     const tenant = await this.authRepository.findTenantByCode(tenantCode);
-    if (!tenant) {
-      throw new NotFoundAppError("OBJ-TENANT", "Unknown organization.");
-    }
-    return tenant.id;
+    return tenant ? tenant.id : null;
   }
 }

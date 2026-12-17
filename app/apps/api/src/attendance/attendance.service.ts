@@ -1,12 +1,19 @@
 import { Injectable } from "@nestjs/common";
 import { EmployeeRepository } from "../people/employee/employee.repository";
 import { CurrentEmployeeService } from "../people/current-employee.service";
-import { ValidationAppError } from "../platform/errors/errors";
+import { RequestContextService } from "../platform/context/request-context.service";
+import { ForbiddenAppError, ValidationAppError } from "../platform/errors/errors";
 import { evaluateFlexCompliance } from "../workforce/flex/flex-compliance";
 import { FlexRepository } from "../workforce/flex/flex.repository";
 import { AttendanceRepository } from "./attendance.repository";
 import type { MarkAttendanceDto } from "./dto/mark-attendance.dto";
+import type { QrCheckInDto } from "./dto/qr-check-in.dto";
+import { MobilePunchService } from "./punch/mobile-punch.service";
 import { AttendanceQrTokenRepository } from "./qr/attendance-qr-token.repository";
+
+const HR_ROLES = ["org_admin", "hr_ops"];
+/** Rows written by a capture channel (phone/QR/biometric/approved regularization) — payroll reads these, so self-service never overwrites them. */
+const PUNCH_SOURCES = ["Mobile", "QR", "Biometric", "Regularization"];
 
 function toUtcDate(isoDate: string): Date {
   return new Date(`${isoDate}T00:00:00.000Z`);
@@ -32,10 +39,24 @@ export class AttendanceService {
     private readonly flexRepository: FlexRepository,
     private readonly currentEmployee: CurrentEmployeeService,
     private readonly qrTokenRepository: AttendanceQrTokenRepository,
+    private readonly punches: MobilePunchService,
+    private readonly requestContext: RequestContextService,
   ) {}
 
+  /**
+   * Direct (manual) marking. HR may mark any employee on any past/today date; an employee may only mark THEMSELVES for
+   * TODAY, and never over a row written by a capture channel. Corrections for past days go through the regularization
+   * request flow (attendance/regularizations), which a manager/HR approves.
+   */
   async mark(dto: MarkAttendanceDto) {
     const { tenantId, employee } = await this.currentEmployee.resolve();
+    const isHr = (this.requestContext.store?.roles ?? []).some((r) => HR_ROLES.includes(r));
+
+    let targetEmployeeId = employee.id;
+    if (dto.employeeId && dto.employeeId !== employee.id) {
+      if (!isHr) throw new ForbiddenAppError(this.requestContext.correlationId);
+      targetEmployeeId = dto.employeeId;
+    }
 
     const date = toUtcDate(dto.date);
     if (date > todayUtcDate()) {
@@ -43,16 +64,29 @@ export class AttendanceService {
         { field: "date", code: "FUTURE_DATE", message: "Attendance cannot be marked for a future date." },
       ]);
     }
+    if (!isHr) {
+      if (date.getTime() !== todayUtcDate().getTime()) {
+        throw new ValidationAppError([
+          { field: "date", code: "PAST_DATE", message: "You can only mark today. For an earlier day, submit an attendance correction request." },
+        ]);
+      }
+      const existing = (await this.repository.findForEmployeeRange(tenantId, employee.id, date, date))[0];
+      if (existing && PUNCH_SOURCES.includes(existing.source)) {
+        throw new ValidationAppError([
+          { field: "date", code: "PUNCH_RECORDED", message: "Today's attendance was already recorded by a punch and can't be changed here." },
+        ]);
+      }
+    }
 
     let flexCompliant: boolean | undefined;
     if (dto.checkInTime && dto.checkOutTime) {
-      const flexAssignment = await this.flexRepository.findActiveForEmployee(tenantId, employee.id);
+      const flexAssignment = await this.flexRepository.findActiveForEmployee(tenantId, targetEmployeeId);
       if (flexAssignment) {
         flexCompliant = evaluateFlexCompliance(flexAssignment.policy, dto.checkInTime, dto.checkOutTime);
       }
     }
 
-    return this.repository.mark(tenantId, employee.id, date, dto.status, {
+    return this.repository.mark(tenantId, targetEmployeeId, date, dto.status, {
       checkInTime: dto.checkInTime,
       checkOutTime: dto.checkOutTime,
       flexCompliant,
@@ -60,19 +94,23 @@ export class AttendanceService {
   }
 
   /**
-   * "QR attendance" catalog gap closure — a second real capture channel
-   * beyond self-marked Manual. The scanning employee is already
-   * authenticated (their own logged-in device's camera reads the token),
-   * so this just validates the token belongs to their tenant and is still
-   * active, then marks today Present with source="QR".
+   * QR attendance — a kiosk/site QR scan. The token is validated strictly (a string that matches an ACTIVE token of
+   * this tenant), then the scan is recorded as a real punch (source "QR") through the same geofence + recorder path
+   * as the phone punch, so it can't be replayed for a free "Present".
    */
-  async checkInViaQr(token: string) {
-    const { tenantId, employee } = await this.currentEmployee.resolve();
+  async checkInViaQr(dto: QrCheckInDto) {
+    const { tenantId } = await this.currentEmployee.resolve();
+    const token = (dto as { token?: unknown }).token;
+    if (typeof token !== "string" || token.length < 8 || token.length > 200) {
+      throw new ValidationAppError([{ field: "token", code: "INVALID_TOKEN", message: "This QR code is invalid or no longer active." }]);
+    }
     const qrToken = await this.qrTokenRepository.findActiveByToken(tenantId, token);
     if (!qrToken) {
       throw new ValidationAppError([{ field: "token", code: "INVALID_TOKEN", message: "This QR code is invalid or no longer active." }]);
     }
-    return this.repository.mark(tenantId, employee.id, todayUtcDate(), "Present", { source: "QR" });
+    const { token: _token, ...punchFields } = dto;
+    void _token;
+    return this.punches.punch({ ...punchFields, direction: dto.direction ?? "Auto" }, "QR");
   }
 
   async listMine(from?: string, to?: string) {

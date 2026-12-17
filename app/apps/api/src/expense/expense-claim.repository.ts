@@ -63,15 +63,46 @@ export class ExpenseClaimRepository {
     );
   }
 
+  /** Guarded atomic Pending -> decided transition; returns rows changed (0 = lost the race, run no side effects). */
   async decide(
     tenantId: string,
     id: string,
     data: { status: string; decisionNote?: string; decidedByUserId: string },
-  ): Promise<void> {
-    await this.prisma.withTenant(tenantId, (tx) =>
+  ): Promise<number> {
+    const result = await this.prisma.withTenant(tenantId, (tx) =>
       tx.expenseClaim.updateMany({
-        where: { id, tenantId },
+        where: { id, tenantId, status: "Pending" },
         data: { ...data, decidedAt: new Date() },
+      }),
+    );
+    return result.count;
+  }
+
+  /** A live (non-cancelled/rejected) claim already using this receipt file. */
+  findByReceiptFile(tenantId: string, receiptFileId: string) {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.expenseClaim.findFirst({
+        where: { tenantId, receiptFileId, deletedAt: null, status: { notIn: ["Cancelled", "Rejected"] } },
+        select: { id: true },
+      }),
+    );
+  }
+
+  /** Exact-duplicate probe: same employee, date, amount and category on a live claim. */
+  findDuplicate(tenantId: string, employeeId: string, expenseDate: Date, amount: number, category: string) {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.expenseClaim.findFirst({
+        where: { tenantId, employeeId, expenseDate, amount, category, deletedAt: null, status: { notIn: ["Cancelled", "Rejected"] } },
+        select: { id: true },
+      }),
+    );
+  }
+
+  findTravelRequestForClaim(tenantId: string, id: string) {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.travelRequest.findFirst({
+        where: { id, tenantId, deletedAt: null },
+        select: { id: true, employeeId: true, status: true, startDate: true, endDate: true },
       }),
     );
   }

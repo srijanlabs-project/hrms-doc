@@ -1,7 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { AuthRepository } from "../../auth/auth.repository";
 import { CurrentEmployeeService } from "../../people/current-employee.service";
-import { AppError } from "../../platform/errors/app-error";
 import { ValidationAppError } from "../../platform/errors/errors";
 import { NotificationService } from "../../notifications/notification.service";
 import { RequisitionRepository } from "../requisition/requisition.repository";
@@ -59,18 +58,12 @@ export class ReferralService {
         source: "Referral",
         referredByEmployeeId: employee.id,
       });
-    } catch {
-      throw new AppError({
-        errorRef: "ERR-REFERRAL-001",
-        code: "REFERRAL-001",
-        category: "state-conflict",
-        severity: "medium",
-        httpStatus: 409,
-        message: `A candidate with email "${dto.email}" already exists.`,
-        retryable: false,
-        tenantSafe: true,
-        objectRef: "OBJ-CANDIDATE",
-      });
+    } catch (err) {
+      // Someone with this email is already in the pipeline. Answer exactly as for a fresh referral so this endpoint can't be used to learn who is (or was) a candidate.
+      if (typeof err === "object" && err !== null && (err as { code?: string }).code === "P2002") {
+        return { accepted: true };
+      }
+      throw err;
     }
 
     const application = await this.applicationRepository.create(tenantId, dto.requisitionId, candidate.id);
@@ -87,6 +80,7 @@ export class ReferralService {
       ),
     );
 
-    return { candidate, application };
+    void application; // created for HR; deliberately not echoed back (see the duplicate case above)
+    return { accepted: true };
   }
 }

@@ -48,4 +48,15 @@ export class LeaveEncashmentRepository {
     );
     return result.count;
   }
+
+  /** Days already reserved by Pending encashment requests for this employee/leave type. */
+  async sumPendingDays(tenantId: string, employeeId: string, leaveType: string, excludeId?: string): Promise<number> {
+    const result = await this.prisma.withTenant(tenantId, (tx) =>
+      tx.leaveEncashmentRequest.aggregate({
+        where: { tenantId, employeeId, leaveType, status: "Pending", ...(excludeId ? { id: { not: excludeId } } : {}) },
+        _sum: { days: true },
+      }),
+    );
+    return result._sum.days ?? 0;
+  }
 }

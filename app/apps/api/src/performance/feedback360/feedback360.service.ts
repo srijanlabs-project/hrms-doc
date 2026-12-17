@@ -64,9 +64,27 @@ export class Feedback360Service {
     }
   }
 
+  /**
+   * HR/org_admin and the subject's manager see full campaigns (incl. rater identities). The subject
+   * themself only gets the anonymised summary of CLOSED campaigns. Everyone else: 403.
+   */
   async listForSubject(subjectEmployeeId: string) {
-    const { tenantId } = this.requireAuthenticated();
-    return this.repository.findForSubject(tenantId, subjectEmployeeId);
+    const { tenantId, userId } = this.requireAuthenticated();
+    const subject = await this.employeeRepository.findById(tenantId, subjectEmployeeId);
+    if (!subject) {
+      throw new NotFoundAppError("OBJ-EMPLOYEE", "Subject employee not found.");
+    }
+    const user = await this.authRepository.findUserById(tenantId, userId);
+    const isAdmin = !!user?.roles.some((role) => ADMIN_ROLES.includes(role));
+    const isManager = !!user?.employeeId && user.employeeId === subject.managerId && user.employeeId !== subject.id;
+    if (isAdmin || isManager) {
+      return this.repository.findForSubject(tenantId, subjectEmployeeId);
+    }
+    if (!!user?.employeeId && user.employeeId === subject.id) {
+      const campaigns = await this.repository.findForSubject(tenantId, subjectEmployeeId);
+      return campaigns.filter((c) => c.status === "Closed").map((c) => summarize(c));
+    }
+    throw new ForbiddenAppError(this.requestContext.correlationId);
   }
 
   /** Self-service: the subject's own view of their released (Closed) campaigns — aggregated only, raters not attributed. */
@@ -130,6 +148,10 @@ export class Feedback360Service {
     if (rater.status !== "Invited") {
       throw stateConflict("This feedback response has already been submitted.", rater.status);
     }
+    const campaign = await this.findOrThrow(tenantId, rater.campaignId);
+    if (campaign.status !== "Open") {
+      throw stateConflict("Feedback can only be submitted while the campaign is Open.", campaign.status);
+    }
     return this.repository.submitResponse(tenantId, raterId, {
       rating: dto.rating,
       strengths: dto.strengths,
@@ -171,18 +193,24 @@ export class Feedback360Service {
   }
 }
 
-function summarize(campaign: CampaignWithRaters) {
+/** Minimum completed raters before any aggregate/text is released to the subject (k-anonymity floor). */
+export const MIN_RATERS_FOR_SUMMARY = 3;
+
+export function summarize(campaign: CampaignWithRaters) {
   const completed = campaign.raters.filter((r) => r.status === "Completed");
-  const averageRating = completed.length
-    ? Math.round((completed.reduce((sum, r) => sum + (r.rating ?? 0), 0) / completed.length) * 10) / 10
-    : null;
+  const base = { id: campaign.id, cycleYear: campaign.cycleYear, closedAt: campaign.closedAt, responseCount: completed.length };
+  if (completed.length < MIN_RATERS_FOR_SUMMARY) {
+    return { ...base, averageRating: null, strengths: [] as string[], developmentAreas: [] as string[], suppressed: true };
+  }
+  const averageRating = Math.round((completed.reduce((sum, r) => sum + (r.rating ?? 0), 0) / completed.length) * 10) / 10;
+  // Sorted so the order cannot be correlated with rater nomination/submission order.
+  const texts = (pick: (r: (typeof completed)[number]) => string | null) =>
+    completed.map(pick).filter((s): s is string => !!s).sort();
   return {
-    id: campaign.id,
-    cycleYear: campaign.cycleYear,
-    closedAt: campaign.closedAt,
-    responseCount: completed.length,
+    ...base,
     averageRating,
-    strengths: completed.map((r) => r.strengths).filter((s): s is string => !!s),
-    developmentAreas: completed.map((r) => r.developmentAreas).filter((s): s is string => !!s),
+    strengths: texts((r) => r.strengths),
+    developmentAreas: texts((r) => r.developmentAreas),
+    suppressed: false,
   };
 }

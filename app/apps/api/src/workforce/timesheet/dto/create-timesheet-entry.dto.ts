@@ -5,7 +5,7 @@ export class CreateTimesheetEntryDto {
   date!: string;
 
   @IsPositive()
-  @Max(24)
+  @Max(16)
   hours!: number;
 
   @IsString()

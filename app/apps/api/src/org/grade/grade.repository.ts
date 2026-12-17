@@ -14,6 +14,17 @@ export class GradeRepository {
     );
   }
 
+  /** Pay-band-free projection for non-HR callers — grade identity only, never minCompensation/maxCompensation. */
+  findAllBasic(tenantId: string): Promise<Pick<Grade, "id" | "code" | "name" | "band" | "status">[]> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.grade.findMany({
+        where: { tenantId, deletedAt: null },
+        select: { id: true, code: true, name: true, band: true, status: true },
+        orderBy: { createdAt: "asc" },
+      }),
+    );
+  }
+
   findById(tenantId: string, id: string): Promise<Grade | null> {
     return this.prisma.withTenant(tenantId, (tx) => tx.grade.findFirst({ where: { id, tenantId, deletedAt: null } }));
   }

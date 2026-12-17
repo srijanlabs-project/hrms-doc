@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { AppraisalService } from "./appraisal.service";
 import { CreateAppraisalDto } from "./dto/create-appraisal.dto";
@@ -38,21 +39,21 @@ export class AppraisalController {
 
   @Post(":id/self-review")
   @HttpCode(200)
-  async submitSelfReview(@Param("id") id: string, @Body() dto: SubmitReviewDto) {
+  async submitSelfReview(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: SubmitReviewDto) {
     const data = await this.service.submitSelfReview(id, dto.rating, dto.comments);
     return { data };
   }
 
   @Post(":id/manager-review")
   @HttpCode(200)
-  async submitManagerReview(@Param("id") id: string, @Body() dto: SubmitReviewDto) {
+  async submitManagerReview(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: SubmitReviewDto) {
     const data = await this.service.submitManagerReview(id, dto.rating, dto.comments);
     return { data };
   }
 
   @Post(":id/finalize")
   @HttpCode(200)
-  async finalize(@Param("id") id: string) {
+  async finalize(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.finalize(id);
     return { data };
   }

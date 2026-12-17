@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post } from "@nestjs/common";
 import { CreateItinerarySegmentDto } from "./dto/create-itinerary-segment.dto";
 import { ItinerarySegmentService } from "./itinerary-segment.service";
 
@@ -8,21 +8,21 @@ export class ItinerarySegmentController {
   constructor(private readonly service: ItinerarySegmentService) {}
 
   @Get()
-  async listForTravelRequest(@Param("travelRequestId") travelRequestId: string) {
+  async listForTravelRequest(@Param("travelRequestId", ParseUUIDPipe) travelRequestId: string) {
     const data = await this.service.listForTravelRequest(travelRequestId);
     return { data };
   }
 
   @Post()
   @HttpCode(201)
-  async addSegment(@Param("travelRequestId") travelRequestId: string, @Body() dto: CreateItinerarySegmentDto) {
+  async addSegment(@Param("travelRequestId", ParseUUIDPipe) travelRequestId: string, @Body() dto: CreateItinerarySegmentDto) {
     const data = await this.service.addSegment(travelRequestId, dto);
     return { data };
   }
 
   @Delete(":segmentId")
   @HttpCode(200)
-  async removeSegment(@Param("travelRequestId") travelRequestId: string, @Param("segmentId") segmentId: string) {
+  async removeSegment(@Param("travelRequestId", ParseUUIDPipe) travelRequestId: string, @Param("segmentId", ParseUUIDPipe) segmentId: string) {
     await this.service.removeSegment(travelRequestId, segmentId);
     return { data: { removed: true } };
   }

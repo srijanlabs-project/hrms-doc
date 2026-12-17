@@ -90,13 +90,23 @@ export class AiDataService {
     return payslips[0] ?? null;
   }
 
-  async getHeadcount(tenantId: string): Promise<number> {
+  /** Org-wide headcount is management information: admin/HR/manager only (AiService bypasses controller-level @Roles). */
+  async getHeadcount(tenantId: string): Promise<number | "restricted"> {
+    const roles = this.requestContext.roles;
+    if (![...ADMIN_ROLES, "manager"].some((role) => roles.includes(role))) {
+      return "restricted";
+    }
     const employees = await this.employeeRepository.findAll(tenantId);
     return employees.length;
   }
 
   /** Same aggregate the Workforce Analytics page charts — headcount/attrition trend, unrestricted by role like getHeadcount above. */
-  async getWorkforceTrendSummary(): Promise<{ headcount: number; separations: number; attritionRate: number } | null> {
+  async getWorkforceTrendSummary(): Promise<{ headcount: number; separations: number; attritionRate: number } | null | "restricted"> {
+    // The Workforce Analytics controller is org_admin/hr_ops only; the AI tool must not be a back door around it.
+    const roles = this.requestContext.roles;
+    if (!ADMIN_ROLES.some((role) => roles.includes(role))) {
+      return "restricted";
+    }
     const points = await this.workforceAnalyticsService.getTrend(3);
     const latest = points.at(-1);
     return latest ? { headcount: latest.headcount, separations: latest.separations, attritionRate: latest.attritionRate } : null;

@@ -12,6 +12,7 @@ import {
   AuthenticationAppError,
   ForbiddenAppError,
   NotFoundAppError,
+  ValidationAppError,
 } from "../../platform/errors/errors";
 import type { CreatePerDiemPolicyDto } from "./dto/create-per-diem-policy.dto";
 import type { SubmitPerDiemClaimDto } from "./dto/submit-per-diem-claim.dto";
@@ -19,6 +20,14 @@ import { PerDiemClaimRepository } from "./per-diem-claim.repository";
 import { PerDiemPolicyRepository } from "./per-diem-policy.repository";
 
 type Decision = "Approved" | "Rejected";
+
+/** Sane absolute ceiling when a claim is not tied to a trip. */
+export const MAX_PER_DIEM_DAYS = 90;
+
+/** Inclusive calendar-day length of a trip. */
+export function tripLengthDays(start: Date, end: Date): number {
+  return Math.max(1, Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1);
+}
 
 function stateConflict(message: string, currentState: string) {
   return new AppError({
@@ -80,11 +89,53 @@ export class PerDiemService {
   async submitClaim(dto: SubmitPerDiemClaimDto) {
     const { tenantId, employee } = await this.currentEmployee.resolve();
 
-    const policy = dto.policyId
-      ? await this.policyRepository.findById(tenantId, dto.policyId)
-      : await this.policyRepository.findEffective(tenantId, dto.category!, employee, dto.cityTier);
+    const { userId } = this.requireAuthenticated();
+    const user = await this.authRepository.findUserById(tenantId, userId);
+    const isHr = !!user?.roles.some((role) => role === "org_admin" || role === "hr_ops");
+
+    // Only HR may pick an arbitrary policy. Everyone else gets the policy that applies to THEIR grade /
+    // designation / department: a client-chosen policyId is used only to learn the category, then the
+    // effective policy for the claimant is resolved server-side.
+    let policy;
+    if (dto.policyId && isHr) {
+      policy = await this.policyRepository.findById(tenantId, dto.policyId);
+    } else {
+      let category = dto.category;
+      if (!category && dto.policyId) {
+        category = (await this.policyRepository.findById(tenantId, dto.policyId))?.category as typeof dto.category;
+      }
+      if (!category) {
+        throw new ValidationAppError([{ field: "category", code: "REQUIRED", message: "category is required." }]);
+      }
+      policy = await this.policyRepository.findEffective(tenantId, category, employee, dto.cityTier);
+    }
     if (!policy || !policy.active) {
       throw new NotFoundAppError("OBJ-PER-DIEM-POLICY", "Per diem policy not found.");
+    }
+
+    // Days are bounded by the trip's own length (when linked) or a sane absolute maximum; a linked trip
+    // must be the caller's own and approved, and the same trip cannot be claimed beyond its length twice.
+    let maxDays = MAX_PER_DIEM_DAYS;
+    if (dto.travelRequestId) {
+      const trip = await this.claimRepository.findTrip(tenantId, dto.travelRequestId);
+      if (!trip || trip.employeeId !== employee.id || !["Approved", "Completed"].includes(trip.status)) {
+        throw new ValidationAppError([
+          { field: "travelRequestId", code: "INVALID_TRIP", message: "travelRequestId must be one of your own approved trips." },
+        ]);
+      }
+      maxDays = tripLengthDays(trip.startDate, trip.endDate);
+      const alreadyClaimed = await this.claimRepository.sumLiveDaysForTrip(tenantId, trip.id);
+      if (alreadyClaimed + dto.numberOfDays > maxDays) {
+        throw stateConflict(
+          `This trip is ${maxDays} day(s) long and ${alreadyClaimed} day(s) are already claimed; a further ${dto.numberOfDays} would exceed it.`,
+          "Duplicate",
+        );
+      }
+    }
+    if (dto.numberOfDays > maxDays) {
+      throw new ValidationAppError([
+        { field: "numberOfDays", code: "EXCEEDS_MAX", message: `numberOfDays cannot exceed ${maxDays}.` },
+      ]);
     }
 
     const { approverEmployeeId, approverUserId } = await this.resolveApprover(tenantId, employee.managerId);
@@ -153,7 +204,10 @@ export class PerDiemService {
       throw stateConflict(`This claim is already ${claim.status.toLowerCase()}.`, claim.status);
     }
 
-    await this.claimRepository.decide(tenantId, id, { status: decision, decisionNote: note, decidedByUserId: userId });
+    const won = await this.claimRepository.decide(tenantId, id, { status: decision, decisionNote: note, decidedByUserId: userId });
+    if (won !== 1) {
+      throw stateConflict("This claim was already decided.", "Decided");
+    }
 
     const employeeUser = await this.authRepository.findUserByEmployeeId(tenantId, claim.employeeId);
     if (employeeUser) {

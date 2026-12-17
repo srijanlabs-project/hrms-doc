@@ -1,3 +1,4 @@
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { BookingService } from "./booking.service";
@@ -30,7 +31,7 @@ export class BookingController {
 
   @Post(":id/cancel")
   @HttpCode(200)
-  async cancel(@Param("id") id: string) {
+  async cancel(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.cancel(id);
     return { data };
   }

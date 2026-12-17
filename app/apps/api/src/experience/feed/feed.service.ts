@@ -1,6 +1,8 @@
 import { Injectable } from "@nestjs/common";
+import { assertFileUploadedByCaller } from "../../common/files/file-ownership";
 import { CurrentEmployeeService } from "../../people/current-employee.service";
 import { NotFoundAppError } from "../../platform/errors/errors";
+import { PrismaService } from "../../platform/prisma/prisma.service";
 import type { CreateCommentDto } from "./dto/create-comment.dto";
 import type { CreatePostDto } from "./dto/create-post.dto";
 import { FeedRepository } from "./feed.repository";
@@ -16,10 +18,14 @@ export class FeedService {
   constructor(
     private readonly repository: FeedRepository,
     private readonly currentEmployee: CurrentEmployeeService,
+    private readonly prisma: PrismaService,
   ) {}
 
   async createPost(dto: CreatePostDto) {
-    const { tenantId, employee } = await this.currentEmployee.resolve();
+    const { tenantId, userId, employee } = await this.currentEmployee.resolve();
+    // The attachment must be the author's own upload (HR exempt) — otherwise anyone could publish
+    // someone else's private file by id.
+    await assertFileUploadedByCaller(this.prisma, { tenantId, userId, fileId: dto.fileId, field: "fileId" });
     return this.repository.createPost(tenantId, {
       employeeId: employee.id,
       body: dto.body,
@@ -28,9 +34,12 @@ export class FeedService {
     });
   }
 
+  /** Each post carries `likedByMe` so the heart state survives reloads and devices (no client-side bookkeeping). */
   async listFeed(communityId?: string) {
-    const { tenantId } = await this.currentEmployee.resolve();
-    return this.repository.findFeed(tenantId, communityId);
+    const { tenantId, employee } = await this.currentEmployee.resolve();
+    const posts = await this.repository.findFeed(tenantId, communityId);
+    const liked = await this.repository.findLikedPostIds(tenantId, employee.id, posts.map((p) => p.id));
+    return posts.map((p) => ({ ...p, likedByMe: liked.has(p.id) }));
   }
 
   async comment(postId: string, dto: CreateCommentDto) {

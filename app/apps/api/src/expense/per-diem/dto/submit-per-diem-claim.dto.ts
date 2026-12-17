@@ -1,10 +1,10 @@
-import { IsIn, IsInt, IsOptional, IsUUID, Min, ValidateIf } from "class-validator";
+import { IsIn, IsInt, IsOptional, IsUUID, Max, Min, ValidateIf } from "class-validator";
 
 const CATEGORIES = ["Domestic", "International", "Other"] as const;
 const CITY_TIERS = ["Metro", "Tier1", "Tier2"] as const;
 
 export class SubmitPerDiemClaimDto {
-  /** Manual override — when omitted, the effective policy is auto-resolved from `category` + the claimant's grade/designation/department. */
+  /** HR-only override. For everyone else it is ignored beyond identifying the category; the policy is always resolved from the claimant's own grade/designation/department. */
   @IsOptional()
   @IsUUID()
   policyId?: string;
@@ -19,6 +19,6 @@ export class SubmitPerDiemClaimDto {
   @IsIn(CITY_TIERS)
   cityTier?: (typeof CITY_TIERS)[number];
 
-  @IsInt() @Min(1) numberOfDays!: number;
+  @IsInt() @Min(1) @Max(90) numberOfDays!: number;
   @IsOptional() @IsUUID() travelRequestId?: string;
 }

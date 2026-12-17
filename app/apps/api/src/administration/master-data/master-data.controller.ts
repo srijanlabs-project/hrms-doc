@@ -1,7 +1,9 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from "@nestjs/common";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { CreateMasterDataOptionDto } from "./dto/create-master-data-option.dto";
 import { CreateMasterDataSetDto } from "./dto/create-master-data-set.dto";
+import { UpdateMasterDataOptionDto } from "./dto/update-master-data-option.dto";
+import { UpdateMasterDataSetDto } from "./dto/update-master-data-set.dto";
 import { MasterDataService } from "./master-data.service";
 
 /** "Dynamic masters" catalog gap closure. HTTP only — no business logic. */
@@ -24,6 +26,22 @@ export class MasterDataController {
   @Get("sets/:key")
   async getSetByKey(@Param("key") key: string) {
     return { data: await this.service.getSetByKey(key) };
+  }
+
+  @Patch("sets/:id")
+  async updateSet(@Param("id") id: string, @Body() dto: UpdateMasterDataSetDto) {
+    return { data: await this.service.updateSet(id, dto) };
+  }
+
+  @Delete("sets/:id")
+  @HttpCode(204)
+  async deleteSet(@Param("id") id: string) {
+    await this.service.deleteSet(id);
+  }
+
+  @Patch("sets/:id/options/:optionId")
+  async updateOption(@Param("id") id: string, @Param("optionId") optionId: string, @Body() dto: UpdateMasterDataOptionDto) {
+    return { data: await this.service.updateOption(id, optionId, dto) };
   }
 
   @Post("sets/:id/options")

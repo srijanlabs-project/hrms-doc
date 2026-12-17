@@ -13,6 +13,7 @@ import {
   ForbiddenAppError,
   NotFoundAppError,
 } from "../platform/errors/errors";
+import { TravelAdvanceRepository } from "./advance/travel-advance.repository";
 import { TravelRequestRepository } from "./travel-request.repository";
 import type { CreateTravelRequestDto } from "./dto/create-travel-request.dto";
 
@@ -49,6 +50,7 @@ export class TravelRequestService {
     private readonly currentEmployee: CurrentEmployeeService,
     private readonly requestContext: RequestContextService,
     private readonly delegationService: DelegationService,
+    private readonly advanceRepository: TravelAdvanceRepository,
   ) {}
 
   async create(dto: CreateTravelRequestDto) {
@@ -129,7 +131,10 @@ export class TravelRequestService {
       throw stateConflict(`This request is already ${request.status.toLowerCase()}.`, request.status);
     }
 
-    await this.repository.decide(tenantId, id, { status: decision, decisionNote: note, decidedByUserId: userId });
+    const won = await this.repository.decide(tenantId, id, { status: decision, decisionNote: note, decidedByUserId: userId });
+    if (won !== 1) {
+      throw stateConflict("This request was already decided or cancelled.", "Decided");
+    }
 
     const employeeUser = await this.authRepository.findUserByEmployeeId(tenantId, request.employeeId);
     if (employeeUser) {
@@ -150,6 +155,8 @@ export class TravelRequestService {
     if (count === 0) {
       throw new NotFoundAppError("OBJ-TRAVEL-REQUEST", "Request not found, not yours, or no longer pending.");
     }
+    // A cancelled trip must not leave a live cash advance behind.
+    await this.advanceRepository.voidOpenForTrip(tenantId, id, "Trip cancelled");
   }
 
   /** Admin-only stand-in for the whole booking/travel-desk downstream flow — see schema.prisma's TravelRequest comment. */

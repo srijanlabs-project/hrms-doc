@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { computeChapter6ADeductions } from "../calc/chapter-vi-a";
 import { computeHraExemption } from "../calc/hra-exemption";
-import { financialYearMonths } from "../calc/financial-year";
+import { financialYearMonths, financialYearOf } from "../calc/financial-year";
 import { computeLtaExemption } from "../calc/lta-exemption";
 import { STANDARD_DEDUCTION } from "../calc/payroll-calculator";
 import { DocumentGenerationService } from "../../platform/document-generation/document-generation.service";
@@ -10,6 +10,7 @@ import { RequestContextService } from "../../platform/context/request-context.se
 import { AuthenticationAppError, ValidationAppError } from "../../platform/errors/errors";
 import { PrismaService } from "../../platform/prisma/prisma.service";
 import { IdentityFinanceRepository } from "../../people/identity-finance/identity-finance.repository";
+import { CurrentEmployeeService } from "../../people/current-employee.service";
 import { PayrollRunRepository } from "../run/payroll-run.repository";
 import { PriorEmploymentIncomeRepository } from "../prior-employment/prior-employment-income.repository";
 
@@ -56,7 +57,28 @@ export class Form16Service {
     private readonly documentGeneration: DocumentGenerationService,
     private readonly prisma: PrismaService,
     private readonly requestContext: RequestContextService,
+    private readonly currentEmployee: CurrentEmployeeService,
   ) {}
+
+  /** Ownership by construction: both self-service methods resolve the employee from the session, never from input. */
+  async listMyYears() {
+    const { tenantId, employee } = await this.currentEmployee.resolve();
+    const results = await this.payrollRunRepository.findApprovedResultsForEmployee(tenantId, employee.id);
+    const counts = new Map<string, number>();
+    for (const r of results) {
+      const fy = financialYearOf(new Date(Date.UTC(r.payrollRun.periodYear, r.payrollRun.periodMonth - 1, 1)));
+      counts.set(fy, (counts.get(fy) ?? 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([financialYear, months]) => ({ financialYear, months }));
+  }
+
+  async generateForMe(financialYear: string) {
+    const { employee } = await this.currentEmployee.resolve();
+    if (!/^\d{4}-\d{2}$/.test(financialYear)) {
+      throw new ValidationAppError([{ field: "financialYear", code: "FORMAT", message: "Use a financial year like 2026-27." }]);
+    }
+    return this.generate(employee.id, financialYear);
+  }
 
   async generate(employeeId: string, financialYear: string) {
     const { tenantId } = this.requireAuthenticated();

@@ -8,7 +8,8 @@ import { NotificationService } from "../../notifications/notification.service";
 import { PrismaService } from "../../platform/prisma/prisma.service";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { AppError } from "../../platform/errors/app-error";
-import { AuthenticationAppError, NotFoundAppError } from "../../platform/errors/errors";
+import { AuthenticationAppError, NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
+import { assertNotOwnRecord } from "../../platform/security/segregation-of-duties";
 import { CourseRepository } from "../course/course.repository";
 import { EnrollmentRepository } from "./enrollment.repository";
 
@@ -106,29 +107,54 @@ export class EnrollmentService {
   }
 
   /**
-   * W3·E12 gap closure ("assessments"): only meaningful for a course with a
-   * configured passingScore — submitting completes the enrollment on a pass,
-   * or leaves it Enrolled (with the result recorded) for a retry on a fail.
+   * Quiz path (the only learner-facing one): score/maxScore are computed server-side from the
+   * question bank by AssessmentQuestionService. Ownership of the enrollment is enforced here.
    */
   async submitAssessment(id: string, score: number, maxScore: number) {
     const { tenantId, employee } = await this.currentEmployee.resolve();
     const enrollment = await this.findOwnedOrThrow(tenantId, employee.id, id);
+    return this.applyAssessment(tenantId, enrollment, score, maxScore);
+  }
+
+  /**
+   * HR/admin-only manual score entry (e.g. an offline/instructor-led assessment). Learners must NOT be
+   * able to self-report a score, so the HTTP route is @Roles-gated; SoD blocks recording your own.
+   */
+  async recordAssessmentAsHr(id: string, score: number, maxScore: number) {
+    const { tenantId, userId } = this.requireAuthenticated();
+    const enrollment = await this.repository.findById(tenantId, id);
+    if (!enrollment) {
+      throw new NotFoundAppError("OBJ-ENROLLMENT", "Enrollment not found.");
+    }
+    await assertNotOwnRecord(this.authRepository, this.requestContext.correlationId, tenantId, userId, enrollment.employeeId);
+    return this.applyAssessment(tenantId, enrollment, score, maxScore);
+  }
+
+  private async applyAssessment(
+    tenantId: string,
+    enrollment: Awaited<ReturnType<EnrollmentRepository["findById"]>> & object,
+    score: number,
+    maxScore: number,
+  ) {
     if (enrollment.status !== "Enrolled" && enrollment.status !== "Overdue") {
       throw stateConflict("Only an active enrollment can submit an assessment.", enrollment.status);
     }
     if (enrollment.course.passingScore === null) {
       throw stateConflict("This course has no assessment configured.", enrollment.status);
     }
+    if (!(maxScore > 0) || !(score >= 0) || score > maxScore) {
+      throw new ValidationAppError([{ field: "score", code: "OUT_OF_RANGE", message: "score must be between 0 and maxScore." }]);
+    }
 
     const percentage = (score / maxScore) * 100;
     const passed = percentage >= enrollment.course.passingScore;
-    await this.repository.updateStatus(tenantId, id, {
+    await this.repository.updateStatus(tenantId, enrollment.id, {
       assessmentScore: score,
       assessmentMaxScore: maxScore,
       assessmentPassed: passed,
       ...(passed ? { status: "Completed", completedAt: new Date() } : {}),
     });
-    return this.repository.findById(tenantId, id);
+    return this.repository.findById(tenantId, enrollment.id);
   }
 
   async withdraw(id: string) {
@@ -236,11 +262,11 @@ export class EnrollmentService {
     return enrollment;
   }
 
-  private requireAuthenticated(): { tenantId: string } {
-    const { tenantId } = this.requestContext.store ?? {};
-    if (!tenantId) {
+  private requireAuthenticated(): { tenantId: string; userId: string } {
+    const { tenantId, userId } = this.requestContext.store ?? {};
+    if (!tenantId || !userId) {
       throw new AuthenticationAppError(this.requestContext.correlationId);
     }
-    return { tenantId };
+    return { tenantId, userId };
   }
 }

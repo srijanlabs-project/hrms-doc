@@ -1,4 +1,4 @@
-import { IsDateString, IsIn, IsNumber, IsOptional, IsPositive, IsString, IsUUID, Length, Min } from "class-validator";
+import { IsBoolean, IsDateString, IsIn, IsNumber, IsOptional, IsPositive, IsString, IsUUID, Length, Min } from "class-validator";
 
 const EXPENSE_CATEGORIES = ["Travel", "Lodging", "Meals", "Transport", "Mileage", "OfficeSupplies", "Other"] as const;
 
@@ -51,4 +51,9 @@ export class CreateExpenseClaimDto {
   @IsString()
   @Length(0, 20)
   gstNumber?: string;
+
+  /** Set to true to knowingly submit a claim identical to an existing one (same date, amount, category). */
+  @IsOptional()
+  @IsBoolean()
+  acknowledgeDuplicate?: boolean;
 }

@@ -1,8 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import type { User } from "@prisma/client";
+import { randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { AuditService } from "../platform/audit/audit.service";
+import { assertWithinLimit, consume, rateLimitingDisabled, reset } from "../platform/rate-limit/attempt-limiter";
 import { RequestContextService } from "../platform/context/request-context.service";
 import { AuthenticationAppError, ForbiddenAppError } from "../platform/errors/errors";
 import { AuthRepository } from "./auth.repository";
@@ -35,6 +37,10 @@ export interface MfaPendingResult {
 export type VerifyOtpResult = LoginResult | MfaPendingResult;
 
 const MFA_PENDING_TTL_S = 5 * 60;
+const PROXY_SESSION_TTL_MS = 30 * 60 * 1000;
+const TEN_MINUTES_MS = 10 * 60 * 1000;
+/** MFA-pending tokens already redeemed (jti -> expiry); a pending token works exactly once. */
+const redeemedPendingTokens = new Map<string, number>();
 
 /** Generic message for every login failure mode, per 01-authentication.md §4: never help enumerate accounts. */
 const INVALID_CREDENTIALS_MESSAGE = "Invalid workspace, email, or code.";
@@ -57,13 +63,20 @@ export class AuthService {
    * it's a fixed constant either way, so its presence carries no
    * information about whether the account actually exists.
    */
-  async requestOtp(dto: RequestOtpDto): Promise<{ sent: true; devOtp?: string }> {
-    const tenant = await this.repository.findTenantByCode(dto.tenantCode);
+  async requestOtp(dto: RequestOtpDto, ipAddress?: string): Promise<{ sent: true; devOtp?: string }> {
     const email = dto.email.trim().toLowerCase();
+    // Throttling: a hard per-address cap (429), and a per-account cap that is silent (same response,
+    // no new code) so it cannot be used to probe which accounts exist or to flood someone with codes.
+    let accountThrottled = false;
+    if (!rateLimitingDisabled()) {
+      assertWithinLimit(`otp-req-ip:${ipAddress ?? "unknown"}`, 30, TEN_MINUTES_MS);
+      accountThrottled = !consume(`otp-req:${dto.tenantCode.toLowerCase()}:${email}`, 5, TEN_MINUTES_MS);
+    }
+    const tenant = await this.repository.findTenantByCode(dto.tenantCode);
     const user =
       tenant && tenant.status === "active" ? await this.repository.findUserByEmail(tenant.id, email) : null;
 
-    if (tenant && user && user.status === "Active") {
+    if (tenant && user && user.status === "Active" && !accountThrottled) {
       await this.repository.invalidateOutstandingOtpChallenges(tenant.id, user.id);
       const code = await this.otpProvider.send(email);
       const codeHash = await bcrypt.hash(code, 10);
@@ -94,6 +107,11 @@ export class AuthService {
   async verifyOtp(dto: VerifyOtpDto, deviceInfo?: SessionDeviceInfo): Promise<VerifyOtpResult> {
     const sessionInfo: SessionDeviceInfo = { ...deviceInfo, client: dto.client ?? "web", deviceLabel: dto.deviceLabel };
     const correlationId = this.requestContext.correlationId;
+    const accountKey = `otp-verify:${dto.tenantCode.toLowerCase()}:${dto.email.trim().toLowerCase()}`;
+    if (!rateLimitingDisabled()) {
+      assertWithinLimit(`otp-verify-ip:${deviceInfo?.ipAddress ?? "unknown"}`, 60, TEN_MINUTES_MS);
+      assertWithinLimit(accountKey, 10, TEN_MINUTES_MS);
+    }
 
     const tenant = await this.repository.findTenantByCode(dto.tenantCode);
     if (!tenant || tenant.status !== "active") {
@@ -111,12 +129,20 @@ export class AuthService {
       throw new AuthenticationAppError(correlationId, INVALID_CREDENTIALS_MESSAGE);
     }
 
-    const matches = await bcrypt.compare(dto.otp, challenge.codeHash);
-    if (!matches) {
-      await this.repository.incrementOtpAttempt(tenant.id, challenge.id);
+    // Claim the attempt atomically BEFORE comparing, so parallel guesses cannot exceed the cap.
+    if (!(await this.repository.reserveOtpAttempt(tenant.id, challenge.id, OTP_MAX_ATTEMPTS))) {
       throw new AuthenticationAppError(correlationId, INVALID_CREDENTIALS_MESSAGE);
     }
-    await this.repository.consumeOtpChallenge(tenant.id, challenge.id);
+    const matches = await bcrypt.compare(dto.otp, challenge.codeHash);
+    if (!matches) {
+      await this.audit.recordForTenant(tenant.id, { actorUserId: user.id, entityType: "User", entityId: user.id, action: "Auth.loginFailed", after: { ipAddress: deviceInfo?.ipAddress, client: sessionInfo.client } });
+      throw new AuthenticationAppError(correlationId, INVALID_CREDENTIALS_MESSAGE);
+    }
+    // Two concurrent requests with the same correct code: only one may redeem it.
+    if (!(await this.repository.consumeOtpChallengeOnce(tenant.id, challenge.id))) {
+      throw new AuthenticationAppError(correlationId, INVALID_CREDENTIALS_MESSAGE);
+    }
+    reset(accountKey);
 
     const activeMfaFactor = await this.mfaService.findActiveFactorForUser(tenant.id, user.id);
     if (activeMfaFactor) {
@@ -124,6 +150,7 @@ export class AuthService {
         sub: user.id,
         tenantId: tenant.id,
         purpose: "mfa-pending",
+        jti: randomUUID(),
         client: sessionInfo.client,
         deviceLabel: sessionInfo.deviceLabel,
       };
@@ -131,7 +158,9 @@ export class AuthService {
       return { mfaRequired: true, pendingToken };
     }
 
-    return this.issueSession(tenant.id, user, sessionInfo);
+    const result = await this.issueSession(tenant.id, user, sessionInfo);
+    await this.audit.recordForTenant(tenant.id, { actorUserId: user.id, entityType: "User", entityId: user.id, action: "Auth.login", after: { ipAddress: deviceInfo?.ipAddress, client: sessionInfo.client } });
+    return result;
   }
 
   async completeMfaChallenge(pendingToken: string, code: string): Promise<LoginResult> {
@@ -142,20 +171,33 @@ export class AuthService {
     } catch {
       throw new AuthenticationAppError(correlationId, "Your MFA challenge has expired. Sign in again.");
     }
-    if (payload.purpose !== "mfa-pending") {
+    if (payload.purpose !== "mfa-pending" || !payload.jti) {
       throw new AuthenticationAppError(correlationId, "Your MFA challenge has expired. Sign in again.");
     }
+    const now = Date.now();
+    for (const [id, expiresAt] of redeemedPendingTokens) if (expiresAt < now) redeemedPendingTokens.delete(id);
+    if (redeemedPendingTokens.has(payload.jti)) {
+      throw new AuthenticationAppError(correlationId, "Your MFA challenge has expired. Sign in again.");
+    }
+    // Authenticator codes are only 6 digits: cap guesses per person, not per token (a new token is one OTP away).
+    const mfaKey = `mfa-challenge:${payload.tenantId}:${payload.sub}`;
+    if (!rateLimitingDisabled()) assertWithinLimit(mfaKey, 5, TEN_MINUTES_MS);
 
     const user = await this.repository.findUserById(payload.tenantId, payload.sub);
     if (!user || user.status !== "Active") {
       throw new AuthenticationAppError(correlationId, INVALID_CREDENTIALS_MESSAGE);
     }
     const factor = await this.mfaService.findActiveFactorForUser(payload.tenantId, user.id);
-    if (!factor || !this.mfaService.verifyCode(factor.secretBase32, code)) {
+    if (!factor || !(await this.mfaService.verifyFactorCode(factor, code))) {
+      await this.audit.recordForTenant(payload.tenantId, { actorUserId: user.id, entityType: "User", entityId: user.id, action: "Auth.mfaFailed" });
       throw new AuthenticationAppError(correlationId, "That code didn't match. Check your authenticator app and try again.");
     }
 
-    return this.issueSession(payload.tenantId, user, { client: payload.client ?? "web", deviceLabel: payload.deviceLabel });
+    redeemedPendingTokens.set(payload.jti, now + MFA_PENDING_TTL_S * 1000);
+    reset(mfaKey);
+    const result = await this.issueSession(payload.tenantId, user, { client: payload.client ?? "web", deviceLabel: payload.deviceLabel });
+    await this.audit.recordForTenant(payload.tenantId, { actorUserId: user.id, entityType: "User", entityId: user.id, action: "Auth.login", after: { mfa: true, client: payload.client ?? "web" } });
+    return result;
   }
 
   /**
@@ -181,9 +223,10 @@ export class AuthService {
    * Admin-initiated support login as another user (06-delegation.md-adjacent
    * "proxy login" from 03-identity-and-access). Never allowed into another
    * org_admin/hr_ops account — no privilege escalation via impersonation.
-   * Ends the caller's own admin session, mirroring how a real support agent
-   * would switch identities; logging back in as themselves afterward is the
-   * expected flow. Fully audited.
+   * The new session is short-lived (30 min), carries the support user's id in the token
+   * (so every audit row and the request context know who is really acting) and cannot
+   * approve, reject, release or pay anything (AuthGuard) — the real person must decide.
+   * Logging back in as themselves afterwards is the expected flow. Fully audited.
    */
   async proxyLogin(targetUserId: string): Promise<LoginResult> {
     const { tenantId, userId: actorUserId } = this.requireAuthenticated();
@@ -195,7 +238,10 @@ export class AuthService {
       throw new ForbiddenAppError(this.requestContext.correlationId);
     }
 
-    const result = await this.issueSession(tenantId, target);
+    if (actorUserId === targetUserId) {
+      throw new ForbiddenAppError(this.requestContext.correlationId);
+    }
+    const result = await this.issueSession(tenantId, target, undefined, { impersonatorUserId: actorUserId });
     await this.audit.record({
       actorUserId,
       entityType: "User",
@@ -216,8 +262,9 @@ export class AuthService {
   }
 
   async logout(): Promise<void> {
-    const { tenantId, sessionId } = this.requireAuthenticated();
+    const { tenantId, userId, sessionId } = this.requireAuthenticated();
     await this.repository.revokeSession(tenantId, sessionId);
+    await this.audit.recordForTenant(tenantId, { actorUserId: userId, entityType: "User", entityId: userId, action: "Auth.logout" });
   }
 
   async getCurrentSession() {
@@ -260,19 +307,21 @@ export class AuthService {
   async revokeSessionById(id: string): Promise<void> {
     const { tenantId, userId } = this.requireAuthenticated();
     await this.repository.revokeSessionForUser(tenantId, userId, id);
+    await this.audit.recordForTenant(tenantId, { actorUserId: userId, entityType: "User", entityId: userId, action: "Auth.sessionRevoked", after: { sessionId: id } });
   }
 
   private async issueSession(
     tenantId: string,
     user: User,
     deviceInfo?: SessionDeviceInfo,
+    options?: { impersonatorUserId?: string },
   ): Promise<LoginResult> {
     const client = deviceInfo?.client ?? "web";
-    const ttlMs = client === "mobile" ? MOBILE_SESSION_TTL_MS : SESSION_TTL_MS;
+    const ttlMs = options?.impersonatorUserId ? PROXY_SESSION_TTL_MS : client === "mobile" ? MOBILE_SESSION_TTL_MS : SESSION_TTL_MS;
     const expiresAt = new Date(Date.now() + ttlMs);
     const session = await this.repository.createSession(tenantId, user.id, expiresAt, deviceInfo);
 
-    const payload: JwtPayload = { sub: user.id, tenantId, sid: session.id, roles: user.roles };
+    const payload: JwtPayload = { sub: user.id, tenantId, sid: session.id, roles: user.roles, imp: options?.impersonatorUserId };
     const token = this.jwtService.sign(payload, { expiresIn: Math.floor(ttlMs / 1000) });
 
     return { token, expiresAt, client, user: { id: user.id, email: user.email, roles: user.roles } };

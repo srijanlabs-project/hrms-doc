@@ -36,6 +36,9 @@ import { PersonalDetailService } from "./personal-detail/personal-detail.service
 import { SalaryRevisionController } from "./salary-revision/salary-revision.controller";
 import { SalaryRevisionRepository } from "./salary-revision/salary-revision.repository";
 import { SalaryRevisionService } from "./salary-revision/salary-revision.service";
+import { SensitiveChangeController } from "./sensitive-change/sensitive-change.controller";
+import { SensitiveChangeRepository } from "./sensitive-change/sensitive-change.repository";
+import { SensitiveChangeService } from "./sensitive-change/sensitive-change.service";
 import { TimelineController } from "./timeline/timeline.controller";
 import { TimelineService } from "./timeline/timeline.service";
 import { UserAccessController } from "./user-access/user-access.controller";
@@ -63,6 +66,7 @@ import { UserAccessService } from "./user-access/user-access.service";
     BankAccountChangeRequestController,
     IdentityDocumentChangeRequestController,
     EmployeeDocumentReviewController,
+    SensitiveChangeController,
   ],
   providers: [
     EmployeeService,
@@ -91,6 +95,8 @@ import { UserAccessService } from "./user-access/user-access.service";
     UserAccessRepository,
     DependentService,
     DependentRepository,
+    SensitiveChangeService,
+    SensitiveChangeRepository,
   ],
   exports: [
     EmployeeRepository,

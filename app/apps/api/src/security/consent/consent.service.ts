@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { AuthRepository } from "../../auth/auth.repository";
 import { CurrentEmployeeService } from "../../people/current-employee.service";
 import { RequestContextService } from "../../platform/context/request-context.service";
-import { ForbiddenAppError } from "../../platform/errors/errors";
+import { ForbiddenAppError, ValidationAppError } from "../../platform/errors/errors";
 import { ConsentRepository } from "./consent.repository";
 
 export const CONSENT_PURPOSES = [
@@ -34,6 +34,9 @@ export class ConsentService {
   }
 
   async setMine(purpose: string, status: "Granted" | "Revoked", notes?: string) {
+    if (!(CONSENT_PURPOSES as readonly string[]).includes(purpose)) {
+      throw new ValidationAppError([{ field: "purpose", code: "UNKNOWN_PURPOSE", message: `purpose must be one of: ${CONSENT_PURPOSES.join(", ")}.` }]);
+    }
     const { tenantId, employee } = await this.currentEmployee.resolve();
     return this.repository.upsert(tenantId, employee.id, purpose, status, notes);
   }

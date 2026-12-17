@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { AuthRepository } from "../../auth/auth.repository";
 import { ForbiddenAppError as SodForbiddenError } from "../../platform/errors/errors";
 import { violatesSegregationOfDuties } from "../../platform/security/segregation-of-duties";
+import { EmployeeRepository } from "../../people/employee/employee.repository";
 import { LeaveLedgerRepository } from "../ledger/leave-ledger.repository";
 import { CurrentEmployeeService } from "../../people/current-employee.service";
 import { ArrearRepository } from "../../payroll/arrear/arrear.repository";
@@ -51,6 +52,7 @@ export class LeaveEncashmentService {
     private readonly currentEmployee: CurrentEmployeeService,
     private readonly requestContext: RequestContextService,
     private readonly authRepository: AuthRepository,
+    private readonly employeeRepository: EmployeeRepository,
   ) {}
 
   async create(dto: CreateEncashmentRequestDto) {
@@ -97,6 +99,24 @@ export class LeaveEncashmentService {
     const { tenantId, userId } = this.requireAuthenticated();
     const request = await this.findOrThrow(tenantId, id);
     await this.assertNotOwnRequest(tenantId, userId, request.employeeId);
+    if (request.status !== "Pending") {
+      throw stateConflict("Only a Pending request can be approved.", request.status);
+    }
+
+    // Re-check the balance at approval time: other leave/encashment may have consumed it since the request
+    // was raised. This request's own reservation is excluded so it is not counted against itself.
+    const requester = await this.employeeRepository.findById(tenantId, request.employeeId);
+    if (!requester) {
+      throw new NotFoundAppError("OBJ-EMPLOYEE", "Employee not found.");
+    }
+    const available = await this.balanceService.getAvailable(tenantId, requester, request.leaveType, {
+      excludeEncashmentRequestId: request.id,
+    });
+    if (request.days > available) {
+      throw new ValidationAppError([
+        { field: "days", code: "INSUFFICIENT_BALANCE", message: `Only ${available} day(s) of ${request.leaveType} leave are now available.` },
+      ]);
+    }
 
     const count = await this.repository.decide(tenantId, id, { status: "Approved", decidedByUserId: userId });
     if (count === 0) {

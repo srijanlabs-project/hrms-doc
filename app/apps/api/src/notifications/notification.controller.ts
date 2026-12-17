@@ -1,5 +1,15 @@
-import { Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, Post, Put } from "@nestjs/common";
+import { IsBoolean, IsString, Length } from "class-validator";
 import { NotificationService } from "./notification.service";
+
+export class SetPreferenceDto {
+  @IsString()
+  @Length(1, 40)
+  category!: string;
+
+  @IsBoolean()
+  enabled!: boolean;
+}
 
 @Controller("notifications")
 export class NotificationController {
@@ -9,6 +19,17 @@ export class NotificationController {
   async list() {
     const data = await this.service.list();
     return { data };
+  }
+
+  /** Per-category on/off switches (critical categories are listed but locked on). */
+  @Get("preferences")
+  async preferences() {
+    return { data: await this.service.listPreferences() };
+  }
+
+  @Put("preferences")
+  async setPreference(@Body() dto: SetPreferenceDto) {
+    return { data: await this.service.setPreference(dto.category, dto.enabled) };
   }
 
   @Post(":id/read")

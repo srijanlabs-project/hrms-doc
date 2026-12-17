@@ -48,6 +48,17 @@ export class TravelAdvanceRepository {
     );
   }
 
+  /** A cancelled trip can't need a cash advance: close every not-yet-disbursed advance (a disbursed one stays for recovery). */
+  async voidOpenForTrip(tenantId: string, travelRequestId: string, note: string): Promise<number> {
+    const result = await this.prisma.withTenant(tenantId, (tx) =>
+      tx.travelAdvance.updateMany({
+        where: { tenantId, travelRequestId, status: { in: ["Requested", "Approved"] } },
+        data: { status: "Rejected", decisionNote: note, decidedAt: new Date() },
+      }),
+    );
+    return result.count;
+  }
+
   async decide(
     tenantId: string,
     id: string,

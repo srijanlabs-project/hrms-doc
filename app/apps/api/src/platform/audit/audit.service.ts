@@ -25,7 +25,23 @@ export class AuditService {
     if (!tenantId || !actorUserId) {
       return;
     }
-    await this.repository.create(tenantId, { ...input, actorUserId });
+    // Work done by a support user signed in as someone else is attributed to both people.
+    const impersonatorUserId = this.requestContext.store?.impersonatorUserId;
+    const after = impersonatorUserId
+      ? input.after && typeof input.after === "object" && !Array.isArray(input.after)
+        ? { ...(input.after as Record<string, unknown>), _impersonatedBy: impersonatorUserId }
+        : { value: input.after ?? null, _impersonatedBy: impersonatorUserId }
+      : input.after;
+    await this.repository.create(tenantId, { ...input, after, actorUserId });
+  }
+
+  /** For events that happen before a session exists (sign-in attempts): the tenant is passed explicitly. Never throws. */
+  async recordForTenant(tenantId: string, input: CreateAuditLogInput): Promise<void> {
+    try {
+      await this.repository.create(tenantId, input);
+    } catch {
+      // Auditing a sign-in event must never block or break the sign-in flow itself.
+    }
   }
 
   async listRecent() {

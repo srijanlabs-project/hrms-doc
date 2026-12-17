@@ -63,7 +63,7 @@ export class EmployeeController {
   @Roles("org_admin", "hr_ops")
   @Post("bulk/upload")
   @HttpCode(200)
-  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_UPLOAD_BYTES } }))
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 20, parts: 25 } }))
   async uploadBulk(@Query("dryRun") dryRun: string | undefined, @UploadedFile() file: Express.Multer.File | undefined) {
     if (!file) {
       throw new ValidationAppError([{ field: "file", code: "REQUIRED", message: "A .xlsx file is required." }]);

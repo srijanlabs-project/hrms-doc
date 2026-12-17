@@ -122,7 +122,6 @@ export class OvertimeService {
     let compOffDaysCredited: number | undefined;
     if (decision === "Approved" && request.settlementType === "CompOff") {
       compOffDaysCredited = Math.round((request.hoursRequested / HOURS_PER_COMP_OFF_DAY) * 100) / 100;
-      await this.creditCompOff(tenantId, request.employeeId, compOffDaysCredited, userId, request.date);
     } else if (decision === "Approved") {
       const compensation = await this.compensationRepository.findCurrent(tenantId, request.employeeId);
       if (compensation) {
@@ -131,13 +130,20 @@ export class OvertimeService {
       }
     }
 
-    await this.repository.decide(tenantId, id, {
+    const won = await this.repository.decide(tenantId, id, {
       status: decision,
       payableAmount,
       compOffDaysCredited,
       decisionNote: note,
       decidedByUserId: userId,
     });
+    if (won !== 1) {
+      throw stateConflict("This request was already decided.", "Decided");
+    }
+    // Side effect only AFTER winning the guarded transition, so a double-click/parallel approve credits once.
+    if (compOffDaysCredited !== undefined) {
+      await this.creditCompOff(tenantId, request.employeeId, compOffDaysCredited, userId, request.date);
+    }
     return this.repository.findById(tenantId, id);
   }
 

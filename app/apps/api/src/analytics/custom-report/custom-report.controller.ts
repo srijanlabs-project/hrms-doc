@@ -4,7 +4,6 @@ import { Roles } from "../../auth/decorators/roles.decorator";
 import { CustomReportService } from "./custom-report.service";
 import { CreateReportDefinitionDto } from "./dto/create-report-definition.dto";
 import { RunReportDto } from "./dto/run-report.dto";
-import type { ReportableEntityType } from "./field-registry";
 
 /** W5·E25 Analytics and BI — configurable custom-report builder. */
 @Roles("org_admin", "hr_ops")
@@ -47,16 +46,12 @@ export class CustomReportController {
   /** Same-origin link — a plain <a href> download, session cookie rides along automatically. */
   @Get("export")
   async export(
-    @Query("entityType") entityType: ReportableEntityType,
-    @Query("selectedFields") selectedFields: string,
+    @Query("entityType") entityType: string | undefined,
+    @Query("selectedFields") selectedFields: string | undefined,
     @Query("filters") filters: string | undefined,
     @Res() res: Response,
   ) {
-    const { filename, csv } = await this.service.exportCsv({
-      entityType,
-      selectedFields: selectedFields ? selectedFields.split(",") : [],
-      filters: filters ? (JSON.parse(filters) as Record<string, string | number | boolean>) : undefined,
-    });
+    const { filename, csv } = await this.service.exportCsvFromQuery(entityType, selectedFields, filters);
     res.setHeader("Content-Type", "text/csv");
     res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
     res.send(csv);

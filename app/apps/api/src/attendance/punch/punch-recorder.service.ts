@@ -8,6 +8,8 @@ import { AttendancePunchRepository } from "./attendance-punch.repository";
 
 export type PunchDirection = "In" | "Out";
 export type PunchSource = "Mobile" | "Biometric" | "QR";
+/** Max age of an offline-captured punch the server will still accept. */
+export const OFFLINE_MAX_BACKDATE_MS = 24 * 60 * 60 * 1000;
 
 export interface RecordPunchInput {
   at: Date;
@@ -23,6 +25,12 @@ export interface RecordPunchInput {
   flags?: string[];
   deviceRef?: string | null;
   verifyMode?: string | null;
+  deviceModel?: string | null;
+  osVersion?: string | null;
+  wifiBssid?: string | null;
+  wifiSsid?: string | null;
+  selfieFileId?: string | null;
+  offlineCapturedAt?: Date | null;
 }
 
 export interface RecordPunchResult {
@@ -81,6 +89,12 @@ export class PunchRecorderService {
       flags: input.flags ?? [],
       deviceRef: input.deviceRef ?? null,
       verifyMode: input.verifyMode ?? null,
+      deviceModel: input.deviceModel ?? null,
+      osVersion: input.osVersion ?? null,
+      wifiBssid: input.wifiBssid ?? null,
+      wifiSsid: input.wifiSsid ?? null,
+      selfieFileId: input.selfieFileId ?? null,
+      offlineCapturedAt: input.offlineCapturedAt ?? null,
     });
 
     await this.rollUpDay(tenantId, employeeId, localDateString(input.at), input.source);

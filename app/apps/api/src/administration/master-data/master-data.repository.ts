@@ -47,6 +47,38 @@ export class MasterDataRepository {
     );
   }
 
+  updateSet(tenantId: string, id: string, data: { label: string }): Promise<MasterDataSet> {
+    return this.prisma.withTenant(tenantId, async (tx) => {
+      await tx.masterDataSet.updateMany({ where: { id, tenantId }, data });
+      return tx.masterDataSet.findFirstOrThrow({ where: { id, tenantId } });
+    });
+  }
+
+  /** Options go with the set (FK cascade). */
+  deleteSet(tenantId: string, id: string): Promise<void> {
+    return this.prisma.withTenant(tenantId, async (tx) => {
+      await tx.masterDataSet.deleteMany({ where: { id, tenantId } });
+    });
+  }
+
+  updateOption(
+    tenantId: string,
+    masterDataSetId: string,
+    optionId: string,
+    data: { label?: string; sortOrder?: number },
+  ): Promise<MasterDataOption | null> {
+    return this.prisma.withTenant(tenantId, async (tx) => {
+      await tx.masterDataOption.updateMany({ where: { id: optionId, tenantId, masterDataSetId }, data });
+      return tx.masterDataOption.findFirst({ where: { id: optionId, tenantId, masterDataSetId } });
+    });
+  }
+
+  findOptionByValue(tenantId: string, masterDataSetId: string, value: string): Promise<MasterDataOption | null> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.masterDataOption.findFirst({ where: { tenantId, masterDataSetId, value } }),
+    );
+  }
+
   removeOption(tenantId: string, masterDataSetId: string, optionId: string): Promise<void> {
     return this.prisma.withTenant(tenantId, async (tx) => {
       await tx.masterDataOption.deleteMany({ where: { id: optionId, tenantId, masterDataSetId } });

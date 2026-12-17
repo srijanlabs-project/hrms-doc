@@ -45,8 +45,8 @@ export class VisitorController {
   @Post(":id/check-in")
   @HttpCode(200)
   @Roles("org_admin", "hr_ops")
-  async checkIn(@Param("id") id: string) {
-    const data = await this.service.checkIn(id);
+  async checkIn(@Param("id") id: string, @Body("passCode") passCode?: string) {
+    const data = await this.service.checkIn(id, typeof passCode === "string" ? passCode : undefined);
     return { data };
   }
 
@@ -60,6 +60,7 @@ export class VisitorController {
 
   @Post("expiry-sweep/run-now")
   @HttpCode(200)
+  @Roles("org_admin", "hr_ops")
   async runExpirySweepNow() {
     await this.service.runExpirySweepNow();
     return { data: { triggered: true } };

@@ -66,7 +66,9 @@ export class AssessmentQuestionService {
 
     let score = 0;
     const maxScore = questions.reduce((sum, q) => sum + q.points, 0);
-    for (const answer of dto.answers) {
+    // One answer per question: the last-submitted answer wins, so repeating a correct answer can't inflate the score.
+    const answersByQuestion = new Map(dto.answers.map((a) => [a.questionId, a]));
+    for (const answer of answersByQuestion.values()) {
       const question = questionById.get(answer.questionId);
       if (question && question.correctOptionIndex === answer.selectedOptionIndex) {
         score += question.points;

@@ -1,6 +1,9 @@
 import { Injectable } from "@nestjs/common";
 import { AuthRepository } from "../../auth/auth.repository";
+import { assertFileUploadedByCaller } from "../../common/files/file-ownership";
 import { RequestContextService } from "../../platform/context/request-context.service";
+import { PrismaService } from "../../platform/prisma/prisma.service";
+import { assertNotOwnRecord } from "../../platform/security/segregation-of-duties";
 import { AppError } from "../../platform/errors/app-error";
 import { AuthenticationAppError, ForbiddenAppError, NotFoundAppError } from "../../platform/errors/errors";
 import { EmployeeRepository } from "../employee/employee.repository";
@@ -45,6 +48,7 @@ export class CareerService {
     private readonly employeeRepository: EmployeeRepository,
     private readonly authRepository: AuthRepository,
     private readonly requestContext: RequestContextService,
+    private readonly prisma: PrismaService,
   ) {}
 
   async getAll(employeeId: string) {
@@ -59,6 +63,7 @@ export class CareerService {
     if (!employee) {
       throw new NotFoundAppError("OBJ-EMPLOYEE", "Employee not found.");
     }
+    await assertNotOwnRecord(this.authRepository, this.requestContext.correlationId, tenantId, userId, employeeId);
 
     const history = await this.repository.createAssignmentHistory(tenantId, {
       employeeId,
@@ -98,11 +103,12 @@ export class CareerService {
   }
 
   async decideProbation(id: string, dto: DecideProbationDto) {
-    const { tenantId } = this.requireAuthenticated();
+    const { tenantId, userId } = this.requireAuthenticated();
     const record = await this.repository.findProbationById(tenantId, id);
     if (!record) {
       throw new NotFoundAppError("OBJ-PROBATION", "Probation record not found.");
     }
+    await assertNotOwnRecord(this.authRepository, this.requestContext.correlationId, tenantId, userId, record.employeeId);
     if (record.status !== "OnProbation" && record.status !== "Extended") {
       throw stateConflict(`This probation record is already ${record.status}.`, record.status);
     }
@@ -120,6 +126,7 @@ export class CareerService {
     if (!employee) {
       throw new NotFoundAppError("OBJ-EMPLOYEE", "Employee not found.");
     }
+    await assertNotOwnRecord(this.authRepository, this.requestContext.correlationId, tenantId, userId, employeeId);
     const renewal = await this.repository.createContractRenewal(
       tenantId,
       employeeId,
@@ -133,6 +140,9 @@ export class CareerService {
 
   async addDocument(employeeId: string, dto: CreateEmployeeDocumentDto) {
     const tenantId = await this.assertSelfOrAdmin(employeeId);
+    if (dto.fileId) {
+      await assertFileUploadedByCaller(this.prisma, { tenantId, userId: this.requireAuthenticated().userId, fileId: dto.fileId, field: "fileId" });
+    }
     return this.repository.createDocument(tenantId, employeeId, dto);
   }
 
@@ -148,17 +158,25 @@ export class CareerService {
     if (!document) {
       throw new NotFoundAppError("OBJ-EMPLOYEE-DOCUMENT", "Employee document not found.");
     }
+    await this.assertNotOwnDocument(tenantId, userId, document.employeeId);
     return this.repository.updateDocumentStatus(tenantId, id, { status: "Verified", verifiedByUserId: userId });
   }
 
-  /** "Lightweight e-signature acknowledgment" catalog gap closure — self-or-admin, matching addDocument's own permission shape. One signature per document. */
+  /**
+   * "Lightweight e-signature acknowledgment" catalog gap closure. The signature is the employee's own act:
+   * only the employee the document belongs to may sign it — HR cannot sign on their behalf (there is no
+   * "collected offline" status in the schema, so HR is simply blocked). One signature per document.
+   */
   async signDocument(id: string, dto: SignEmployeeDocumentDto) {
-    const { tenantId } = this.requireAuthenticated();
+    const { tenantId, userId } = this.requireAuthenticated();
     const document = await this.repository.findDocumentById(tenantId, id);
     if (!document) {
       throw new NotFoundAppError("OBJ-EMPLOYEE-DOCUMENT", "Employee document not found.");
     }
-    await this.assertSelfOrAdmin(document.employeeId);
+    const user = await this.authRepository.findUserById(tenantId, userId);
+    if (!user?.employeeId || user.employeeId !== document.employeeId) {
+      throw new ForbiddenAppError(this.requestContext.correlationId);
+    }
     const existing = await this.repository.findSignature(tenantId, id);
     if (existing) {
       throw new AppError({
@@ -183,6 +201,7 @@ export class CareerService {
     if (!document) {
       throw new NotFoundAppError("OBJ-EMPLOYEE-DOCUMENT", "Employee document not found.");
     }
+    await this.assertNotOwnDocument(tenantId, userId, document.employeeId);
     return this.repository.updateDocumentStatus(tenantId, id, { status: "Rejected", verifiedByUserId: userId, reviewNote });
   }
 
@@ -231,6 +250,14 @@ export class CareerService {
       throw new NotFoundAppError("OBJ-LEGAL-HOLD", "No active legal hold on this document.");
     }
     return this.repository.releaseLegalHold(tenantId, existing.id);
+  }
+
+  /** Segregation of duties: an HR user cannot verify/reject a document that belongs to themself. */
+  private async assertNotOwnDocument(tenantId: string, userId: string, documentEmployeeId: string): Promise<void> {
+    const user = await this.authRepository.findUserById(tenantId, userId);
+    if (user?.employeeId && user.employeeId === documentEmployeeId) {
+      throw new ForbiddenAppError(this.requestContext.correlationId);
+    }
   }
 
   /** Actual org_admin/hr_ops gating happens via @Roles on the controller routes that call these methods. */

@@ -5,7 +5,11 @@ import { AppError } from "../../platform/errors/app-error";
 import { AuthenticationAppError, NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
 import { QUESTION_TYPES, type CreateSurveyDto } from "./dto/create-survey.dto";
 import type { SubmitSurveyResponseDto } from "./dto/submit-response.dto";
+import { validateSurveyAnswers } from "./survey-answer-validation";
 import { SurveyRepository } from "./survey.repository";
+
+/** k-anonymity floor for anonymous survey results. */
+export const MIN_ANONYMOUS_RESPONSES = 5;
 
 function stateConflict(message: string, currentState: string) {
   return new AppError({
@@ -75,7 +79,7 @@ export class SurveyService {
     const { tenantId, employee } = await this.currentEmployee.resolve();
     const [surveys, responses] = await Promise.all([
       this.repository.findPublished(tenantId),
-      this.repository.findResponsesForEmployee(tenantId, employee.id),
+      this.repository.findRespondentsForEmployee(tenantId, employee.id),
     ]);
     const respondedSurveyIds = new Set(responses.map((r) => r.surveyId));
     return surveys.map((survey) => ({ ...survey, hasResponded: respondedSurveyIds.has(survey.id) }));
@@ -120,7 +124,7 @@ export class SurveyService {
       throw stateConflict("This survey is not currently accepting responses.", survey.status);
     }
 
-    const existing = await this.repository.findResponseByEmployee(tenantId, id, employee.id);
+    const existing = await this.repository.findRespondent(tenantId, id, employee.id);
     if (existing) {
       throw stateConflict("You have already responded to this survey.", "Responded");
     }
@@ -133,11 +137,22 @@ export class SurveyService {
       ]);
     }
 
-    return this.repository.createResponse(tenantId, {
+    const answerErrors = validateSurveyAnswers(survey.questions, dto.answers);
+    if (answerErrors.length > 0) {
+      throw new ValidationAppError(answerErrors);
+    }
+
+    const created = await this.repository.createResponse(tenantId, {
       surveyId: id,
       employeeId: employee.id,
+      anonymous: survey.isAnonymous,
       answers: dto.answers.map((a) => ({ questionId: a.questionId, ratingValue: a.ratingValue, textValue: a.textValue })),
     });
+    if (!created) {
+      throw stateConflict("You have already responded to this survey.", "Responded");
+    }
+    // Never echo the stored response of an anonymous survey back with linkable detail.
+    return survey.isAnonymous ? { id: created.id, surveyId: id, submitted: true } : created;
   }
 
   /** org_admin/hr_ops only. Never exposes employeeId when the survey is anonymous. */
@@ -149,20 +164,18 @@ export class SurveyService {
     }
     const responses = await this.repository.findResponsesWithAnswers(tenantId, id);
 
-    // "Pulse surveys" catalog gap closure — real anonymity for isAnonymous
-    // surveys needs a k-anonymity floor, not just omitting employeeId from
-    // the payload: with only 1-2 respondents, aggregate stats (a single
-    // rating, a single free-text answer) are still individually
-    // identifiable. Below this floor, withhold the breakdown entirely.
-    const MIN_ANONYMOUS_RESPONSES = 3;
-    if (survey.isAnonymous && responses.length < MIN_ANONYMOUS_RESPONSES) {
+    // Anonymous surveys: a k-anonymity floor (small groups are individually identifiable) AND results are
+    // only released once the survey is Closed. Releasing live would let HR poll and diff the aggregate
+    // after each submission to attribute a single response to whoever just answered.
+    if (survey.isAnonymous && (survey.status !== "Closed" || responses.length < MIN_ANONYMOUS_RESPONSES)) {
       return {
         surveyId: survey.id,
         title: survey.title,
         isAnonymous: survey.isAnonymous,
-        responseCount: responses.length,
+        responseCount: survey.status === "Closed" ? responses.length : null,
         questionResults: null,
         withheldForAnonymity: true,
+        withheldReason: survey.status !== "Closed" ? "SURVEY_STILL_OPEN" : "BELOW_MINIMUM_RESPONSES",
       };
     }
 
@@ -173,7 +186,8 @@ export class SurveyService {
         const average = ratings.length > 0 ? ratings.reduce((sum, v) => sum + v, 0) / ratings.length : null;
         return { questionId: question.id, text: question.text, type: question.type, averageRating: average, responseCount: ratings.length };
       }
-      const textAnswers = answers.map((a) => a.textValue).filter((v): v is string => !!v);
+      // Sorted so the order cannot be correlated with submission order.
+      const textAnswers = answers.map((a) => a.textValue).filter((v): v is string => !!v).sort();
       return { questionId: question.id, text: question.text, type: question.type, textAnswers };
     });
 
@@ -184,6 +198,7 @@ export class SurveyService {
       responseCount: responses.length,
       questionResults,
       withheldForAnonymity: false,
+      withheldReason: null,
     };
   }
 

@@ -16,6 +16,8 @@ export interface RequestContextStore {
   userId?: string;
   sessionId?: string;
   roles?: string[];
+  /** Set when a support user signed in as this user (proxy login); every action is attributable to them. */
+  impersonatorUserId?: string;
 }
 
 /**
@@ -67,12 +69,13 @@ export class RequestContextService {
   }
 
   /** Called once by AuthGuard after verifying a session; mutates the live store in place. */
-  setAuthenticated(auth: { tenantId: string; userId: string; sessionId: string; roles: string[] }): void {
+  setAuthenticated(auth: { tenantId: string; userId: string; sessionId: string; roles: string[]; impersonatorUserId?: string }): void {
     const store = this.storage.getStore();
     if (!store) return;
     store.tenantId = auth.tenantId;
     store.userId = auth.userId;
     store.sessionId = auth.sessionId;
     store.roles = auth.roles;
+    store.impersonatorUserId = auth.impersonatorUserId;
   }
 }

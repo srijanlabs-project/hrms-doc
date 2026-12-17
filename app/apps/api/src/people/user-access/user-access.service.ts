@@ -3,6 +3,7 @@ import { AuditService } from "../../platform/audit/audit.service";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { NotFoundAppError } from "../../platform/errors/errors";
 import type { AssignableRole } from "./dto/provision-login.dto";
+import { assertCanChangeRoles, assertCanGrantRolesAtProvisioning, assertNotLastOrgAdmin, removesOrgAdmin } from "./role-policy";
 import { UserAccessRepository, type EmployeeAccessRow } from "./user-access.repository";
 
 const DEFAULT_ROLES: AssignableRole[] = ["employee"];
@@ -54,6 +55,7 @@ export class UserAccessService {
 
   /** Single-employee provisioning — the correction path (fix a typo'd email, then retry one person rather than the whole roster). */
   async provisionOne(employeeId: string, roles?: AssignableRole[]): Promise<ProvisionResult> {
+    assertCanGrantRolesAtProvisioning(this.requestContext.roles, roles ?? DEFAULT_ROLES);
     const rows = await this.repository.findEmployeeAccess(this.tenantId);
     const row = rows.find((r) => r.employeeId === employeeId);
     if (!row) {
@@ -64,6 +66,7 @@ export class UserAccessService {
 
   /** Bulk path: every employee that has no login yet. Idempotent — employees who already have one are reported as skipped, not re-created or errored. */
   async provisionMissing(roles?: AssignableRole[]): Promise<{ created: number; skipped: number; results: ProvisionResult[] }> {
+    assertCanGrantRolesAtProvisioning(this.requestContext.roles, roles ?? DEFAULT_ROLES);
     const rows = await this.repository.findEmployeeAccess(this.tenantId);
     const results: ProvisionResult[] = [];
     for (const row of rows) {
@@ -75,11 +78,25 @@ export class UserAccessService {
   }
 
   async updateRoles(userId: string, roles: AssignableRole[]) {
+    const target = await this.repository.findUserForRoleChange(this.tenantId, userId);
+    if (!target) {
+      throw new NotFoundAppError("OBJ-USER", "User not found.");
+    }
+    assertCanChangeRoles({
+      actorUserId: this.requestContext.userId ?? "",
+      actorRoles: this.requestContext.roles,
+      targetUserId: userId,
+      currentRoles: target.roles,
+      newRoles: roles,
+    });
+    if (removesOrgAdmin(target.roles, roles) && target.status === "Active") {
+      assertNotLastOrgAdmin(await this.repository.countActiveOrgAdmins(this.tenantId, userId));
+    }
     const count = await this.repository.updateRoles(this.tenantId, userId, roles);
     if (count === 0) {
       throw new NotFoundAppError("OBJ-USER", "User not found.");
     }
-    await this.audit.record({ entityType: "User", entityId: userId, action: "RolesUpdated", after: { roles } });
+    await this.audit.record({ entityType: "User", entityId: userId, action: "RolesUpdated", before: { roles: target.roles }, after: { roles } });
     return { id: userId, roles };
   }
 

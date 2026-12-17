@@ -106,7 +106,7 @@ export class LeaveRequestService {
         ]);
       }
 
-      const request = await this.repository.create(tenantId, {
+      const request = await this.createOrConflict(tenantId, {
         employeeId: employee.id,
         leaveType: dto.leaveType,
         startDate,
@@ -155,7 +155,7 @@ export class LeaveRequestService {
 
     // Matrix-driven: create the request first (approverId starts null), then resolve the
     // chain's first step against it as the ApprovalInstance's polymorphic sourceId.
-    const request = await this.repository.create(tenantId, {
+    const request = await this.createOrConflict(tenantId, {
       employeeId: employee.id,
       leaveType: dto.leaveType,
       startDate,
@@ -202,6 +202,26 @@ export class LeaveRequestService {
     }
 
     return { ...request, approverId: currentStep.approverEmployeeId, warning };
+  }
+
+  /** 409 when the employee already has a Pending/Approved request overlapping these dates. */
+  private async createOrConflict(tenantId: string, data: Parameters<LeaveRequestRepository["createUnlessOverlapping"]>[1]) {
+    const created = await this.repository.createUnlessOverlapping(tenantId, data);
+    if (!created) {
+      throw new AppError({
+        errorRef: "ERR-LEAVE-003",
+        code: "LEAVE-003",
+        category: "state-conflict",
+        severity: "medium",
+        httpStatus: 409,
+        message: "You already have a pending or approved leave request overlapping these dates.",
+        retryable: false,
+        tenantSafe: true,
+        objectRef: "OBJ-LEAVE-REQUEST",
+        details: { currentState: "Overlap" },
+      });
+    }
+    return created;
   }
 
   async listMine() {
@@ -312,7 +332,22 @@ export class LeaveRequestService {
       await this.approvalInstanceRepository.finalizeInstance(tenantId, instance.id, "Rejected");
     }
 
-    await this.repository.decide(tenantId, id, { status: finalDecision, decisionNote: note, decidedByUserId: userId });
+    // Guarded Pending -> decided transition: only the winner of a concurrent decide/cancel runs side effects.
+    const won = await this.repository.decide(tenantId, id, { status: finalDecision, decisionNote: note, decidedByUserId: userId });
+    if (won !== 1) {
+      throw new AppError({
+        errorRef: "ERR-LEAVE-002",
+        code: "LEAVE-002",
+        category: "state-conflict",
+        severity: "medium",
+        httpStatus: 409,
+        message: "This request was already decided or cancelled.",
+        retryable: false,
+        tenantSafe: true,
+        objectRef: "OBJ-LEAVE-REQUEST",
+        details: { currentState: "Decided" },
+      });
+    }
 
     const employeeUser = await this.authRepository.findUserByEmployeeId(tenantId, request.employeeId);
     if (employeeUser) {

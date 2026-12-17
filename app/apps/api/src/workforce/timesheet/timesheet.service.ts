@@ -7,9 +7,13 @@ import { CurrentEmployeeService } from "../../people/current-employee.service";
 import { EmployeeRepository } from "../../people/employee/employee.repository";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { AppError } from "../../platform/errors/app-error";
-import { AuthenticationAppError, ForbiddenAppError, NotFoundAppError } from "../../platform/errors/errors";
+import { AuthenticationAppError, ForbiddenAppError, NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
 import type { CreateTimesheetEntryDto } from "./dto/create-timesheet-entry.dto";
 import { TimesheetRepository } from "./timesheet.repository";
+
+/** Hard sanity limits on logged time. */
+export const MAX_ENTRY_HOURS = 16;
+export const MAX_DAILY_HOURS = 24;
 
 type Decision = "Approved" | "Rejected";
 
@@ -51,14 +55,31 @@ export class TimesheetService {
     const { tenantId, employee } = await this.currentEmployee.resolve();
     const { approverEmployeeId } = await this.resolveApprover(tenantId, employee.managerId);
 
-    return this.repository.create(tenantId, {
-      employeeId: employee.id,
-      date: new Date(`${dto.date}T00:00:00.000Z`),
-      hours: dto.hours,
-      activity: dto.activity,
-      status: "Submitted",
-      approverId: approverEmployeeId,
-    });
+    if (dto.hours > MAX_ENTRY_HOURS) {
+      throw new ValidationAppError([{ field: "hours", code: "EXCEEDS_MAX", message: `A single entry cannot exceed ${MAX_ENTRY_HOURS} hours.` }]);
+    }
+    const result = await this.repository.createWithinDailyCap(
+      tenantId,
+      {
+        employeeId: employee.id,
+        date: new Date(`${dto.date}T00:00:00.000Z`),
+        hours: dto.hours,
+        activity: dto.activity,
+        status: "Submitted",
+        approverId: approverEmployeeId,
+      },
+      MAX_DAILY_HOURS,
+    );
+    if (!result.ok) {
+      throw new ValidationAppError([
+        {
+          field: "hours",
+          code: "DAILY_CAP_EXCEEDED",
+          message: `A day cannot total more than ${MAX_DAILY_HOURS} hours (${result.alreadyLogged} already logged for ${dto.date}).`,
+        },
+      ]);
+    }
+    return result.entry;
   }
 
   async listMine() {
@@ -105,7 +126,10 @@ export class TimesheetService {
       throw stateConflict(`This entry is already ${entry.status.toLowerCase()}.`, entry.status);
     }
 
-    await this.repository.decide(tenantId, id, { status: decision, decisionNote: note, decidedByUserId: userId });
+    const won = await this.repository.decide(tenantId, id, { status: decision, decisionNote: note, decidedByUserId: userId });
+    if (won !== 1) {
+      throw stateConflict("This entry was already decided or withdrawn.", "Decided");
+    }
     return this.repository.findById(tenantId, id);
   }
 
@@ -115,6 +139,17 @@ export class TimesheetService {
     if (count === 0) {
       throw new NotFoundAppError("OBJ-TIMESHEET-ENTRY", "Entry not found, not yours, or no longer submitted.");
     }
+  }
+
+  /** A withdrawn entry sits in Draft; this sends it back for approval without re-keying it. */
+  async resubmit(id: string) {
+    const { tenantId, employee } = await this.currentEmployee.resolve();
+    const { approverEmployeeId } = await this.resolveApprover(tenantId, employee.managerId);
+    const count = await this.repository.resubmit(tenantId, id, employee.id, approverEmployeeId);
+    if (count === 0) {
+      throw new NotFoundAppError("OBJ-TIMESHEET-ENTRY", "Entry not found, not yours, or not a draft.");
+    }
+    return this.repository.findById(tenantId, id);
   }
 
   private async resolveApprover(tenantId: string, managerId: string | null) {

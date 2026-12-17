@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { ExpensePolicyRepository } from "../../expense/expense-policy/expense-policy.repository";
 import type { EmployeeWithDepartment } from "../../people/employee/employee.repository";
 import { CurrentEmployeeService } from "../../people/current-employee.service";
-import { ForbiddenAppError, NotFoundAppError } from "../../platform/errors/errors";
+import { ForbiddenAppError, NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { TravelRequestRepository } from "../travel-request.repository";
 import type { CreateItinerarySegmentDto } from "./dto/create-itinerary-segment.dto";
@@ -25,7 +25,7 @@ export class ItinerarySegmentService {
   ) {}
 
   async addSegment(travelRequestId: string, dto: CreateItinerarySegmentDto) {
-    const { tenantId, employee } = await this.requireOwned(travelRequestId);
+    const { tenantId, employee } = await this.requireOwned(travelRequestId, true);
     const segment = await this.repository.create(tenantId, {
       travelRequestId,
       sequence: dto.sequence,
@@ -58,14 +58,15 @@ export class ItinerarySegmentService {
   }
 
   async removeSegment(travelRequestId: string, segmentId: string) {
-    const { tenantId } = await this.requireOwned(travelRequestId);
-    const count = await this.repository.delete(tenantId, segmentId);
+    const { tenantId } = await this.requireOwned(travelRequestId, true);
+    const count = await this.repository.delete(tenantId, travelRequestId, segmentId);
     if (count === 0) {
       throw new NotFoundAppError("OBJ-TRAVEL-ITINERARY-SEGMENT", "Itinerary segment not found.");
     }
   }
 
-  private async requireOwned(travelRequestId: string): Promise<{ tenantId: string; employee: EmployeeWithDepartment }> {
+  /** `forEdit` additionally refuses trips that are Cancelled/Rejected/Completed — their itinerary is frozen. */
+  private async requireOwned(travelRequestId: string, forEdit = false): Promise<{ tenantId: string; employee: EmployeeWithDepartment }> {
     const { tenantId, employee } = await this.currentEmployee.resolve();
     const request = await this.travelRequestRepository.findById(tenantId, travelRequestId);
     if (!request) {
@@ -74,6 +75,11 @@ export class ItinerarySegmentService {
     const isOwner = request.employeeId === employee.id;
     if (!isOwner) {
       throw new ForbiddenAppError(this.requestContext.correlationId);
+    }
+    if (forEdit && ["Cancelled", "Rejected", "Completed"].includes(request.status)) {
+      throw new ValidationAppError([
+        { field: "travelRequestId", code: "TRIP_CLOSED", message: `This trip is ${request.status.toLowerCase()}, so its itinerary can no longer be changed.` },
+      ]);
     }
     return { tenantId, employee };
   }

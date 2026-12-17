@@ -52,6 +52,12 @@ export class TravelAdvanceService {
       throw new NotFoundAppError("OBJ-TRAVEL-REQUEST", "Travel request not found.");
     }
 
+    if (["Cancelled", "Rejected", "Completed"].includes(travelRequest.status)) {
+      throw new ValidationAppError([
+        { field: "travelRequestId", code: "TRIP_CLOSED", message: `This trip is ${travelRequest.status.toLowerCase()}; an advance can't be requested for it.` },
+      ]);
+    }
+
     const advance = await this.repository.create(tenantId, {
       travelRequestId,
       employeeId: employee.id,
@@ -73,8 +79,16 @@ export class TravelAdvanceService {
     return advance;
   }
 
+  /** The trip's owner, its assigned approver, or HR — nobody else may enumerate a trip's advances. */
   async listForTravelRequest(travelRequestId: string) {
-    const { tenantId } = this.requireAuthenticated();
+    const { tenantId, userId } = this.requireAuthenticated();
+    const travelRequest = await this.travelRequestRepository.findById(tenantId, travelRequestId);
+    if (!travelRequest) throw new NotFoundAppError("OBJ-TRAVEL-REQUEST", "Travel request not found.");
+    const user = await this.authRepository.findUserById(tenantId, userId);
+    const isOwner = !!user?.employeeId && travelRequest.employeeId === user.employeeId;
+    const isApprover = !!user?.employeeId && travelRequest.approverId === user.employeeId;
+    const isAdmin = !!user?.roles.some((role) => role === "org_admin" || role === "hr_ops");
+    if (!isOwner && !isApprover && !isAdmin) throw new ForbiddenAppError(this.requestContext.correlationId);
     return this.repository.findForTravelRequest(tenantId, travelRequestId);
   }
 

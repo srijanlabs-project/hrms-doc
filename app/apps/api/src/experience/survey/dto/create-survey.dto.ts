@@ -1,11 +1,16 @@
-import { ArrayMinSize, IsArray, IsBoolean, IsIn, IsOptional, IsString, Length } from "class-validator";
+import { Type } from "class-transformer";
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsOptional, IsString, Length, ValidateNested } from "class-validator";
 
 const SURVEY_TYPES = ["Standard", "Pulse"] as const;
 const QUESTION_TYPES = ["Rating", "Text"] as const;
 
-export interface SurveyQuestionInput {
-  text: string;
-  type: (typeof QUESTION_TYPES)[number];
+export class SurveyQuestionInput {
+  @IsString()
+  @Length(1, 500)
+  text!: string;
+
+  @IsIn(QUESTION_TYPES)
+  type!: (typeof QUESTION_TYPES)[number];
 }
 
 export class CreateSurveyDto {
@@ -26,9 +31,11 @@ export class CreateSurveyDto {
   @IsBoolean()
   isAnonymous?: boolean;
 
-  /** Per-item shape (text/type) validated in SurveyService.create, not here — no nested-DTO pattern used elsewhere in this codebase. */
   @IsArray()
   @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => SurveyQuestionInput)
   questions!: SurveyQuestionInput[];
 }
 

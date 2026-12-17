@@ -24,6 +24,11 @@ function stateConflict(message: string) {
   });
 }
 
+function startOfUtcToday(): Date {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
+
 /**
  * v1 slice — date-level capacity check only (no intraday time slots, no
  * waitlist). A booking is either Confirmed immediately or rejected outright
@@ -45,18 +50,27 @@ export class BookingService {
       throw new ValidationAppError([{ field: "resourceId", code: "NOT_FOUND", message: "Resource not found or inactive." }]);
     }
 
-    const bookingDate = new Date(dto.bookingDate);
-    const existingCount = await this.repository.countConfirmedForResourceOnDate(tenantId, resource.id, bookingDate);
-    if (existingCount >= resource.capacity) {
-      throw stateConflict(`${resource.name} is fully booked for ${dto.bookingDate}.`);
+    // Normalise to the calendar date (the column is a DATE); a past date cannot be booked.
+    const bookingDate = new Date(`${dto.bookingDate.slice(0, 10)}T00:00:00.000Z`);
+    if (Number.isNaN(bookingDate.getTime()) || bookingDate < startOfUtcToday()) {
+      throw new ValidationAppError([{ field: "bookingDate", code: "INVALID_DATE", message: "bookingDate must be today or a future date." }]);
     }
 
-    return this.repository.create(tenantId, {
+    const result = await this.repository.createWithinCapacity(tenantId, {
       resourceId: resource.id,
       employeeId: employee.id,
       bookingDate,
       notes: dto.notes,
+      capacity: resource.capacity,
     });
+    if (!result.ok) {
+      throw stateConflict(
+        result.reason === "DUPLICATE"
+          ? `You already have a booking for ${resource.name} on ${dto.bookingDate.slice(0, 10)}.`
+          : `${resource.name} is fully booked for ${dto.bookingDate.slice(0, 10)}.`,
+      );
+    }
+    return result.booking;
   }
 
   async listMine() {

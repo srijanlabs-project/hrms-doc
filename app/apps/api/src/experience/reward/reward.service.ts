@@ -69,23 +69,16 @@ export class RewardService {
 
   async redeem(rewardItemId: string) {
     const { tenantId, employee } = await this.currentEmployee.resolve();
-    const item = await this.catalogRepository.findById(tenantId, rewardItemId);
-    if (!item || !item.active) {
-      throw new NotFoundAppError("OBJ-REWARD-ITEM", "Reward item not found.");
-    }
-
-    const [received, spent] = await Promise.all([
-      this.recognitionRepository.sumPointsReceived(tenantId, employee.id),
-      this.redemptionRepository.sumSpentPoints(tenantId, employee.id),
-    ]);
-    const available = received - spent;
-    if (available < item.pointsCost) {
+    const result = await this.redemptionRepository.redeemAtomically(tenantId, employee.id, rewardItemId);
+    if (!result.ok) {
+      if (result.reason === "ITEM_UNAVAILABLE") {
+        throw new NotFoundAppError("OBJ-REWARD-ITEM", "Reward item not found.");
+      }
       throw new ValidationAppError([
-        { field: "rewardItemId", code: "INSUFFICIENT_POINTS", message: `You need ${item.pointsCost} points but only have ${available}.` },
+        { field: "rewardItemId", code: "INSUFFICIENT_POINTS", message: `You need ${result.needed} points but only have ${result.available}.` },
       ]);
     }
-
-    return this.redemptionRepository.create(tenantId, { employeeId: employee.id, rewardItemId, pointsSpent: item.pointsCost });
+    return result.redemption;
   }
 
   async listMyRedemptions() {

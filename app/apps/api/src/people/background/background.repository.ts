@@ -48,10 +48,13 @@ export class BackgroundRepository {
   }
 
   /** "Skill development" catalog gap closure — the level this skill is being developed toward. */
-  setSkillTarget(tenantId: string, skillId: string, targetProficiencyLevel: string): Promise<EmployeeSkill> {
-    return this.prisma.withTenant(tenantId, (tx) =>
-      tx.employeeSkill.update({ where: { id: skillId }, data: { targetProficiencyLevel } }),
-    );
+  async setSkillTarget(tenantId: string, employeeId: string, skillId: string, targetProficiencyLevel: string): Promise<EmployeeSkill | null> {
+    return this.prisma.withTenant(tenantId, async (tx) => {
+      // Scoped by employeeId so a skill id belonging to someone else updates nothing.
+      const result = await tx.employeeSkill.updateMany({ where: { id: skillId, tenantId, employeeId }, data: { targetProficiencyLevel } });
+      if (result.count === 0) return null;
+      return tx.employeeSkill.findFirst({ where: { id: skillId, tenantId, employeeId } });
+    });
   }
 
   createEducation(tenantId: string, employeeId: string, dto: CreateEducationDto): Promise<EducationRecord> {

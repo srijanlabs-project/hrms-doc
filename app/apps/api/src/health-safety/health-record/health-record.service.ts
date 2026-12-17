@@ -1,5 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { AuthRepository } from "../../auth/auth.repository";
+import { assertFileUploadedByCaller } from "../../common/files/file-ownership";
+import { PrismaService } from "../../platform/prisma/prisma.service";
 import { CurrentEmployeeService } from "../../people/current-employee.service";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { AuthenticationAppError, ForbiddenAppError } from "../../platform/errors/errors";
@@ -25,6 +27,7 @@ export class HealthRecordService {
     private readonly authRepository: AuthRepository,
     private readonly currentEmployee: CurrentEmployeeService,
     private readonly requestContext: RequestContextService,
+    private readonly prisma: PrismaService,
   ) {}
 
   async create(dto: CreateHealthRecordDto) {
@@ -39,6 +42,10 @@ export class HealthRecordService {
       const { employee } = await this.currentEmployee.resolve();
       employeeId = employee.id;
     }
+
+    // Evidence must be the caller's own upload (HR exempt): health evidence is sensitive, and attaching an
+    // arbitrary file id would let a user pull someone else's document through the record.
+    await assertFileUploadedByCaller(this.prisma, { tenantId, userId, fileId: dto.evidenceFileId, field: "evidenceFileId" });
 
     return this.repository.create(tenantId, {
       employeeId,

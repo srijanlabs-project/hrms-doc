@@ -1,6 +1,13 @@
 /** Fields on an Employee record that are personal rather than work data. */
 export const PERSONAL_FIELDS = ["personalEmail", "mobileNumber", "dateOfBirth", "alumniContactEmail"] as const;
 
+/**
+ * Employment-sensitive fields (exit, contract term, pay grade) — same audience
+ * as the personal fields. The org chart / directory only need name,
+ * designation, department and work contact, none of which are listed here.
+ */
+export const SENSITIVE_EMPLOYMENT_FIELDS = ["exitReason", "lastWorkingDay", "contractEndDate", "alumniOptIn", "gradeId"] as const;
+
 const HR_ROLES = ["org_admin", "hr_ops"];
 
 export interface Viewer {
@@ -23,7 +30,7 @@ export function canSeePersonalData(viewer: Viewer, employee: { id: string; manag
 export function redactPersonalData<T extends { id: string; managerId: string | null }>(viewer: Viewer, employee: T): T {
   if (canSeePersonalData(viewer, employee)) return employee;
   const copy = { ...employee } as Record<string, unknown>;
-  for (const field of PERSONAL_FIELDS) {
+  for (const field of [...PERSONAL_FIELDS, ...SENSITIVE_EMPLOYMENT_FIELDS]) {
     if (field in copy) copy[field] = null;
   }
   return copy as T;

@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/common";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 import { CreateFeedbackCampaignDto } from "./dto/create-campaign.dto";
 import { NominateRaterDto } from "./dto/nominate-rater.dto";
 import { SubmitFeedback360ResponseDto } from "./dto/submit-response.dto";
@@ -15,7 +16,7 @@ export class Feedback360Controller {
   constructor(private readonly service: Feedback360Service) {}
 
   @Get("campaigns")
-  async listForSubject(@Query("subjectEmployeeId") subjectEmployeeId: string) {
+  async listForSubject(@Query("subjectEmployeeId", new StrictUuidPipe({ field: "subjectEmployeeId" })) subjectEmployeeId: string) {
     const data = await this.service.listForSubject(subjectEmployeeId);
     return { data };
   }
@@ -41,28 +42,28 @@ export class Feedback360Controller {
 
   @Post("campaigns/:id/raters")
   @HttpCode(201)
-  async nominateRater(@Param("id") id: string, @Body() dto: NominateRaterDto) {
+  async nominateRater(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: NominateRaterDto) {
     const data = await this.service.nominateRater(id, dto);
     return { data };
   }
 
   @Post("campaigns/:id/open")
   @HttpCode(200)
-  async open(@Param("id") id: string) {
+  async open(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.open(id);
     return { data };
   }
 
   @Post("campaigns/:id/close")
   @HttpCode(200)
-  async close(@Param("id") id: string) {
+  async close(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.close(id);
     return { data };
   }
 
   @Post("raters/:id/respond")
   @HttpCode(200)
-  async respond(@Param("id") id: string, @Body() dto: SubmitFeedback360ResponseDto) {
+  async respond(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: SubmitFeedback360ResponseDto) {
     const data = await this.service.submitResponse(id, dto);
     return { data };
   }

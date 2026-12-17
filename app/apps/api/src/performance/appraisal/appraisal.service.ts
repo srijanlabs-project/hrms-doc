@@ -7,6 +7,8 @@ import { AppError } from "../../platform/errors/app-error";
 import { AuthenticationAppError, ForbiddenAppError, NotFoundAppError } from "../../platform/errors/errors";
 import { AppraisalRepository } from "./appraisal.repository";
 import type { AppraisalWithEmployee } from "./appraisal.repository";
+import { violatesSegregationOfDuties } from "../../platform/security/segregation-of-duties";
+import { redactForSubject } from "./appraisal-redaction";
 import type { CreateAppraisalDto } from "./dto/create-appraisal.dto";
 
 function stateConflict(message: string, currentState: string) {
@@ -56,7 +58,8 @@ export class AppraisalService {
 
   async listMine() {
     const { tenantId, employee } = await this.currentEmployee.resolve();
-    return this.repository.findForEmployee(tenantId, employee.id);
+    const appraisals = await this.repository.findForEmployee(tenantId, employee.id);
+    return appraisals.map((a) => redactForSubject(a));
   }
 
   /** Direct reports only — how a manager discovers appraisals waiting on their review. */
@@ -79,12 +82,14 @@ export class AppraisalService {
     if (appraisal.status !== "Draft") {
       throw stateConflict("Self-review can only be submitted while the appraisal is in Draft.", appraisal.status);
     }
-    return this.repository.update(tenantId, id, {
+    const won = await this.repository.transition(tenantId, id, "Draft", {
       status: "SelfSubmitted",
       selfRating: rating,
       selfComments: comments,
       selfSubmittedAt: new Date(),
     });
+    if (won !== 1) throw stateConflict("This appraisal's self-review was already submitted.", "SelfSubmitted");
+    return redactForSubject(await this.findOrThrow(tenantId, id));
   }
 
   async submitManagerReview(id: string, rating: number, comments?: string) {
@@ -94,12 +99,14 @@ export class AppraisalService {
     if (appraisal.status !== "SelfSubmitted") {
       throw stateConflict("Manager review requires the self-review to be submitted first.", appraisal.status);
     }
-    return this.repository.update(tenantId, id, {
+    const won = await this.repository.transition(tenantId, id, "SelfSubmitted", {
       status: "ManagerReviewed",
       managerRating: rating,
       managerComments: comments,
       managerSubmittedAt: new Date(),
     });
+    if (won !== 1) throw stateConflict("This appraisal was already manager-reviewed.", "ManagerReviewed");
+    return this.findOrThrow(tenantId, id);
   }
 
   async finalize(id: string) {
@@ -109,11 +116,17 @@ export class AppraisalService {
     if (appraisal.status !== "ManagerReviewed") {
       throw stateConflict("Only a Manager-Reviewed appraisal can be finalized.", appraisal.status);
     }
-    return this.repository.update(tenantId, id, { status: "Finalized", finalizedAt: new Date() });
+    const won = await this.repository.transition(tenantId, id, "ManagerReviewed", { status: "Finalized", finalizedAt: new Date() });
+    if (won !== 1) throw stateConflict("This appraisal was already finalized.", "Finalized");
+    return this.findOrThrow(tenantId, id);
   }
 
   private async requireManagerOrAdmin(tenantId: string, userId: string, appraisal: AppraisalWithEmployee) {
     const user = await this.authRepository.findUserById(tenantId, userId);
+    // Nobody reviews or finalizes their own appraisal — not even HR/admin (no override).
+    if (violatesSegregationOfDuties(appraisal.employeeId, user?.employeeId)) {
+      throw new ForbiddenAppError(this.requestContext.correlationId);
+    }
     const isAssignedManager = !!user?.employeeId && user.employeeId === appraisal.employee.managerId;
     const isAdminOverride = !!user?.roles.some((role) => role === "org_admin" || role === "hr_ops");
     if (!isAssignedManager && !isAdminOverride) {

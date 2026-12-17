@@ -4,11 +4,14 @@ import { NotificationService } from "../../notifications/notification.service";
 import { CurrentEmployeeService } from "../../people/current-employee.service";
 import { EmployeeRepository } from "../../people/employee/employee.repository";
 import { RequestContextService } from "../../platform/context/request-context.service";
+import { AppError } from "../../platform/errors/app-error";
 import { NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
 import type { GiveRecognitionDto } from "./dto/give-recognition.dto";
 import { RecognitionRepository } from "./recognition.repository";
 
 const DEFAULT_POINTS = 10;
+export const MAX_PEER_RECOGNITIONS_PER_DAY = 5;
+export const MAX_PEER_RECOGNITIONS_PER_RECIPIENT_PER_DAY = 1;
 
 /**
  * v1 slice — see schema.prisma's Recognition comment. Peer-to-peer only, no
@@ -38,13 +41,37 @@ export class RecognitionService {
       throw new NotFoundAppError("OBJ-EMPLOYEE", "Recipient employee not found.");
     }
 
+    // Points feed the reward catalog, so unmetered peer recognition would let two colleagues mint redeemable
+    // points forever. Peers are rate-limited; HR (who can grant custom points anyway) is not.
+    const isHr = this.requestContext.roles.some((r) => r === "org_admin" || r === "hr_ops");
+    if (!isHr) {
+      const since = new Date(Date.now() - 24 * 3_600_000);
+      const [today, toSame] = await Promise.all([
+        this.repository.countGivenSince(tenantId, employee.id, since),
+        this.repository.countGivenSince(tenantId, employee.id, since, dto.toEmployeeId),
+      ]);
+      if (today >= MAX_PEER_RECOGNITIONS_PER_DAY || toSame >= MAX_PEER_RECOGNITIONS_PER_RECIPIENT_PER_DAY) {
+        throw new AppError({
+          errorRef: "ERR-RECOGNITION-001",
+          code: "RECOGNITION-001",
+          category: "rate-limit",
+          severity: "low",
+          httpStatus: 429,
+          message: "You have reached the daily recognition limit. Please try again tomorrow.",
+          retryable: true,
+          tenantSafe: true,
+          objectRef: "OBJ-RECOGNITION",
+        });
+      }
+    }
+
     const recognition = await this.repository.create(tenantId, {
       fromEmployeeId: employee.id,
       toEmployeeId: dto.toEmployeeId,
       value: dto.value,
       message: dto.message,
       // Peers always award the standard amount; only HR may grant a custom number of points (otherwise anyone could mint reward points).
-      points: this.requestContext.roles.some((r) => r === "org_admin" || r === "hr_ops") ? (dto.points ?? DEFAULT_POINTS) : DEFAULT_POINTS,
+      points: isHr ? (dto.points ?? DEFAULT_POINTS) : DEFAULT_POINTS,
     });
 
     const recipientUser = await this.authRepository.findUserByEmployeeId(tenantId, dto.toEmployeeId);

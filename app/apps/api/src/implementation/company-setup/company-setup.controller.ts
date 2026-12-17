@@ -82,7 +82,7 @@ export class CompanySetupController {
   /** "All upload" gap closure — parses the uploaded .xlsx into the exact shape each apply*() method already expects. */
   @Post(":step/upload")
   @HttpCode(200)
-  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_UPLOAD_BYTES } }))
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 20, parts: 25 } }))
   async upload(
     @Param("step") step: string,
     @Query("dryRun") dryRun: string | undefined,

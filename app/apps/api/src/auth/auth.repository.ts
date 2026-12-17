@@ -100,6 +100,8 @@ export class AuthRepository {
   }
 
   findActiveSession(tenantId: string, sessionId: string, userId: string): Promise<Session | null> {
+    // Fail closed: Prisma silently drops an `undefined` filter, which would match any session of the user.
+    if (!sessionId || !userId) return Promise.resolve(null);
     return this.prisma.withTenant(tenantId, (tx) =>
       tx.session.findFirst({ where: { id: sessionId, tenantId, userId } }),
     );
@@ -150,6 +152,34 @@ export class AuthRepository {
         orderBy: { issuedAt: "desc" },
       }),
     );
+  }
+
+  /** Tenant status is checked on every request (cached briefly by the guard) so a suspended tenant stops at once. */
+  async findTenantStatus(tenantId: string): Promise<string | null> {
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { status: true } });
+    return tenant?.status ?? null;
+  }
+
+  /** Atomically claims one verification attempt; false once the challenge has no attempts left. */
+  async reserveOtpAttempt(tenantId: string, challengeId: string, maxAttempts: number): Promise<boolean> {
+    const result = await this.prisma.withTenant(tenantId, (tx) =>
+      tx.otpChallenge.updateMany({
+        where: { id: challengeId, tenantId, consumedAt: null, attemptCount: { lt: maxAttempts } },
+        data: { attemptCount: { increment: 1 } },
+      }),
+    );
+    return result.count === 1;
+  }
+
+  /** Atomically consumes a challenge; false if another request already did (prevents double use). */
+  async consumeOtpChallengeOnce(tenantId: string, challengeId: string): Promise<boolean> {
+    const result = await this.prisma.withTenant(tenantId, (tx) =>
+      tx.otpChallenge.updateMany({
+        where: { id: challengeId, tenantId, consumedAt: null },
+        data: { consumedAt: new Date() },
+      }),
+    );
+    return result.count === 1;
   }
 
   async incrementOtpAttempt(tenantId: string, challengeId: string): Promise<void> {

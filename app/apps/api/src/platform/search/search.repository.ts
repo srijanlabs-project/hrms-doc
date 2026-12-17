@@ -47,7 +47,7 @@ export class SearchRepository {
       tx.$queryRaw<{ id: string; title: string; body: string }[]>(Prisma.sql`
         SELECT id, title, body
         FROM announcements
-        WHERE tenant_id = ${tenantId}::uuid AND search_vector @@ plainto_tsquery('english', ${query})
+        WHERE tenant_id = ${tenantId}::uuid AND status = 'Published' AND search_vector @@ plainto_tsquery('english', ${query})
         LIMIT ${RESULT_LIMIT_PER_ENTITY}
       `),
     );

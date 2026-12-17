@@ -65,13 +65,15 @@ export class TravelRequestRepository {
     tenantId: string,
     id: string,
     data: { status: string; decisionNote?: string; decidedByUserId: string },
-  ): Promise<void> {
-    await this.prisma.withTenant(tenantId, (tx) =>
+  ): Promise<number> {
+    // Guarded Pending -> decided transition; 0 rows = another decision/cancel already won.
+    const result = await this.prisma.withTenant(tenantId, (tx) =>
       tx.travelRequest.updateMany({
-        where: { id, tenantId },
+        where: { id, tenantId, status: "Pending" },
         data: { ...data, decidedAt: new Date() },
       }),
     );
+    return result.count;
   }
 
   async cancel(tenantId: string, id: string, employeeId: string): Promise<number> {

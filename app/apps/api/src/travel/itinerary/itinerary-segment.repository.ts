@@ -20,9 +20,10 @@ export class ItinerarySegmentRepository {
     );
   }
 
-  async delete(tenantId: string, id: string): Promise<number> {
+  /** Scoped to the trip in the URL so a segment id from another trip (or person) can never be deleted through this one. */
+  async delete(tenantId: string, travelRequestId: string, id: string): Promise<number> {
     const result = await this.prisma.withTenant(tenantId, (tx) =>
-      tx.travelItinerarySegment.deleteMany({ where: { id, tenantId } }),
+      tx.travelItinerarySegment.deleteMany({ where: { id, tenantId, travelRequestId } }),
     );
     return result.count;
   }

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { Cron, CronExpression } from "@nestjs/schedule";
 import { AuthRepository } from "../../auth/auth.repository";
+import { assertFileUploadedByCaller } from "../../common/files/file-ownership";
 import { CurrentEmployeeService } from "../../people/current-employee.service";
 import { NotificationService } from "../../notifications/notification.service";
 import { PrismaService } from "../../platform/prisma/prisma.service";
@@ -101,6 +102,8 @@ export class CertificationService {
     if (!catalogEntry) {
       throw new NotFoundAppError("OBJ-CERTIFICATION-CATALOG", "Certification catalog entry not found.");
     }
+
+    await assertFileUploadedByCaller(this.prisma, { tenantId, userId, fileId: dto.evidenceFileId, field: "evidenceFileId" });
 
     const issueDate = new Date(dto.issueDate);
     const expiryDate = catalogEntry.validityMonths ? addMonths(issueDate, catalogEntry.validityMonths) : null;

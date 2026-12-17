@@ -52,6 +52,13 @@ export class RecognitionRepository {
     );
   }
 
+  /** How many recognitions this employee has given since `since`, optionally to one specific recipient. */
+  countGivenSince(tenantId: string, fromEmployeeId: string, since: Date, toEmployeeId?: string): Promise<number> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.recognition.count({ where: { tenantId, fromEmployeeId, createdAt: { gte: since }, ...(toEmployeeId ? { toEmployeeId } : {}) } }),
+    );
+  }
+
   async sumPointsReceived(tenantId: string, employeeId: string): Promise<number> {
     const result = await this.prisma.withTenant(tenantId, (tx) =>
       tx.recognition.aggregate({ where: { tenantId, toEmployeeId: employeeId }, _sum: { points: true } }),

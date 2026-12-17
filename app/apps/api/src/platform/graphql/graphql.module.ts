@@ -7,6 +7,7 @@ import { LeaveModule } from "../../leave/leave.module";
 import { OrgModule } from "../../org/org.module";
 import { PeopleModule } from "../../people/people.module";
 import { RequestContextService } from "../context/request-context.service";
+import { depthLimitRule } from "./depth-limit";
 import { DepartmentResolver } from "./resolvers/department.resolver";
 import { EmployeeResolver } from "./resolvers/employee.resolver";
 import { LeaveRequestResolver } from "./resolvers/leave-request.resolver";
@@ -36,7 +37,9 @@ import { LeaveRequestResolver } from "./resolvers/leave-request.resolver";
       useFactory: (requestContext: RequestContextService) => ({
         autoSchemaFile: true,
         playground: false,
-        introspection: true,
+        // Schema introspection hands an attacker the full type map: dev/test only.
+        introspection: process.env.NODE_ENV !== "production",
+        validationRules: [depthLimitRule(6)],
         // Apollo Server's own request pipeline does not stay within the
         // synchronous continuation RequestContextMiddleware's
         // AsyncLocalStorage.run() started (unlike plain REST controllers),

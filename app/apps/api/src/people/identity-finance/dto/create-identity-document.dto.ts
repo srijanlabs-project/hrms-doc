@@ -1,4 +1,4 @@
-import { IsDateString, IsIn, IsOptional, IsString, Length } from "class-validator";
+import { IsDateString, IsIn, IsOptional, IsString, IsUUID, Length } from "class-validator";
 
 const DOCUMENT_TYPES = ["PAN", "Aadhaar", "Passport", "DrivingLicense", "VoterID", "NationalID", "Visa", "Other"] as const;
 
@@ -20,6 +20,6 @@ export class CreateIdentityDocumentDto {
   expiryDate?: string;
 
   @IsOptional()
-  @IsString()
+  @IsUUID()
   fileId?: string;
 }

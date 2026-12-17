@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Post, Query } from "@nestjs/common";
 import { AttendanceService } from "./attendance.service";
 import { MarkAttendanceDto } from "./dto/mark-attendance.dto";
+import { QrCheckInDto } from "./dto/qr-check-in.dto";
 
 /** HTTP only — no business logic. Spec: 08-submodule-specifications/07-workforce-management/01-attendance.md */
 @Controller("attendance")
@@ -28,8 +29,8 @@ export class AttendanceController {
 
   @Post("qr-check-in")
   @HttpCode(200)
-  async checkInViaQr(@Body("token") token: string) {
-    const data = await this.service.checkInViaQr(token);
+  async checkInViaQr(@Body() dto: QrCheckInDto) {
+    const data = await this.service.checkInViaQr(dto);
     return { data };
   }
 }

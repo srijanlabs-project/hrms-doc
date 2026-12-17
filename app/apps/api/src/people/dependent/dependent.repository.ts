@@ -17,7 +17,9 @@ export class DependentRepository {
     );
   }
 
-  delete(tenantId: string, id: string): Promise<Dependent> {
-    return this.prisma.withTenant(tenantId, (tx) => tx.dependent.delete({ where: { id } }));
+  /** Scoped by id + tenant + employee so one employee can never delete another's dependent by guessing an id; returns the number removed. */
+  async delete(tenantId: string, employeeId: string, id: string): Promise<number> {
+    const result = await this.prisma.withTenant(tenantId, (tx) => tx.dependent.deleteMany({ where: { id, tenantId, employeeId } }));
+    return result.count;
   }
 }

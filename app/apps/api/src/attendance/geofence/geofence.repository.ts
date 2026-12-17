@@ -4,6 +4,8 @@ import { PrismaService } from "../../platform/prisma/prisma.service";
 import type { GeofenceMode } from "./geo";
 
 export const GEOFENCE_MODE_SETTING_KEY = "attendance.geofence.mode";
+export const SELFIE_SETTING_KEY = "attendance.selfie.required";
+export type SelfieMode = "Off" | "Optional" | "Required";
 
 /** Data access only. Every method runs inside PrismaService.withTenant for RLS scoping. */
 @Injectable()
@@ -112,5 +114,16 @@ export class GeofenceRepository {
         update: { value: mode },
       }),
     );
+  }
+
+  /** Selfie-on-punch policy (tenant SystemSetting `attendance.selfie.required`): Off (default) | Optional | Required. */
+  async getSelfieMode(tenantId: string): Promise<SelfieMode> {
+    const row = await this.prisma.withTenant(tenantId, (tx) => tx.systemSetting.findFirst({ where: { tenantId, key: SELFIE_SETTING_KEY } }));
+    return row?.value === "Optional" || row?.value === "Required" ? row.value : "Off";
+  }
+
+  /** True when the file exists in this tenant and was uploaded by this user (a selfie must be the caller's own upload). */
+  async isOwnUpload(tenantId: string, userId: string, fileId: string): Promise<boolean> {
+    return this.prisma.withTenant(tenantId, async (tx) => (await tx.storedFile.count({ where: { id: fileId, tenantId, uploadedByUserId: userId } })) > 0);
   }
 }

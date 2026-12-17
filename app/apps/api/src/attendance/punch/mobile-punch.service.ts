@@ -6,7 +6,7 @@ import { evaluateGeofence } from "../geofence/geo";
 import { GeofenceRepository } from "../geofence/geofence.repository";
 import { AttendancePunchRepository } from "./attendance-punch.repository";
 import type { PunchDto } from "./dto/punch.dto";
-import { PunchRecorderService } from "./punch-recorder.service";
+import { OFFLINE_MAX_BACKDATE_MS, PunchRecorderService } from "./punch-recorder.service";
 
 /** Phone punches: server-side geofence check, then the shared recorder. Server time is authoritative — the phone's clock is never used. */
 @Injectable()
@@ -20,13 +20,45 @@ export class MobilePunchService {
     private readonly recorder: PunchRecorderService,
   ) {}
 
-  async punch(dto: PunchDto) {
-    const { tenantId, employee } = await this.currentEmployee.resolve();
-    const [mode, exempt, fences] = await Promise.all([
+  /** Phone punch (source "Mobile") or a QR-kiosk scan (source "QR"): same geofence + recorder path either way. */
+  async punch(dto: PunchDto, source: "Mobile" | "QR" = "Mobile") {
+    const { tenantId, userId, employee } = await this.currentEmployee.resolve();
+    const now = new Date();
+    const [mode, exempt, fences, selfieMode] = await Promise.all([
       this.geofences.getMode(tenantId),
       this.geofences.isExempt(tenantId, employee.id),
       this.geofences.findApplicableForEmployee(tenantId, employee.id),
+      this.geofences.getSelfieMode(tenantId),
     ]);
+
+    // Offline queue: the phone's capture time is honoured only inside a bounded window; the server clock rules otherwise.
+    let at = now;
+    let offlineCapturedAt: Date | null = null;
+    const extraFlags: string[] = [];
+    if (dto.capturedAt) {
+      const captured = new Date(dto.capturedAt);
+      const ageMs = now.getTime() - captured.getTime();
+      if (Number.isNaN(captured.getTime()) || ageMs < -2 * 60_000) {
+        throw new ValidationAppError([{ field: "capturedAt", code: "INVALID_CAPTURE_TIME", message: "The capture time on this punch is not valid." }]);
+      }
+      if (ageMs > OFFLINE_MAX_BACKDATE_MS) {
+        throw new ValidationAppError([
+          { field: "capturedAt", code: "OFFLINE_TOO_OLD", message: "This punch was captured more than 24 hours ago and can't be accepted. Ask for an attendance correction instead." },
+        ]);
+      }
+      if (ageMs > 2 * 60_000) {
+        at = captured;
+        offlineCapturedAt = captured;
+        extraFlags.push("OFFLINE");
+      }
+    }
+
+    if (selfieMode === "Required" && !dto.selfieFileId) {
+      throw new ValidationAppError([{ field: "selfieFileId", code: "SELFIE_REQUIRED", message: "Your company requires a selfie with every punch." }]);
+    }
+    if (dto.selfieFileId && !(await this.geofences.isOwnUpload(tenantId, userId, dto.selfieFileId))) {
+      throw new ValidationAppError([{ field: "selfieFileId", code: "INVALID_SELFIE", message: "The selfie wasn't found. Take it again." }]);
+    }
 
     const evaluation = evaluateGeofence({
       mode,
@@ -46,20 +78,26 @@ export class MobilePunchService {
     }
 
     const { punch, deduplicated } = await this.recorder.record(tenantId, employee.id, {
-      at: new Date(),
+      at,
       direction: dto.direction ?? "Auto",
-      source: "Mobile",
+      source,
       latitude: dto.latitude,
       longitude: dto.longitude,
       accuracyMeters: dto.accuracyMeters,
       geoFenceId: evaluation.fenceId,
       withinFence: evaluation.withinFence,
       distanceMeters: evaluation.distanceMeters,
-      flags: evaluation.flags,
+      flags: [...evaluation.flags, ...extraFlags],
       deviceRef: dto.installId,
+      deviceModel: dto.deviceModel,
+      osVersion: dto.osVersion,
+      wifiBssid: dto.wifiBssid?.toLowerCase(),
+      wifiSsid: dto.wifiSsid,
+      selfieFileId: dto.selfieFileId,
+      offlineCapturedAt,
     });
 
-    return { punch, deduplicated, flags: evaluation.flags };
+    return { punch, deduplicated, flags: [...evaluation.flags, ...extraFlags] };
   }
 
   /** Everything the app's attendance screen needs in one call. */
@@ -68,11 +106,12 @@ export class MobilePunchService {
     const now = new Date();
     const date = dateString ?? localDateString(now);
     const { start, end } = localDayRange(date);
-    const [dayPunches, mode, exempt, fences] = await Promise.all([
+    const [dayPunches, mode, exempt, fences, selfieMode] = await Promise.all([
       this.punches.findForEmployeeInRange(tenantId, employee.id, start, end),
       this.geofences.getMode(tenantId),
       this.geofences.isExempt(tenantId, employee.id),
       this.geofences.findApplicableForEmployee(tenantId, employee.id),
+      this.geofences.getSelfieMode(tenantId),
     ]);
 
     const firstIn = dayPunches.find((p) => p.direction === "In");
@@ -82,6 +121,7 @@ export class MobilePunchService {
       date,
       serverTime: now.toISOString(),
       geofenceMode: mode,
+      selfieMode,
       exempt,
       fences: fences.map((f) => ({ id: f.id, name: f.name, latitude: f.latitude, longitude: f.longitude, radiusMeters: f.radiusMeters })),
       nextDirection: last && last.direction === "In" ? "Out" : "In",

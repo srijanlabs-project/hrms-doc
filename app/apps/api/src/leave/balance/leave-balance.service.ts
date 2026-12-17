@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { CurrentEmployeeService } from "../../people/current-employee.service";
+import { LeaveEncashmentRepository } from "../encashment/leave-encashment.repository";
 import { LeaveLedgerRepository } from "../ledger/leave-ledger.repository";
 import { LeavePolicyRepository, type EmployeeScope } from "../policy/leave-policy.repository";
 import { prorateEntitlement, round2 } from "../prorate";
@@ -20,6 +21,7 @@ export class LeaveBalanceService {
     private readonly policyRepository: LeavePolicyRepository,
     private readonly requestRepository: LeaveRequestRepository,
     private readonly ledgerRepository: LeaveLedgerRepository,
+    private readonly encashmentRepository: LeaveEncashmentRepository,
     private readonly currentEmployee: CurrentEmployeeService,
   ) {}
 
@@ -28,9 +30,10 @@ export class LeaveBalanceService {
     const now = new Date();
     const { yearStart, yearEnd } = currentYearWindow(now);
 
-    const [leaveTypes, consumedByType] = await Promise.all([
+    const [leaveTypes, consumedByType, pendingByType] = await Promise.all([
       this.policyRepository.findDistinctLeaveTypes(tenantId),
       this.requestRepository.sumApprovedDaysByType(tenantId, employee.id, yearStart, yearEnd),
+      this.requestRepository.sumPendingReservedByType(tenantId, employee.id, yearStart, yearEnd),
     ]);
 
     const balances = await Promise.all(
@@ -49,6 +52,8 @@ export class LeaveBalanceService {
           policy.leaveType,
           now.getUTCFullYear(),
         );
+        const pendingEncashment = await this.encashmentRepository.sumPendingDays(tenantId, employee.id, policy.leaveType);
+        const reserved = round2((pendingByType[policy.leaveType] ?? 0) + pendingEncashment);
         return {
           leaveType: policy.leaveType,
           name: policy.name,
@@ -56,7 +61,8 @@ export class LeaveBalanceService {
           prorated,
           consumed,
           ledgerNet,
-          available: Math.max(0, round2(prorated + ledgerNet - consumed)),
+          reserved,
+          available: Math.max(0, round2(prorated + ledgerNet - consumed - reserved)),
         };
       }),
     );
@@ -64,7 +70,12 @@ export class LeaveBalanceService {
   }
 
   /** Used by LeaveRequestService when validating a new request, avoiding a redundant "current employee" resolve. */
-  async getAvailable(tenantId: string, employee: BalanceEmployee, leaveType: string): Promise<number> {
+  async getAvailable(
+    tenantId: string,
+    employee: BalanceEmployee,
+    leaveType: string,
+    options: { excludeEncashmentRequestId?: string } = {},
+  ): Promise<number> {
     const policy = await this.policyRepository.findEffective(tenantId, leaveType, employee);
     if (!policy) return 0;
 
@@ -74,6 +85,16 @@ export class LeaveBalanceService {
     const consumedByType = await this.requestRepository.sumApprovedDaysByType(tenantId, employee.id, yearStart, yearEnd);
     const consumed = consumedByType[leaveType] ?? 0;
     const ledgerNet = await this.ledgerRepository.sumForEmployeeYear(tenantId, employee.id, leaveType, now.getUTCFullYear());
-    return Math.max(0, round2(prorated + ledgerNet - consumed));
+    // Pending leave requests and Pending encashment requests are reserved against the balance so the
+    // same days cannot be spent twice before anyone has decided.
+    const pendingByType = await this.requestRepository.sumPendingReservedByType(tenantId, employee.id, yearStart, yearEnd);
+    const pendingEncashment = await this.encashmentRepository.sumPendingDays(
+      tenantId,
+      employee.id,
+      leaveType,
+      options.excludeEncashmentRequestId,
+    );
+    const reserved = (pendingByType[leaveType] ?? 0) + pendingEncashment;
+    return Math.max(0, round2(prorated + ledgerNet - consumed - reserved));
   }
 }

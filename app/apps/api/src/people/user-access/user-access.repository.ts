@@ -66,6 +66,19 @@ export class UserAccessRepository {
     return result.count;
   }
 
+  findUserForRoleChange(tenantId: string, userId: string): Promise<{ id: string; roles: string[]; status: string } | null> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.user.findFirst({ where: { id: userId, tenantId, deletedAt: null }, select: { id: true, roles: true, status: true } }),
+    );
+  }
+
+  /** Active org_admins other than `excludeUserId` — backs the "last org admin" invariant. */
+  countActiveOrgAdmins(tenantId: string, excludeUserId: string): Promise<number> {
+    return this.prisma.withTenant(tenantId, (tx) =>
+      tx.user.count({ where: { tenantId, deletedAt: null, status: "Active", roles: { has: "org_admin" }, id: { not: excludeUserId } } }),
+    );
+  }
+
   findUserByEmail(tenantId: string, email: string): Promise<User | null> {
     return this.prisma.withTenant(tenantId, (tx) =>
       tx.user.findFirst({ where: { tenantId, email, deletedAt: null } }),

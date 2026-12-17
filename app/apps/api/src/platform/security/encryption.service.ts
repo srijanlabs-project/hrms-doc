@@ -37,6 +37,9 @@ export class EncryptionService {
     const configured = process.env.FIELD_ENCRYPTION_KEY;
     if (configured) {
       this.key = Buffer.from(configured, "base64");
+      if (this.key.length !== 32) {
+        throw new Error("FIELD_ENCRYPTION_KEY must be 32 random bytes, base64-encoded (openssl rand -base64 32).");
+      }
     } else {
       this.logger.warn("[DEV ONLY, NOT FOR UAT] FIELD_ENCRYPTION_KEY not set — using a fixed, publicly-known development key.");
       this.key = EncryptionService.DEV_KEY;

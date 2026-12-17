@@ -1,5 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { Cron, CronExpression } from "@nestjs/schedule";
+import { randomInt } from "node:crypto";
 import { AuthRepository } from "../../auth/auth.repository";
 import { CurrentEmployeeService } from "../../people/current-employee.service";
 import { NotificationService } from "../../notifications/notification.service";
@@ -11,6 +12,11 @@ import type { CreateVisitorDto } from "./dto/create-visitor.dto";
 import { VisitorRepository } from "./visitor.repository";
 
 const ADMIN_ROLES = ["org_admin", "hr_ops"];
+/** Who may approve a visit: HR/admin or site security — never the host themselves. */
+const APPROVER_ROLES = [...ADMIN_ROLES, "security"];
+/** No 0/O/1/I/L so a code read out over the phone is unambiguous. */
+const PASS_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+const newPassCode = () => Array.from({ length: 6 }, () => PASS_ALPHABET[randomInt(PASS_ALPHABET.length)]).join("");
 
 function stateConflict(message: string, currentState: string) {
   return new AppError({
@@ -57,6 +63,7 @@ export class VisitorService {
       purpose: dto.purpose,
       hostEmployeeId: employee.id,
       scheduledAt: new Date(dto.scheduledAt),
+      passCode: newPassCode(),
     });
   }
 
@@ -71,9 +78,14 @@ export class VisitorService {
     return this.repository.findAll(tenantId, status);
   }
 
+  /** HR/admin/security only, and never for a visit you are hosting — the host can request but not self-approve. */
   async approve(id: string) {
-    const { tenantId } = await this.assertHostOrAdmin(id);
+    const { tenantId, employee } = await this.currentEmployee.resolve();
+    if (!APPROVER_ROLES.some((role) => this.requestContext.roles.includes(role))) {
+      throw new ForbiddenAppError(this.requestContext.correlationId);
+    }
     const visitor = await this.findOrThrow(tenantId, id);
+    if (visitor.hostEmployeeId === employee.id) throw new ForbiddenAppError(this.requestContext.correlationId);
     const count = await this.repository.transition(tenantId, id, ["Requested"], {
       status: "Approved",
       approvedAt: new Date(),
@@ -95,9 +107,12 @@ export class VisitorService {
   }
 
   /** Reception action — org_admin/hr_ops only, see controller's @Roles guard. */
-  async checkIn(id: string) {
+  async checkIn(id: string, passCode?: string) {
     const { tenantId } = this.requireAuthenticated();
     const visitor = await this.findOrThrow(tenantId, id);
+    if (passCode && visitor.passCode && passCode.trim().toUpperCase() !== visitor.passCode) {
+      throw stateConflict("That pass code doesn't match this visit.", visitor.status);
+    }
     const count = await this.repository.transition(tenantId, id, ["Approved"], {
       status: "CheckedIn",
       checkedInAt: new Date(),
