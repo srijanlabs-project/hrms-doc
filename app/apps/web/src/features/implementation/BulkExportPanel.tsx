@@ -15,6 +15,7 @@ export function BulkExportPanel() {
           <li key={entityType}>
             <a
               href={bulkExportUrl(entityType)}
+              download
               className="inline-block rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:bg-surface-muted"
             >
               Export {entityType}

@@ -93,6 +93,7 @@ export function FnfPanel() {
               <div className="flex gap-2">
                 <a
                   href={fnfStatementPdfUrl(c.id)}
+                  download
                   className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold hover:bg-surface-hover"
                 >
                   Download Statement PDF

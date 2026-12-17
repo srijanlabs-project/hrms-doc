@@ -1,4 +1,5 @@
 import { ChevronDown, LogOut, ShieldCheck } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../features/auth/AuthProvider";
@@ -22,14 +23,20 @@ function initials(name: string): string {
 
 export function UserMenu() {
   const { user, clear } = useAuth();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
   if (!user) return null;
 
   async function handleLogout() {
-    await logout();
+    try {
+      await logout();
+    } catch {
+      // Even if the server call fails (already expired / offline), drop the local session so the user isn't stuck signed in.
+    }
     clear();
+    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "session" });
     navigate("/login", { replace: true });
   }
 

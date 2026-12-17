@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Card } from "../../components/ui/Card";
-import { fileDownloadUrl } from "../../lib/api/files";
+import { FileLink } from "../../components/FileLink";
 import { generateDocument, listGeneratedDocuments, listTemplates } from "../../lib/api/document-generation";
 
 /** Document Generation + Template engines (Foundation & Platform) — first real consumer of this quick action. */
@@ -48,9 +48,9 @@ export function GenerateLetterCard({ employeeId }: { employeeId: string }) {
       <ul className="space-y-1">
         {generated.data?.map((doc) => (
           <li key={doc.id} className="text-sm">
-            <a href={fileDownloadUrl(doc.file.id)} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+            <FileLink fileId={doc.file.id} mimeType={doc.file.mimeType} fileName={doc.file.originalName} className="text-primary hover:underline">
               {doc.file.originalName}
-            </a>{" "}
+            </FileLink>{" "}
             <span className="text-xs text-ink-faint">{new Date(doc.createdAt).toLocaleDateString("en-IN")}</span>
           </li>
         ))}

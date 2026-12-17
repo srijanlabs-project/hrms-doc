@@ -3079,7 +3079,6 @@ export interface CareerApplyInput {
 export interface CareerApplicationStatus {
   stage: string;
   appliedAt: string;
-  rejectionReason: string | null;
 }
 
 /** "Corporate card reconciliation" catalog gap closure. */

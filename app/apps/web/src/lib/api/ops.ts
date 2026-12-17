@@ -40,9 +40,14 @@ export interface SystemHealth {
 
 /** Bypasses apiRequest deliberately: a 503 "down" response is a valid, informative result here, not an ApiError to throw. */
 export async function getSystemHealth(): Promise<SystemHealth> {
-  const res = await fetch("/api/v1/health");
-  const body = (await res.json()) as { data: SystemHealth };
-  return body.data;
+  try {
+    const res = await fetch("/api/v1/health");
+    const body = (await res.json()) as { data: SystemHealth };
+    return body.data;
+  } catch {
+    // Proxy 502 (HTML) or a dropped connection: report the API as down rather than crashing the panel.
+    return { service: "api", status: "down", database: "down", time: new Date().toISOString() };
+  }
 }
 
 export function createReleaseRecord(input: CreateReleaseRecordInput): Promise<ReleaseRecord> {

@@ -1,22 +1,18 @@
-/** Page footer per board T-001: session info left, copyright center, legal links right. */
+import { Link } from "react-router-dom";
+import { useAuth } from "../../features/auth/AuthProvider";
+
+/** Page footer per board T-001: signed-in identity left, copyright center, support link right. */
 export function FooterBar() {
   const year = new Date().getFullYear();
+  const { user } = useAuth();
   return (
     <footer className="mt-8 border-t border-border py-4 text-xs text-ink-faint">
-      <div className="flex items-center justify-between gap-4">
-        <span>Last login: Today, 08:45 AM · IP: 106.51.18.22</span>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <span>{user ? `Signed in as ${user.email}` : ""}</span>
         <span>© {year} Staffsy. All rights reserved.</span>
-        <span className="flex gap-4">
-          <a href="/privacy" className="hover:text-primary">
-            Privacy Policy
-          </a>
-          <a href="/terms" className="hover:text-primary">
-            Terms of Use
-          </a>
-          <a href="/support" className="hover:text-primary">
-            Support
-          </a>
-        </span>
+        <Link to="/helpdesk" className="hover:text-primary">
+          Support
+        </Link>
       </div>
     </footer>
   );

@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Badge } from "../../components/ui/Badge";
 import { Card } from "../../components/ui/Card";
-import { fileDownloadUrl, uploadFile } from "../../lib/api/files";
+import { FileLink } from "../../components/FileLink";
+import { uploadFile } from "../../lib/api/files";
 import { ApiError } from "../../lib/api/http";
 import { createCertificationRecord, listCertificationCatalog, listMyCertifications } from "../../lib/api/learning";
 import { certificationStatusTone } from "./status-tone";
@@ -89,9 +90,9 @@ export function MyCertificationsPanel() {
               {r.verifiedAt && " · Verified"}
             </p>
             {r.evidenceFileId && (
-              <a href={fileDownloadUrl(r.evidenceFileId)} target="_blank" rel="noreferrer" className="mt-1 block text-xs text-primary hover:underline">
+              <FileLink fileId={r.evidenceFileId} className="mt-1 block text-xs text-primary hover:underline">
                 View evidence
-              </a>
+              </FileLink>
             )}
             {r.revokedReason && <p className="mt-1 text-xs text-negative">Revoked: {r.revokedReason}</p>}
           </li>

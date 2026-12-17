@@ -1,5 +1,5 @@
 import { Badge } from "../../components/ui/Badge";
-import { fileDownloadUrl } from "../../lib/api/files";
+import { FileLink } from "../../components/FileLink";
 import type { ExpenseClaim } from "../../lib/api/types";
 import { expenseStatusTone } from "./status-tone";
 
@@ -41,9 +41,9 @@ export function ClaimRow({
           )}
           {claim.receiptFile && (
             <p className="mt-1 text-xs">
-              <a href={fileDownloadUrl(claim.receiptFile.id)} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+              <FileLink fileId={claim.receiptFile.id} mimeType={claim.receiptFile.mimeType} fileName={claim.receiptFile.originalName} className="text-primary hover:underline">
                 {claim.receiptFile.originalName}
-              </a>
+              </FileLink>
             </p>
           )}
         </div>

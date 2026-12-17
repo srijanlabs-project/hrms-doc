@@ -3,6 +3,11 @@ import { AppShell } from "./components/shell/AppShell";
 import { AttendancePage } from "./features/attendance/AttendancePage";
 import { BiometricDevicesPage } from "./features/biometric/BiometricDevicesPage";
 import { GeofencePage } from "./features/geofence/GeofencePage";
+import { KioskQrPage } from "./features/attendance/KioskQrPage";
+import { FormsBuilderPage } from "./features/administration/forms/FormsBuilderPage";
+import { MasterDataPage } from "./features/administration/master-data/MasterDataPage";
+import { LocalizationPage } from "./features/administration/localization/LocalizationPage";
+import { RolesPermissionsPage } from "./features/security/RolesPermissionsPage";
 import { AdminConsolePage } from "./features/admin/AdminConsolePage";
 import { WorkforceAnalyticsPage } from "./features/analytics/WorkforceAnalyticsPage";
 import { CustomReportBuilderPage } from "./features/analytics/CustomReportBuilderPage";
@@ -67,6 +72,11 @@ import { TravelHubPage } from "./features/travel/TravelHubPage";
 import { WorkforceHubPage } from "./features/workforce/WorkforceHubPage";
 import { WorkplaceHubPage } from "./features/workplace/WorkplaceHubPage";
 import { MyStaffsyPage } from "./pages/MyStaffsyPage";
+import { NotFoundPage } from "./pages/NotFoundPage";
+import { ApprovalMatrixPage } from "./features/approval-matrix/ApprovalMatrixPage";
+import { NotificationSettingsPage } from "./features/notifications/NotificationSettingsPage";
+import { CompanyPage } from "./features/company/CompanyPage";
+import { PoliciesPage } from "./features/policies/PoliciesPage";
 
 export default function App() {
   return (
@@ -89,6 +99,7 @@ export default function App() {
           <Route path="/attendance" element={<AttendancePage />} />
           <Route path="/attendance/geofencing" element={<GeofencePage />} />
           <Route path="/attendance/biometric-devices" element={<BiometricDevicesPage />} />
+          <Route path="/attendance/kiosk-qr" element={<KioskQrPage />} />
           <Route path="/payroll" element={<PayrollWorkspacePage />} />
           <Route path="/payslips" element={<PayslipsPage />} />
           <Route path="/recruitment" element={<RecruitmentPage />} />
@@ -128,6 +139,10 @@ export default function App() {
           <Route path="/security/compliance-overview" element={<ComplianceOverviewPage />} />
           <Route path="/security/permissions-matrix" element={<PermissionsMatrixPage />} />
           <Route path="/security/user-access" element={<UserAccessPage />} />
+          <Route path="/security/roles" element={<RolesPermissionsPage />} />
+          <Route path="/administration/forms" element={<FormsBuilderPage />} />
+          <Route path="/administration/master-data" element={<MasterDataPage />} />
+          <Route path="/administration/localization" element={<LocalizationPage />} />
           <Route path="/ops" element={<OpsPage />} />
           <Route path="/implementation" element={<ImplementationHubPage />} />
           <Route path="/implementation/company-setup" element={<CompanySetupPage />} />
@@ -141,6 +156,11 @@ export default function App() {
           <Route path="/workplace" element={<WorkplaceHubPage />} />
           <Route path="/health-safety" element={<HealthSafetyHubPage />} />
           <Route path="/documents" element={<DocumentManagementHubPage />} />
+          <Route path="/administration/approval-matrix" element={<ApprovalMatrixPage />} />
+          <Route path="/settings/notifications" element={<NotificationSettingsPage />} />
+          <Route path="/policies" element={<PoliciesPage />} />
+          <Route path="/company" element={<CompanyPage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>
     </Routes>

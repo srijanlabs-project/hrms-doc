@@ -1,5 +1,5 @@
 import { Badge } from "../../components/ui/Badge";
-import { fileDownloadUrl } from "../../lib/api/files";
+import { FileLink } from "../../components/FileLink";
 import type { DocumentRecord } from "../../lib/api/types";
 import { documentStatusTone } from "./status-tone";
 
@@ -25,9 +25,9 @@ export function DocumentRow({
           {doc.employee ? doc.employee.legalName : <span className="text-ink-faint">Organization-wide</span>}
         </span>
         {latest && (
-          <a href={fileDownloadUrl(latest.fileId)} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+          <FileLink fileId={latest.fileId} className="text-primary hover:underline">
             v{latest.versionNumber}
-          </a>
+          </FileLink>
         )}
       </div>
       <div className="mt-2 flex items-center gap-2">

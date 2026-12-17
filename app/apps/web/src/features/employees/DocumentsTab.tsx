@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Badge } from "../../components/ui/Badge";
 import { Card } from "../../components/ui/Card";
-import { fileDownloadUrl, uploadFile } from "../../lib/api/files";
+import { FileLink } from "../../components/FileLink";
+import { uploadFile } from "../../lib/api/files";
 import {
   addEmployeeDocument,
   addIdentityDocument,
@@ -132,9 +133,9 @@ export function DocumentsTab({ employeeId }: { employeeId: string }) {
                   {held && <Badge tone="negative">Legal Hold</Badge>}
                   {d.file && (
                     <>
-                      <a href={fileDownloadUrl(d.file.id)} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                      <FileLink fileId={d.file.id} mimeType={d.file.mimeType} fileName={d.file.originalName} className="text-primary hover:underline">
                         {d.file.originalName}
-                      </a>
+                      </FileLink>
                     </>
                   )}
                 </div>
@@ -233,9 +234,9 @@ export function DocumentsTab({ employeeId }: { employeeId: string }) {
               {d.file && (
                 <>
                   {" · "}
-                  <a href={fileDownloadUrl(d.file.id)} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                  <FileLink fileId={d.file.id} mimeType={d.file.mimeType} fileName={d.file.originalName} className="text-primary hover:underline">
                     {d.file.originalName}
-                  </a>
+                  </FileLink>
                 </>
               )}
             </li>

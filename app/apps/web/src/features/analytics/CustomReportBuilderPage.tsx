@@ -11,6 +11,7 @@ import {
   runSavedReport,
   type ReportDefinition,
 } from "../../lib/api/analytics";
+import { triggerDownload } from "../../lib/api/files";
 import { useAuth } from "../auth/AuthProvider";
 import { ReportBuilderPanel, type BuilderState } from "./ReportBuilderPanel";
 import { ReportResultsTable } from "./ReportResultsTable";
@@ -107,9 +108,8 @@ export function CustomReportBuilderPage() {
           onRun={() => runMutation.mutate()}
           onSave={(name) => saveMutation.mutate(name)}
           onExport={() =>
-            window.open(
+            triggerDownload(
               reportExportUrl({ entityType: builder.entityType, selectedFields: builder.selectedFields, filters: toNumericFilters(builder.filters) }),
-              "_blank",
             )
           }
           isRunning={runMutation.isPending}

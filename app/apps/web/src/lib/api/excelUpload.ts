@@ -1,4 +1,4 @@
-import { ApiError, type ApiErrorPayload } from "./http";
+import { parseApiResponse, safeFetch } from "./http";
 
 /**
  * "All upload across application should have a downloadable xlsx template
@@ -11,15 +11,10 @@ export async function uploadExcelFile<T>(path: string, file: File): Promise<T> {
   const formData = new FormData();
   formData.append("file", file);
 
-  const res = await fetch(`/api/v1${path}`, {
+  const res = await safeFetch(`/api/v1${path}`, {
     method: "POST",
     credentials: "include",
     body: formData,
   });
-
-  const body = await res.json();
-  if (!res.ok) {
-    throw new ApiError((body as { error: ApiErrorPayload }).error);
-  }
-  return (body as { data: T }).data;
+  return parseApiResponse<T>(res, path);
 }

@@ -3,9 +3,11 @@ import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "../../components/ui/Badge";
 import { Card } from "../../components/ui/Card";
+import { Modal } from "../../components/ui/Modal";
 import { ApiError } from "../../lib/api/http";
 import { listGeofences, updateGeofence, type GeoFence } from "../../lib/api/geofence";
 import { GeofenceAssignmentsModal } from "./GeofenceAssignmentsModal";
+import { FenceMap } from "./FenceMap";
 import { GeofenceFormModal } from "./GeofenceFormModal";
 import { formatCoord, formatMeters, osmUrl } from "./geofence-util";
 
@@ -15,6 +17,7 @@ export function GeofenceSitesPanel() {
   const fences = useQuery({ queryKey: ["geofences"], queryFn: listGeofences });
   const [editing, setEditing] = useState<GeoFence | "new" | null>(null);
   const [assigning, setAssigning] = useState<GeoFence | null>(null);
+  const [mapFor, setMapFor] = useState<GeoFence | null>(null);
 
   const toggleMutation = useMutation({
     mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) => updateGeofence(id, { isActive }),
@@ -60,7 +63,7 @@ export function GeofenceSitesPanel() {
                     <a
                       href={osmUrl(f.latitude, f.longitude, f.radiusMeters)}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       title="Open in OpenStreetMap"
                       className="inline-flex items-center gap-1 font-mono text-xs text-primary hover:underline"
                     >
@@ -92,6 +95,13 @@ export function GeofenceSitesPanel() {
                     <div className="flex justify-end gap-2">
                       <button
                         type="button"
+                        onClick={() => setMapFor(f)}
+                        className="rounded-lg border border-border px-2 py-1 text-xs hover:bg-canvas"
+                      >
+                        Map
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setAssigning(f)}
                         className="rounded-lg border border-border px-2 py-1 text-xs hover:bg-surface-hover"
                       >
@@ -118,6 +128,14 @@ export function GeofenceSitesPanel() {
 
       {editing && <GeofenceFormModal fence={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
       {assigning && <GeofenceAssignmentsModal fence={assigning} onClose={() => setAssigning(null)} />}
+      {mapFor && (
+        <Modal title={`${mapFor.name} — map`} onClose={() => setMapFor(null)} wide>
+          <FenceMap latitude={mapFor.latitude} longitude={mapFor.longitude} radiusMeters={mapFor.radiusMeters} className="h-80" />
+          <p className="mt-2 text-xs text-ink-muted">
+            Allowed zone: {formatMeters(mapFor.radiusMeters)} around {formatCoord(mapFor.latitude)}, {formatCoord(mapFor.longitude)}.
+          </p>
+        </Modal>
+      )}
     </Card>
   );
 }

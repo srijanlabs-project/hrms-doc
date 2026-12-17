@@ -1,9 +1,9 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { completeMfaChallenge, requestOtp, verifyOtp } from "../../lib/api/auth";
 import { ApiError } from "../../lib/api/http";
-import { useAuth } from "./AuthProvider";
+import { SESSION_EXPIRED_FLAG, useAuth } from "./AuthProvider";
 
 /**
  * No template board exists for a login screen anywhere in the 179-screen
@@ -34,6 +34,12 @@ export function LoginPage() {
   const [devOtp, setDevOtp] = useState<string | null>(null);
   const [pendingToken, setPendingToken] = useState("");
   const [mfaCode, setMfaCode] = useState("");
+  // Set by the global 401 handler (AuthProvider); read once so a refresh doesn't keep showing it.
+  const [sessionExpired] = useState(() => sessionStorage.getItem(SESSION_EXPIRED_FLAG) === "1");
+  useEffect(() => {
+    // Cleared after mount (not inside the state initializer, which StrictMode runs twice in dev).
+    sessionStorage.removeItem(SESSION_EXPIRED_FLAG);
+  }, []);
 
   const requestMutation = useMutation({
     mutationFn: () => requestOtp({ tenantCode: tenantCode.trim().toLowerCase(), email }),
@@ -74,6 +80,11 @@ export function LoginPage() {
 
         {step === "request" && (
           <>
+            {sessionExpired && (
+              <p role="status" className="mb-4 rounded-lg bg-warning-soft px-3 py-2 text-warning">
+                Your session has expired or was ended. Please sign in again.
+              </p>
+            )}
             <h1 className="mb-1 text-lg font-semibold">Sign in to your workspace</h1>
             <p className="mb-6 text-ink-muted">We'll email you a one-time verification code.</p>
 

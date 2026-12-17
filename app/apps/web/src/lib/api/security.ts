@@ -26,8 +26,8 @@ export function listMfaFactors(): Promise<MfaFactor[]> {
   return apiRequest("/auth/mfa/factors");
 }
 
-export function revokeMfaFactor(id: string) {
-  return apiRequest(`/auth/mfa/factors/${id}`, { method: "DELETE" });
+export function revokeMfaFactor(id: string, code: string) {
+  return apiRequest(`/auth/mfa/factors/${id}`, { method: "DELETE", body: JSON.stringify({ code }) });
 }
 
 export interface UserSession {

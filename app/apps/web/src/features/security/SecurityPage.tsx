@@ -59,7 +59,7 @@ export function SecurityPage() {
   });
 
   const revokeFactorMutation = useMutation({
-    mutationFn: (id: string) => revokeMfaFactor(id),
+    mutationFn: ({ id, code }: { id: string; code: string }) => revokeMfaFactor(id, code),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["mfa-factors"] }),
   });
 
@@ -93,6 +93,9 @@ export function SecurityPage() {
         {enrollMutation.error instanceof ApiError && (
           <p className="mb-2 rounded-lg bg-negative-soft px-3 py-2 text-negative">{enrollMutation.error.message}</p>
         )}
+        {revokeFactorMutation.error instanceof ApiError && (
+          <p className="mb-2 rounded-lg bg-negative-soft px-3 py-2 text-negative">{revokeFactorMutation.error.message}</p>
+        )}
         {confirmMutation.error instanceof ApiError && (
           <p className="mb-2 rounded-lg bg-negative-soft px-3 py-2 text-negative">{confirmMutation.error.message}</p>
         )}
@@ -104,7 +107,10 @@ export function SecurityPage() {
             </span>
             <button
               type="button"
-              onClick={() => revokeFactorMutation.mutate(activeFactor.id)}
+              onClick={() => {
+                const code = window.prompt("Enter the current 6-digit code from your authenticator app to revoke it:");
+                if (code && /^\d{6}$/.test(code.trim())) revokeFactorMutation.mutate({ id: activeFactor.id, code: code.trim() });
+              }}
               className="text-xs text-negative hover:underline"
             >
               Revoke

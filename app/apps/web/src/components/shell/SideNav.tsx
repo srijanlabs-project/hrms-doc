@@ -1,4 +1,5 @@
 import {
+  Bell,
   BarChart3,
   Boxes,
   Briefcase,
@@ -13,6 +14,11 @@ import {
   ClipboardCheck,
   Clock,
   FlaskConical,
+  KeyRound,
+  Languages,
+  ListTree,
+  QrCode,
+  Workflow,
   Plug,
   UserCog,
   FileText,
@@ -45,12 +51,12 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../../features/auth/AuthProvider";
 import { RidzAvatar } from "../ui/RidzAvatar";
 
 /** groupLabel buckets items into a collapsible sub-group within an open persona panel — purely visual, no effect on gating. Items with no groupLabel render directly under the persona header. */
-type NavItem = { label: string; to: string; icon: LucideIcon; disabled?: boolean; groupLabel?: string };
+type NavItem = { label: string; to: string; icon: LucideIcon; disabled?: boolean; groupLabel?: string; /** When set, the item is only shown to users holding one of these roles (on top of the section's own gating). */ roles?: string[] };
 type NavSection = { title: string; items: NavItem[] };
 type NavSubGroup = { label: string | null; items: NavItem[] };
 
@@ -103,7 +109,7 @@ function buildSections(roles: string[]): NavSection[] {
         { label: "Refer a Candidate", to: "/recruitment/refer", icon: UserPlus, groupLabel: "Career" },
         { label: "Internal Jobs", to: "/recruitment/internal-jobs", icon: Briefcase, groupLabel: "Career" },
         { label: "My Onboarding", to: "/onboarding", icon: ListChecks, groupLabel: "Career" },
-        { label: "My Requests", to: "/requests", icon: FileText, disabled: true, groupLabel: "Career" },
+        { label: "My Requests", to: "/requests", icon: FileText, groupLabel: "Career" },
 
         { label: "Learning Catalog", to: "/learning", icon: GraduationCap, groupLabel: "Learning & Performance" },
         { label: "My Learning", to: "/learning/my", icon: ListChecks, groupLabel: "Learning & Performance" },
@@ -115,10 +121,11 @@ function buildSections(roles: string[]): NavSection[] {
         { label: "Check-ins", to: "/performance/check-ins", icon: CalendarCheck, groupLabel: "Learning & Performance" },
 
         { label: "Documents", to: "/documents", icon: FolderOpen, groupLabel: "Company Resources" },
-        { label: "Policies", to: "/policies", icon: ShieldCheck, disabled: true, groupLabel: "Company Resources" },
+        { label: "Policies", to: "/policies", icon: ShieldCheck, groupLabel: "Company Resources" },
         { label: "Announcements", to: "/communications", icon: Megaphone, groupLabel: "Company Resources" },
 
-        { label: "Company", to: "/company", icon: Building2, disabled: true, groupLabel: "Settings & Support" },
+        { label: "Company", to: "/company", icon: Building2, groupLabel: "Settings & Support" },
+        { label: "Notification Settings", to: "/settings/notifications", icon: Bell, groupLabel: "Settings & Support" },
         { label: "Settings", to: "/settings", icon: Settings, groupLabel: "Settings & Support" },
         { label: "Help & Support", to: "/helpdesk", icon: Headset, groupLabel: "Settings & Support" },
       ],
@@ -146,6 +153,7 @@ function buildSections(roles: string[]): NavSection[] {
 
         { label: "Geofencing", to: "/attendance/geofencing", icon: MapPin, groupLabel: "Time & Attendance" },
         { label: "Biometric Devices", to: "/attendance/biometric-devices", icon: ScanFace, groupLabel: "Time & Attendance" },
+        { label: "Kiosk QR Codes", to: "/attendance/kiosk-qr", icon: QrCode, groupLabel: "Time & Attendance" },
 
         { label: "Payroll", to: "/payroll", icon: Wallet, groupLabel: "Payroll & Compensation" },
         { label: "Statutory Compliance", to: "/compliance", icon: ClipboardCheck, groupLabel: "Payroll & Compensation" },
@@ -168,18 +176,27 @@ function buildSections(roles: string[]): NavSection[] {
         { label: "Audit Logs", to: "/security/audit-logs", icon: ScrollText, groupLabel: "Security & Governance" },
         { label: "Access Reviews", to: "/security/access-reviews", icon: UserCheck, groupLabel: "Security & Governance" },
         { label: "Compliance Overview", to: "/security/compliance-overview", icon: ClipboardCheck, groupLabel: "Security & Governance" },
+        { label: "Roles & Permissions", to: "/security/roles", icon: KeyRound, groupLabel: "Security & Governance" },
+        { label: "Approval Matrix", to: "/administration/approval-matrix", icon: Workflow, groupLabel: "Security & Governance" },
         { label: "Permissions Matrix", to: "/security/permissions-matrix", icon: UserCog, groupLabel: "Security & Governance" },
 
         { label: "Company Setup", to: "/implementation/company-setup", icon: Building2, groupLabel: "Platform & Data" },
         { label: "Operations", to: "/ops", icon: Server, groupLabel: "Platform & Data" },
         { label: "Implementation & Migration", to: "/implementation", icon: UploadCloud, groupLabel: "Platform & Data" },
         { label: "Bulk Import", to: "/people/employees/bulk-import", icon: FileUp, groupLabel: "Platform & Data" },
+        { label: "Forms Builder", to: "/administration/forms", icon: Workflow, groupLabel: "Platform & Data" },
+        { label: "Master Data", to: "/administration/master-data", icon: ListTree, groupLabel: "Platform & Data" },
+        { label: "Localization", to: "/administration/localization", icon: Languages, groupLabel: "Platform & Data", roles: ["org_admin"] },
         { label: "Testing & Quality", to: "/testing", icon: FlaskConical, groupLabel: "Platform & Data" },
       ],
     });
   }
 
-  return sections;
+  // Per-item role gating (e.g. Localization is org_admin-only at the API).
+  return sections.map((section) => ({
+    ...section,
+    items: section.items.filter((item) => !item.roles || item.roles.some((r) => roles.includes(r))),
+  }));
 }
 
 /** Buckets a section's flat item list into ordered sub-groups, preserving declaration order. Items with no groupLabel collect into a single leading label-less bucket that renders without a sub-header. */
@@ -232,6 +249,7 @@ function NavItemRow({ item }: { item: NavItem }) {
     <li>
       <NavLink
         to={item.to}
+        end={item.to === "/settings"}
         className={({ isActive }) =>
           `flex items-center gap-3 rounded-lg px-3 py-2 font-medium ${
             isActive ? "bg-primary text-white" : "text-ink hover:bg-primary-soft hover:text-primary"
@@ -330,12 +348,12 @@ export function SideNav() {
           Ask Ridz
         </div>
         <p className="mt-1 text-xs text-ink-muted">Your smart HR assistant</p>
-        <button
-          type="button"
-          className="mt-3 w-full rounded-lg bg-surface px-3 py-1.5 text-xs font-semibold text-primary shadow-(--shadow-card) hover:bg-primary hover:text-white"
+        <Link
+          to="/home"
+          className="mt-3 block w-full rounded-lg bg-surface px-3 py-1.5 text-center text-xs font-semibold text-primary shadow-(--shadow-card) hover:bg-primary hover:text-white"
         >
           Start Chat →
-        </button>
+        </Link>
       </div>
     </nav>
   );

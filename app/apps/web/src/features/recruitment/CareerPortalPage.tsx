@@ -144,7 +144,6 @@ export function CareerPortalPage() {
             <p className="mt-3 text-sm">
               Stage: <span className="font-semibold">{statusQuery.data.stage}</span> · Applied{" "}
               {new Date(statusQuery.data.appliedAt).toLocaleDateString("en-IN")}
-              {statusQuery.data.rejectionReason && ` · ${statusQuery.data.rejectionReason}`}
             </p>
           )}
         </section>

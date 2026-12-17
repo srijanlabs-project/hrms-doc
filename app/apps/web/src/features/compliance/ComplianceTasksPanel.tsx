@@ -3,7 +3,8 @@ import { useState } from "react";
 import { Badge, type BadgeTone } from "../../components/ui/Badge";
 import { Card } from "../../components/ui/Card";
 import { completeTask, listTasks, waiveTask } from "../../lib/api/compliance";
-import { fileDownloadUrl, uploadFile } from "../../lib/api/files";
+import { FileLink } from "../../components/FileLink";
+import { uploadFile } from "../../lib/api/files";
 import { ApiError } from "../../lib/api/http";
 
 const STATUSES = ["All", "Open", "Overdue", "Completed", "Waived"] as const;
@@ -93,9 +94,9 @@ export function ComplianceTasksPanel() {
             </div>
             {task.note && <p className="mt-1 text-xs text-ink-faint">Note: {task.note}</p>}
             {task.evidenceFileId && (
-              <a href={fileDownloadUrl(task.evidenceFileId)} target="_blank" rel="noreferrer" className="mt-1 block text-xs text-primary hover:underline">
+              <FileLink fileId={task.evidenceFileId} className="mt-1 block text-xs text-primary hover:underline">
                 View evidence
-              </a>
+              </FileLink>
             )}
 
             {activeTaskId === task.id && (

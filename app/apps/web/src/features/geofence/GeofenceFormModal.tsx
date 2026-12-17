@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 import { Modal } from "../../components/ui/Modal";
 import { createGeofence, updateGeofence, type GeoFence } from "../../lib/api/geofence";
 import { ApiError } from "../../lib/api/http";
+import { FenceMap } from "./FenceMap";
 import { formatMeters, MAX_RADIUS, MIN_RADIUS, osmUrl } from "./geofence-util";
 
 /** Create (no `fence`) or edit a work site. Admins standing at the office can drop the pin with the browser's geolocation. */
@@ -77,7 +78,7 @@ export function GeofenceFormModal({ fence, onClose }: { fence?: GeoFence; onClos
     mutation.error instanceof ApiError && !mutation.error.payload.fieldErrors?.length ? mutation.error.message : null;
 
   return (
-    <Modal title={fence ? `Edit site — ${fence.name}` : "Add Work Site"} onClose={onClose}>
+    <Modal title={fence ? `Edit site — ${fence.name}` : "Add Work Site"} onClose={onClose} wide>
       <form
         className="space-y-3"
         onSubmit={(e) => {
@@ -154,7 +155,15 @@ export function GeofenceFormModal({ fence, onClose }: { fence?: GeoFence; onClos
           className="w-full accent-primary"
         />
 
-        <RadiusPreview radiusMeters={radValid ? rad : null} latitude={latValid ? lat : null} longitude={lonValid ? lon : null} />
+        <RadiusPreview
+          radiusMeters={radValid ? rad : null}
+          latitude={latValid ? lat : null}
+          longitude={lonValid ? lon : null}
+          onPick={(la, lo) => {
+            setLatitude(la.toFixed(6));
+            setLongitude(lo.toFixed(6));
+          }}
+        />
 
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2 font-medium">
@@ -173,43 +182,39 @@ export function GeofenceFormModal({ fence, onClose }: { fence?: GeoFence; onClos
   );
 }
 
-/** Schematic of the allowed zone (not a map): the pin, the radius ring, and a link to verify the spot on OpenStreetMap. */
-function RadiusPreview({ radiusMeters, latitude, longitude }: { radiusMeters: number | null; latitude: number | null; longitude: number | null }) {
-  // Ring radius is scaled logarithmically so 20 m and 5 km are both visible in the same box.
-  const ringPx = radiusMeters
-    ? 14 + (Math.log(radiusMeters / MIN_RADIUS) / Math.log(MAX_RADIUS / MIN_RADIUS)) * 46
-    : 14;
+/** OpenStreetMap preview of the allowed zone. Click the map to move the pin; the circle follows the radius field. */
+function RadiusPreview({
+  radiusMeters,
+  latitude,
+  longitude,
+  onPick,
+}: {
+  radiusMeters: number | null;
+  latitude: number | null;
+  longitude: number | null;
+  onPick: (latitude: number, longitude: number) => void;
+}) {
   return (
-    <div className="flex items-center gap-4 rounded-lg border border-border bg-canvas p-3">
-      <svg viewBox="0 0 140 140" className="h-28 w-28 shrink-0" role="img" aria-label="Radius preview">
-        <rect x="1" y="1" width="138" height="138" rx="10" className="fill-surface stroke-border" />
-        <circle cx="70" cy="70" r={ringPx} className="fill-primary-soft stroke-primary" strokeWidth="1.5" strokeDasharray="4 3" />
-        <line x1="70" y1="70" x2={70 + ringPx} y2="70" className="stroke-primary" strokeWidth="1" />
-        <circle cx="70" cy="70" r="3.5" className="fill-primary" />
-        <text x="70" y="132" textAnchor="middle" className="fill-ink-muted" fontSize="9">
-          not to scale
-        </text>
-      </svg>
+    <div className="space-y-2 rounded-lg border border-border bg-canvas p-3">
+      <FenceMap latitude={latitude} longitude={longitude} radiusMeters={radiusMeters} onPick={onPick} className="h-64" />
       <div className="space-y-1 text-xs text-ink-muted">
         {radiusMeters ? (
           <p>
             Employees can punch within <span className="font-semibold text-ink">{formatMeters(radiusMeters)}</span> of the pin — a zone about{" "}
-            <span className="font-semibold text-ink">{formatMeters(radiusMeters * 2)}</span> across.
+            <span className="font-semibold text-ink">{formatMeters(radiusMeters * 2)}</span> across. Click the map to move the pin.
           </p>
         ) : (
           <p>Enter a radius to preview the allowed zone.</p>
         )}
-        {latitude !== null && longitude !== null ? (
+        {latitude !== null && longitude !== null && (
           <a
             href={osmUrl(latitude, longitude, radiusMeters ?? 150)}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
           >
-            Verify this location on OpenStreetMap <ExternalLink className="h-3 w-3" />
+            Open on OpenStreetMap <ExternalLink className="h-3 w-3" />
           </a>
-        ) : (
-          <p className="text-ink-faint">Set the latitude/longitude to get a map link.</p>
         )}
       </div>
     </div>

@@ -54,10 +54,22 @@ export function withdrawEnrollment(id: string): Promise<LearningEnrollment> {
   return apiRequest<LearningEnrollment>(`/learning/enrollments/${id}/withdraw`, { method: "POST" });
 }
 
-export function submitAssessment(id: string, score: number, maxScore: number): Promise<LearningEnrollment> {
-  return apiRequest<LearningEnrollment>(`/learning/enrollments/${id}/assessment`, {
+export interface QuizQuestion {
+  id: string;
+  questionText: string;
+  options: string[];
+  points: number;
+}
+
+export function listQuizQuestions(courseId: string): Promise<QuizQuestion[]> {
+  return apiRequest<QuizQuestion[]>(`/learning/courses/${courseId}/questions`);
+}
+
+/** Learners take the quiz; the server scores it from the question bank (a self-entered score is not accepted). */
+export function submitQuiz(enrollmentId: string, answers: Array<{ questionId: string; selectedOptionIndex: number }>): Promise<LearningEnrollment> {
+  return apiRequest<LearningEnrollment>(`/learning/enrollments/${enrollmentId}/submit-quiz`, {
     method: "POST",
-    body: JSON.stringify({ score, maxScore }),
+    body: JSON.stringify({ answers }),
   });
 }
 

@@ -1,4 +1,4 @@
-import { ApiError, type ApiErrorPayload } from "./http";
+import { parseApiResponse, safeFetch } from "./http";
 import type { StoredFile } from "./types";
 
 /**
@@ -10,20 +10,30 @@ export async function uploadFile(file: File): Promise<StoredFile> {
   const formData = new FormData();
   formData.append("file", file);
 
-  const res = await fetch("/api/v1/files", {
+  const res = await safeFetch("/api/v1/files", {
     method: "POST",
     credentials: "include",
     body: formData,
   });
-
-  const body = await res.json();
-  if (!res.ok) {
-    throw new ApiError((body as { error: ApiErrorPayload }).error);
-  }
-  return (body as { data: StoredFile }).data;
+  return parseApiResponse<StoredFile>(res, "/files");
 }
 
-/** Same-origin link — the session cookie rides along automatically, no fetch() needed. */
+/**
+ * Same-origin link — the session cookie rides along automatically, no fetch() needed.
+ * The server forces `Content-Disposition: attachment` for non-image files, so callers should render this
+ * with `download` + `rel="noopener noreferrer"` (see FileLink) and must never inline it into the page as HTML.
+ */
 export function fileDownloadUrl(fileId: string): string {
   return `/api/v1/files/${fileId}`;
+}
+
+/** Starts a browser download for a same-origin GET URL without opening a blank tab or navigating the SPA. */
+export function triggerDownload(url: string): void {
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "";
+  a.rel = "noopener noreferrer";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 }

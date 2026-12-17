@@ -1,5 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
+import { FileLink } from "../../components/FileLink";
 import { Badge } from "../../components/ui/Badge";
 import { previewBackupRestore } from "../../lib/api/ops";
 import type { BackupPreview, BackupRecord } from "../../lib/api/ops";
@@ -26,9 +27,9 @@ export function BackupRecordRow({ record }: { record: BackupRecord }) {
         </span>
         <span className="flex items-center gap-2">
           {record.file && (
-            <a href={`/api/v1/files/${record.file.id}`} className="text-xs text-primary hover:underline">
+            <FileLink fileId={record.file.id} fileName={record.file.originalName} className="text-xs text-primary hover:underline">
               Download
-            </a>
+            </FileLink>
           )}
           <button
             onClick={() => previewMutation.mutate()}

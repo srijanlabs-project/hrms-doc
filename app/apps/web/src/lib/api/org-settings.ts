@@ -124,6 +124,9 @@ export function listOrgPolicies(): Promise<OrgPolicy[]> {
 export function createOrgPolicy(input: CreateOrgPolicyInput): Promise<OrgPolicy> {
   return apiRequest<OrgPolicy>("/org/policies", { method: "POST", body: JSON.stringify(input) });
 }
+export function acknowledgeOrgPolicy(id: string, acknowledgedName: string): Promise<{ id: string; acknowledgedAt?: string }> {
+  return apiRequest(`/org/policies/${id}/acknowledge`, { method: "POST", body: JSON.stringify({ acknowledgedName }) });
+}
 export function archiveOrgPolicy(id: string): Promise<OrgPolicy> {
   return apiRequest<OrgPolicy>(`/org/policies/${id}/archive`, { method: "POST" });
 }

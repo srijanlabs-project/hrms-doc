@@ -25,6 +25,7 @@ export function ExcelUploadField({
     <div className="flex flex-wrap items-center gap-3">
       <a
         href={templateUrl}
+        download
         className="rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:bg-surface-hover"
       >
         Download Template (.xlsx)

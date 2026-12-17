@@ -1,8 +1,8 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Badge } from "../../components/ui/Badge";
 import { ApiError } from "../../lib/api/http";
-import { completeEnrollment, submitAssessment, withdrawEnrollment } from "../../lib/api/learning";
+import { completeEnrollment, listQuizQuestions, submitQuiz, withdrawEnrollment } from "../../lib/api/learning";
 import type { LearningEnrollment } from "../../lib/api/types";
 import { enrollmentStatusTone } from "./status-tone";
 
@@ -11,18 +11,24 @@ export function EnrollmentRow({ enrollment }: { enrollment: LearningEnrollment }
   const queryClient = useQueryClient();
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["learning-enrollments-my"] });
 
-  const [score, setScore] = useState("");
-  const [maxScore, setMaxScore] = useState("100");
+  const [answers, setAnswers] = useState<Record<string, number>>({});
 
   const completeMutation = useMutation({ mutationFn: () => completeEnrollment(enrollment.id), onSuccess: invalidate });
   const withdrawMutation = useMutation({ mutationFn: () => withdrawEnrollment(enrollment.id), onSuccess: invalidate });
+  const questionsQuery = useQuery({
+    queryKey: ["learning-quiz", enrollment.course.id],
+    queryFn: () => listQuizQuestions(enrollment.course.id),
+    enabled: enrollment.course.passingScore !== null && (enrollment.status === "Enrolled" || enrollment.status === "Overdue"),
+  });
+  const questions = questionsQuery.data ?? [];
   const assessmentMutation = useMutation({
-    mutationFn: () => submitAssessment(enrollment.id, Number(score), Number(maxScore)),
+    mutationFn: () => submitQuiz(enrollment.id, questions.map((q) => ({ questionId: q.id, selectedOptionIndex: answers[q.id] ?? -1 })).filter((a) => a.selectedOptionIndex >= 0)),
     onSuccess: () => {
       invalidate();
-      setScore("");
+      setAnswers({});
     },
   });
+  const allAnswered = questions.length > 0 && questions.every((q) => answers[q.id] !== undefined);
 
   const isActive = enrollment.status === "Enrolled" || enrollment.status === "Overdue";
   const requiresAssessment = enrollment.course.passingScore !== null;
@@ -76,20 +82,32 @@ export function EnrollmentRow({ enrollment }: { enrollment: LearningEnrollment }
           }}
         >
           {errorMessage && <p className="w-full text-xs text-negative">{errorMessage}</p>}
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-ink-muted">Score</span>
-            <input required type="number" min="0" value={score} onChange={(e) => setScore(e.target.value)} className="input w-20 text-xs" />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-ink-muted">Max Score</span>
-            <input required type="number" min="1" value={maxScore} onChange={(e) => setMaxScore(e.target.value)} className="input w-20 text-xs" />
-          </label>
+          {questionsQuery.isLoading && <p className="w-full text-xs text-ink-faint">Loading quiz…</p>}
+          {questionsQuery.isError && <p className="w-full text-xs text-negative">Couldn't load the quiz. Try again later.</p>}
+          {!questionsQuery.isLoading && !questionsQuery.isError && questions.length === 0 && (
+            <p className="w-full text-xs text-ink-faint">No quiz questions have been set up for this course yet. Ask HR.</p>
+          )}
+          {questions.map((q, i) => (
+            <fieldset key={q.id} className="w-full">
+              <legend className="mb-1 text-xs font-medium text-ink-muted">
+                {i + 1}. {q.questionText}
+              </legend>
+              <div className="flex flex-col gap-1">
+                {q.options.map((option, optionIndex) => (
+                  <label key={optionIndex} className="flex items-center gap-2 text-xs">
+                    <input type="radio" name={`q-${enrollment.id}-${q.id}`} checked={answers[q.id] === optionIndex} onChange={() => setAnswers((a) => ({ ...a, [q.id]: optionIndex }))} />
+                    {option}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ))}
           <button
             type="submit"
-            disabled={assessmentMutation.isPending}
+            disabled={assessmentMutation.isPending || !allAnswered}
             className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
           >
-            {assessmentMutation.isPending ? "Submitting…" : "Submit Assessment"}
+            {assessmentMutation.isPending ? "Submitting…" : "Submit Quiz"}
           </button>
           <button
             type="button"

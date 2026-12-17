@@ -34,6 +34,7 @@ function PayslipDetail({ payslip }: { payslip: Payslip }) {
       action={
         <a
           href={payslipPdfUrl(payslip.payrollRun.periodYear, payslip.payrollRun.periodMonth)}
+          download
           className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold hover:bg-surface-hover"
         >
           Download PDF

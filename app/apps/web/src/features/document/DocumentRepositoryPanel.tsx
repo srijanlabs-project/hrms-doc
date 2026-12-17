@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Badge } from "../../components/ui/Badge";
 import { Card } from "../../components/ui/Card";
-import { fileDownloadUrl } from "../../lib/api/files";
+import { FileLink } from "../../components/FileLink";
 import { listMyDocuments } from "../../lib/api/documents";
 import { documentStatusTone } from "./status-tone";
 
@@ -23,9 +23,9 @@ export function DocumentRepositoryPanel() {
                   {doc.employeeId === null && <Badge tone="info">Organization-wide</Badge>}
                 </span>
                 {latest && (
-                  <a href={fileDownloadUrl(latest.fileId)} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                  <FileLink fileId={latest.fileId} className="text-primary hover:underline">
                     View (v{latest.versionNumber})
-                  </a>
+                  </FileLink>
                 )}
               </div>
             </li>

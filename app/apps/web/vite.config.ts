@@ -8,7 +8,8 @@ export default defineConfig({
     port: 5173,
     proxy: {
       "/api": {
-        target: "http://localhost:3000",
+        // API_TARGET lets a second dev server point at another API instance (e.g. a build with unreleased endpoints).
+        target: process.env.API_TARGET ?? "http://localhost:3000",
         changeOrigin: true,
       },
     },
