@@ -4,6 +4,9 @@ const config: CapacitorConfig = {
   appId: "com.staffsy.hrms",
   appName: "Staffsy",
   webDir: "dist",
+  // Capacitor logs every native call with its arguments in debuggable builds, which would print session tokens and
+  // secure-store values to logcat. Never log plugin traffic.
+  loggingBehavior: "none",
   android: {
     // No analytics/crash-reporting SDKs and no Google Play Services dependency anywhere in this app.
     allowMixedContent: false,
