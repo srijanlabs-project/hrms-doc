@@ -25,6 +25,8 @@ import { ProvisionTenantPage } from "./features/auth/ProvisionTenantPage";
 import { ProtectedRoute } from "./features/auth/ProtectedRoute";
 import { BulkImportPage } from "./features/employees/BulkImportPage";
 import { ContractorPage } from "./features/contractor/ContractorPage";
+import { AgenciesPage } from "./features/contractor/AgenciesPage";
+import { ContractsPage } from "./features/contractor/ContractsPage";
 import { AnnouncementsPage } from "./features/communication/AnnouncementsPage";
 import { EmployeeDirectoryPage } from "./features/employees/EmployeeDirectoryPage";
 import { EmployeeProfilePage } from "./features/employees/EmployeeProfilePage";
@@ -128,6 +130,8 @@ export default function App() {
           <Route path="/experience" element={<ExperiencePage />} />
           <Route path="/helpdesk" element={<HelpdeskPage />} />
           <Route path="/contractors" element={<ContractorPage />} />
+          <Route path="/contractors/agencies" element={<AgenciesPage />} />
+          <Route path="/contractors/contracts" element={<ContractsPage />} />
           <Route path="/communications" element={<AnnouncementsPage />} />
           <Route path="/expenses" element={<ExpenseHubPage />} />
           <Route path="/travel" element={<TravelHubPage />} />

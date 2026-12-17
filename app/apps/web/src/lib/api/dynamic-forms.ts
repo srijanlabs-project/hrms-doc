@@ -2,9 +2,26 @@ import { apiRequest } from "./http";
 
 export type CustomFieldType = "Text" | "Number" | "Date" | "Boolean" | "Select";
 export const CUSTOM_FIELD_TYPES: CustomFieldType[] = ["Text", "Number", "Date", "Boolean", "Select"];
-/** The backend only accepts Employee today (pilot scope). */
-export const FORM_ENTITY_TYPES = ["Employee"] as const;
+/** Entity types custom fields / forms can attach to (mirrors the API's custom-field-entity-types.ts; the live list is fetched with listCustomFieldEntityTypes). */
+export const FORM_ENTITY_TYPES = ["Employee", "Candidate", "Asset", "Visitor", "ExpenseClaim"] as const;
 export type FormEntityType = (typeof FORM_ENTITY_TYPES)[number];
+
+export const ENTITY_TYPE_LABELS: Record<string, string> = {
+  Employee: "Employee",
+  Candidate: "Candidate",
+  Asset: "Asset",
+  Visitor: "Visitor",
+  ExpenseClaim: "Expense claim",
+};
+
+export interface CustomFieldEntityTypes {
+  supported: { entityType: string; label: string }[];
+  unsupported: { entityType: string; reason: string }[];
+}
+
+export function listCustomFieldEntityTypes(): Promise<CustomFieldEntityTypes> {
+  return apiRequest("/administration/custom-fields/entity-types");
+}
 
 export interface CustomFieldDefinition {
   id: string;
@@ -18,7 +35,7 @@ export interface CustomFieldDefinition {
 }
 
 export interface CustomFieldInput {
-  entityType: FormEntityType;
+  entityType: string;
   fieldKey: string;
   label: string;
   fieldType: CustomFieldType;

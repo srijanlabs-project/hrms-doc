@@ -56,7 +56,7 @@ import { useAuth } from "../../features/auth/AuthProvider";
 import { RidzAvatar } from "../ui/RidzAvatar";
 
 /** groupLabel buckets items into a collapsible sub-group within an open persona panel — purely visual, no effect on gating. Items with no groupLabel render directly under the persona header. */
-type NavItem = { label: string; to: string; icon: LucideIcon; disabled?: boolean; groupLabel?: string; /** When set, the item is only shown to users holding one of these roles (on top of the section's own gating). */ roles?: string[] };
+type NavItem = { label: string; to: string; icon: LucideIcon; disabled?: boolean; /** Highlight only on an exact path match — for an item whose path is a prefix of a sibling's (e.g. /contractors vs /contractors/agencies). */ exact?: boolean; groupLabel?: string; /** When set, the item is only shown to users holding one of these roles (on top of the section's own gating). */ roles?: string[] };
 type NavSection = { title: string; items: NavItem[] };
 type NavSubGroup = { label: string | null; items: NavItem[] };
 
@@ -143,13 +143,15 @@ function buildSections(roles: string[]): NavSection[] {
     sections.push({
       title: "HR",
       items: [
-        { label: "Recruitment", to: "/recruitment", icon: Briefcase, groupLabel: "Recruitment & Talent" },
+        { label: "Recruitment", to: "/recruitment", icon: Briefcase, groupLabel: "Recruitment & Talent", exact: true },
         { label: "Talent Pool", to: "/recruitment/talent-pool", icon: Briefcase, groupLabel: "Recruitment & Talent" },
         { label: "Onboarding", to: "/onboarding/cases", icon: ListChecks, groupLabel: "Recruitment & Talent" },
         { label: "Talent 9-Box", to: "/talent", icon: Target, groupLabel: "Recruitment & Talent" },
         { label: "Succession Planning", to: "/talent/succession", icon: ShieldCheck, groupLabel: "Recruitment & Talent" },
         { label: "Calibration", to: "/performance/calibration", icon: TrendingUp, groupLabel: "Recruitment & Talent" },
-        { label: "Contractors", to: "/contractors", icon: UserCog, groupLabel: "Recruitment & Talent" },
+        { label: "Contractors", to: "/contractors", icon: UserCog, groupLabel: "Recruitment & Talent", exact: true },
+        { label: "Agencies", to: "/contractors/agencies", icon: Building2, groupLabel: "Recruitment & Talent" },
+        { label: "Contractor Contracts", to: "/contractors/contracts", icon: FileText, groupLabel: "Recruitment & Talent" },
 
         { label: "Geofencing", to: "/attendance/geofencing", icon: MapPin, groupLabel: "Time & Attendance" },
         { label: "Biometric Devices", to: "/attendance/biometric-devices", icon: ScanFace, groupLabel: "Time & Attendance" },
@@ -170,7 +172,7 @@ function buildSections(roles: string[]): NavSection[] {
       title: "Company Org Admin",
       items: [
         { label: "Organization Settings", to: "/organization", icon: Network, groupLabel: "Organization" },
-        { label: "Integrations", to: "/integrations", icon: Plug, groupLabel: "Organization" },
+        { label: "Integrations & Events", to: "/integrations", icon: Plug, groupLabel: "Organization" },
 
         { label: "User Access", to: "/security/user-access", icon: UserCheck, groupLabel: "Security & Governance" },
         { label: "Audit Logs", to: "/security/audit-logs", icon: ScrollText, groupLabel: "Security & Governance" },
@@ -249,7 +251,7 @@ function NavItemRow({ item }: { item: NavItem }) {
     <li>
       <NavLink
         to={item.to}
-        end={item.to === "/settings"}
+        end={item.to === "/settings" || item.exact}
         className={({ isActive }) =>
           `flex items-center gap-3 rounded-lg px-3 py-2 font-medium ${
             isActive ? "bg-primary text-white" : "text-ink hover:bg-primary-soft hover:text-primary"

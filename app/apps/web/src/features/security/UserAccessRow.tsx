@@ -3,17 +3,31 @@ import { useState } from "react";
 import { Badge } from "../../components/ui/Badge";
 import { ApiError } from "../../lib/api/http";
 import {
-  ASSIGNABLE_ROLES,
-  ROLE_LABELS,
   provisionLogin,
+  roleLabel,
   updateUserRoles,
   type AssignableRole,
+  type AssignableRoleOption,
   type EmployeeAccessRow,
 } from "../../lib/api/user-access";
 
-export function UserAccessRow({ row }: { row: EmployeeAccessRow }) {
+export function UserAccessRow({
+  row,
+  roleOptions,
+  canGrantAdminTier,
+}: {
+  row: EmployeeAccessRow;
+  roleOptions: AssignableRoleOption[];
+  canGrantAdminTier: boolean;
+}) {
   const queryClient = useQueryClient();
-  const [role, setRole] = useState<AssignableRole>((row.user?.roles[0] as AssignableRole) ?? "employee");
+  const [role, setRole] = useState<AssignableRole>(row.user?.roles[0] ?? "employee");
+  const currentRole = row.user?.roles[0];
+  // Options for the select: everything assignable, plus the role the user already holds even if it was since removed from the catalog.
+  const options = roleOptions.filter((o) => canGrantAdminTier || !o.adminTier || o.code === currentRole);
+  if (currentRole && !options.some((o) => o.code === currentRole)) options.push({ code: currentRole, name: roleLabel(currentRole), builtIn: false, adminTier: false });
+  // An admin-tier user can only be edited by an org admin (the API enforces it too).
+  const lockedForViewer = !canGrantAdminTier && !!row.user && !!roleOptions.find((o) => row.user!.roles.includes(o.code) && o.adminTier);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["user-access"] });
   const create = useMutation({ mutationFn: () => provisionLogin(row.employeeId, [role]), onSuccess: invalidate });
@@ -43,17 +57,20 @@ export function UserAccessRow({ row }: { row: EmployeeAccessRow }) {
               <Badge tone="positive">Has login</Badge>
               <select
                 value={role}
+                disabled={lockedForViewer || changeRole.isPending}
+                title={lockedForViewer ? "Only an org admin can change admin-level roles." : undefined}
                 onChange={(e) => {
                   const next = e.target.value as AssignableRole;
                   setRole(next);
-                  changeRole.mutate(next);
+                  changeRole.mutate(next, { onError: () => setRole(currentRole ?? "employee") });
                 }}
-                className="input w-40 text-xs"
+                className="input w-44 text-xs"
                 aria-label={`Role for ${row.legalName}`}
               >
-                {ASSIGNABLE_ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {ROLE_LABELS[r]}
+                {options.map((r) => (
+                  <option key={r.code} value={r.code}>
+                    {r.name}
+                    {r.builtIn ? "" : " (custom)"}
                   </option>
                 ))}
               </select>
@@ -66,12 +83,13 @@ export function UserAccessRow({ row }: { row: EmployeeAccessRow }) {
                   <select
                     value={role}
                     onChange={(e) => setRole(e.target.value as AssignableRole)}
-                    className="input w-40 text-xs"
+                    className="input w-44 text-xs"
                     aria-label={`Role for ${row.legalName}`}
                   >
-                    {ASSIGNABLE_ROLES.map((r) => (
-                      <option key={r} value={r}>
-                        {ROLE_LABELS[r]}
+                    {options.map((r) => (
+                      <option key={r.code} value={r.code}>
+                        {r.name}
+                        {r.builtIn ? "" : " (custom)"}
                       </option>
                     ))}
                   </select>

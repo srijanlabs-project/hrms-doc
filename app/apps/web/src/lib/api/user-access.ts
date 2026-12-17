@@ -1,14 +1,34 @@
 import { apiRequest } from "./http";
 
 export const ASSIGNABLE_ROLES = ["employee", "manager", "hr_ops", "org_admin"] as const;
-export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
+/** A role code: one of the built-ins, or a custom role defined in Roles & Permissions. */
+export type AssignableRole = string;
 
-export const ROLE_LABELS: Record<AssignableRole, string> = {
+export const ROLE_LABELS: Record<string, string> = {
   employee: "Employee",
   manager: "Manager",
   hr_ops: "HR",
   org_admin: "Company Org Admin",
 };
+
+export interface AssignableRoleOption {
+  code: string;
+  name: string;
+  builtIn: boolean;
+  /** Admin tier: only an org admin may assign it. */
+  adminTier: boolean;
+  description?: string | null;
+}
+
+/** Built-in roles plus the custom roles from the role catalog. */
+export function listAssignableRoles(): Promise<AssignableRoleOption[]> {
+  return apiRequest("/people/user-access/assignable-roles");
+}
+
+/** Falls back to the raw code so a role that was since removed from the catalog is still shown. */
+export function roleLabel(code: string, options?: AssignableRoleOption[]): string {
+  return options?.find((o) => o.code === code)?.name ?? ROLE_LABELS[code] ?? code;
+}
 
 export interface EmployeeAccessRow {
   employeeId: string;

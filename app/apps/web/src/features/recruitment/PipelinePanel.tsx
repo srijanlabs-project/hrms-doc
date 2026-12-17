@@ -4,6 +4,7 @@ import { Card } from "../../components/ui/Card";
 import { ApiError } from "../../lib/api/http";
 import { applyCandidate, createCandidate, listApplications, listCandidates, listRequisitions } from "../../lib/api/recruitment";
 import { ApplicationRow } from "./ApplicationRow";
+import { CandidatePoolTagsLoader } from "./CandidatePoolTags";
 
 /** Pipeline for one requisition — folds screening/interview-scheduling/interview-feedback into a single `stage` field (see Application's schema.prisma comment). */
 export function PipelinePanel({ requisitionId }: { requisitionId: string }) {
@@ -81,6 +82,13 @@ export function PipelinePanel({ requisitionId }: { requisitionId: string }) {
           + New Candidate
         </button>
       </form>
+
+      {candidateId && (
+        <div className="mb-4 rounded-lg border border-border p-3">
+          <p className="mb-2 text-xs font-medium text-ink-muted">Talent pool tags for the selected candidate</p>
+          <CandidatePoolTagsLoader candidateId={candidateId} intakeTags={candidates.data?.find((c) => c.id === candidateId)?.tags} />
+        </div>
+      )}
 
       {showNewCandidate && (
         <form

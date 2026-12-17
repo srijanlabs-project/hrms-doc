@@ -4,12 +4,11 @@ import { ErrorBanner, Field, fieldErrorsOf, PrimaryButton } from "../../../compo
 import { Badge } from "../../../components/ui/Badge";
 import { Card } from "../../../components/ui/Card";
 import { Modal } from "../../../components/ui/Modal";
-import { createForm, FORM_ENTITY_TYPES, listForms, updateForm, type FormDefinition } from "../../../lib/api/dynamic-forms";
+import { createForm, ENTITY_TYPE_LABELS, listForms, updateForm, type FormDefinition } from "../../../lib/api/dynamic-forms";
 import { FormEditor } from "./FormEditor";
 
-/** Form list (left) + editor (right). One entity type today (Employee). */
-export function FormsPanel({ onOpenLibrary }: { onOpenLibrary: () => void }) {
-  const entityType = FORM_ENTITY_TYPES[0];
+/** Form list (left) + editor (right) for the chosen entity type (picked on the builder page). */
+export function FormsPanel({ entityType, onOpenLibrary }: { entityType: string; onOpenLibrary: () => void }) {
   const forms = useQuery({ queryKey: ["forms", entityType], queryFn: () => listForms(entityType) });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [modal, setModal] = useState<"new" | "edit" | null>(null);
@@ -24,7 +23,7 @@ export function FormsPanel({ onOpenLibrary }: { onOpenLibrary: () => void }) {
       <Card title={`Forms${forms.data ? ` (${forms.data.length})` : ""}`} action={<PrimaryButton onClick={() => setModal("new")}>+ New Form</PrimaryButton>}>
         {forms.isLoading && <p className="text-ink-faint">Loading forms…</p>}
         {forms.isError && <ErrorBanner error={forms.error} fallback="Could not load forms." />}
-        {forms.data?.length === 0 && <p className="text-ink-faint">No forms yet. Create one, then add fields from your library.</p>}
+        {forms.data?.length === 0 && <p className="text-ink-faint">No {ENTITY_TYPE_LABELS[entityType] ?? entityType} forms yet. Create one, then add fields from your library.</p>}
         <ul className="space-y-1">
           {forms.data?.map((f) => (
             <li key={f.id}>
@@ -98,10 +97,10 @@ function FormMetaModal({
       >
         {!Object.keys(fe).length && <ErrorBanner error={mutation.error} />}
         <Field label="Applies to">
-          <input disabled value={entityType} className="input bg-canvas text-ink-muted" />
+          <input disabled value={ENTITY_TYPE_LABELS[entityType] ?? entityType} className="input bg-canvas text-ink-muted" />
         </Field>
         <Field label="Name" error={fe.name}>
-          <input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="Employee onboarding details" className="input" />
+          <input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder={`${ENTITY_TYPE_LABELS[entityType] ?? entityType} details`} className="input" />
         </Field>
         <Field label="Description (optional)" error={fe.description}>
           <textarea maxLength={500} rows={2} value={description} onChange={(e) => setDescription(e.target.value)} className="input" />

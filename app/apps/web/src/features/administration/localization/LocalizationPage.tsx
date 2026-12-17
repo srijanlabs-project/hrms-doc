@@ -58,6 +58,10 @@ function LocalizationBody() {
                   {l.code}
                   {l.isDefault && <Badge tone="positive">Default</Badge>}
                 </span>
+                <span className="mt-0.5 flex items-center gap-2 text-xs text-ink-faint">
+                  {l.stringCount} string{l.stringCount === 1 ? "" : "s"}
+                  {l.missingCount !== null && (l.missingCount > 0 ? <Badge tone="warning">{l.missingCount} missing</Badge> : <Badge tone="positive">Complete</Badge>)}
+                </span>
               </button>
             </li>
           ))}

@@ -2,16 +2,28 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ErrorBanner, Field, fieldErrorsOf } from "../../../components/FormBits";
 import { Modal } from "../../../components/ui/Modal";
-import { createPermissionDefinition, updatePermissionDefinition, type PermissionDefinition } from "../../../lib/api/role-catalog";
-import { CODE_PATTERN, ENFORCED_PERMISSIONS } from "./role-util";
+import { createPermissionDefinition, updatePermissionDefinition, type PermissionDefinition, type SuggestedPermission } from "../../../lib/api/role-catalog";
+import { CODE_PATTERN, usePermissionSuggestions } from "./role-util";
 
 /** Create (no `permission`) or edit a permission. The code is fixed after creation because enforced routes look it up by code. */
-export function PermissionFormModal({ permission, categories, onClose }: { permission?: PermissionDefinition; categories: string[]; onClose: () => void }) {
+export function PermissionFormModal({
+  permission,
+  prefill,
+  categories,
+  onClose,
+}: {
+  permission?: PermissionDefinition;
+  /** A suggested enforced permission to start from (create mode only). */
+  prefill?: SuggestedPermission;
+  categories: string[];
+  onClose: () => void;
+}) {
+  const { enforced: ENFORCED_PERMISSIONS } = usePermissionSuggestions();
   const queryClient = useQueryClient();
-  const [code, setCode] = useState(permission?.code ?? "");
-  const [name, setName] = useState(permission?.name ?? "");
-  const [category, setCategory] = useState(permission?.category ?? "");
-  const [description, setDescription] = useState(permission?.description ?? "");
+  const [code, setCode] = useState(permission?.code ?? prefill?.code ?? "");
+  const [name, setName] = useState(permission?.name ?? prefill?.name ?? "");
+  const [category, setCategory] = useState(permission?.category ?? prefill?.category ?? "");
+  const [description, setDescription] = useState(permission?.description ?? prefill?.description ?? "");
 
   const codeValid = CODE_PATTERN.test(code);
   const enforcedWhat = ENFORCED_PERMISSIONS[code];

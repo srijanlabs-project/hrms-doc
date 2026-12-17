@@ -4,9 +4,8 @@ import { Card } from "../../components/ui/Card";
 import { KpiCard } from "../../components/ui/KpiCard";
 import { ApiError } from "../../lib/api/http";
 import {
-  ASSIGNABLE_ROLES,
-  ROLE_LABELS,
   SKIP_REASON_LABELS,
+  listAssignableRoles,
   listUserAccess,
   provisionMissingLogins,
   type AssignableRole,
@@ -30,6 +29,10 @@ export function UserAccessPage() {
   const isAdmin = ADMIN_ROLES.some((role) => user?.roles.includes(role));
   const queryClient = useQueryClient();
   const rows = useQuery({ queryKey: ["user-access"], queryFn: listUserAccess });
+  const roleOptions = useQuery({ queryKey: ["user-access-roles"], queryFn: listAssignableRoles, enabled: isAdmin });
+  const isOrgAdmin = !!user?.roles.includes("org_admin");
+  // hr_ops cannot hand out admin-tier roles (org_admin, hr_ops, or custom roles linked to admin-tier permissions) — the API refuses, so don't offer them.
+  const assignable = (roleOptions.data ?? []).filter((o) => isOrgAdmin || !o.adminTier);
   const [bulkRole, setBulkRole] = useState<AssignableRole>("employee");
   const [lastRun, setLastRun] = useState<{ created: number; skipped: number; results: ProvisionResult[] } | null>(null);
 
@@ -88,9 +91,10 @@ export function UserAccessPage() {
               onChange={(e) => setBulkRole(e.target.value as AssignableRole)}
               className="input w-48"
             >
-              {ASSIGNABLE_ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {ROLE_LABELS[r]}
+              {assignable.map((r) => (
+                <option key={r.code} value={r.code}>
+                  {r.name}
+                  {r.builtIn ? "" : " (custom)"}
                 </option>
               ))}
             </select>
@@ -128,7 +132,7 @@ export function UserAccessPage() {
       <Card title="Employees">
         <ul className="space-y-2">
           {data.map((row) => (
-            <UserAccessRow key={row.employeeId} row={row} />
+            <UserAccessRow key={row.employeeId} row={row} roleOptions={roleOptions.data ?? []} canGrantAdminTier={isOrgAdmin} />
           ))}
           {data.length === 0 && <p className="text-ink-muted">No employees yet.</p>}
         </ul>

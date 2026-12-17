@@ -9,16 +9,19 @@ import {
   listPermissionDefinitions,
   listRoleDefinitions,
   type PermissionDefinition,
+  type SuggestedPermission,
 } from "../../../lib/api/role-catalog";
 import { PermissionFormModal } from "./PermissionFormModal";
-import { ENFORCED_PERMISSIONS, groupBy } from "./role-util";
+import { groupBy, usePermissionSuggestions } from "./role-util";
 
 /** The permission catalog: grouped by category, searchable, with enforcement and role-usage shown per row. */
 export function PermissionsPanel() {
   const permissions = useQuery({ queryKey: ["role-catalog", "permissions"], queryFn: listPermissionDefinitions });
   const roles = useQuery({ queryKey: ["role-catalog", "roles"], queryFn: listRoleDefinitions });
   const [search, setSearch] = useState("");
+  const { suggestions, enforced: ENFORCED_PERMISSIONS } = usePermissionSuggestions();
   const [editing, setEditing] = useState<PermissionDefinition | "new" | null>(null);
+  const [prefill, setPrefill] = useState<SuggestedPermission | undefined>();
   const [deleting, setDeleting] = useState<PermissionDefinition | null>(null);
 
   const usage = useMemo(() => {
@@ -40,7 +43,7 @@ export function PermissionsPanel() {
   }, [permissions.data, search]);
 
   const categories = useMemo(() => [...new Set((permissions.data ?? []).map((p) => p.category))].sort(), [permissions.data]);
-  const missingEnforced = Object.keys(ENFORCED_PERMISSIONS).filter((code) => !(permissions.data ?? []).some((p) => p.code === code));
+  const missingEnforced = suggestions.filter((s) => !(permissions.data ?? []).some((p) => p.code === s.code));
 
   return (
     <div className="space-y-4">
@@ -57,13 +60,42 @@ export function PermissionsPanel() {
           <li>Deleting an enforced permission switches enforcement off again for that action.</li>
         </ul>
         {missingEnforced.length > 0 && (
-          <p className="mt-2 text-xs text-ink-faint">Not yet governed here: {missingEnforced.join(", ")}.</p>
+          <div className="mt-3">
+            <p className="text-xs text-ink-faint">Suggested — not yet governed here (click to add; remember to link a role right after):</p>
+            <ul className="mt-1 flex flex-wrap gap-1.5">
+              {missingEnforced.map((s) => (
+                <li key={s.code}>
+                  <button
+                    type="button"
+                    title={`${s.name} — enforces ${s.enforces}${s.adminTier ? ". Admin tier: roles linked to it can only be assigned by an org admin." : ""}`}
+                    onClick={() => {
+                      setPrefill(s);
+                      setEditing("new");
+                    }}
+                    className="rounded-full border border-border px-2.5 py-0.5 font-mono text-xs hover:bg-canvas"
+                  >
+                    {s.code}
+                    {s.adminTier ? " ★" : ""}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </div>
 
       <Card
         title={`Permissions${permissions.data ? ` (${filtered.length}${filtered.length !== permissions.data.length ? ` of ${permissions.data.length}` : ""})` : ""}`}
-        action={<PrimaryButton onClick={() => setEditing("new")}>+ Add Permission</PrimaryButton>}
+        action={
+          <PrimaryButton
+            onClick={() => {
+              setPrefill(undefined);
+              setEditing("new");
+            }}
+          >
+            + Add Permission
+          </PrimaryButton>
+        }
       >
         <input
           aria-label="Filter permissions"
@@ -127,14 +159,26 @@ export function PermissionsPanel() {
       </Card>
 
       {editing && (
-        <PermissionFormModal permission={editing === "new" ? undefined : editing} categories={categories} onClose={() => setEditing(null)} />
+        <PermissionFormModal permission={editing === "new" ? undefined : editing} prefill={prefill} categories={categories} onClose={() => setEditing(null)} />
       )}
-      {deleting && <DeletePermissionModal permission={deleting} roleNames={usage.get(deleting.id) ?? []} onClose={() => setDeleting(null)} />}
+      {deleting && (
+        <DeletePermissionModal permission={deleting} enforced={ENFORCED_PERMISSIONS[deleting.code]} roleNames={usage.get(deleting.id) ?? []} onClose={() => setDeleting(null)} />
+      )}
     </div>
   );
 }
 
-function DeletePermissionModal({ permission, roleNames, onClose }: { permission: PermissionDefinition; roleNames: string[]; onClose: () => void }) {
+function DeletePermissionModal({
+  permission,
+  roleNames,
+  enforced,
+  onClose,
+}: {
+  permission: PermissionDefinition;
+  roleNames: string[];
+  enforced?: string;
+  onClose: () => void;
+}) {
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: () => deletePermissionDefinition(permission.id),
@@ -143,7 +187,6 @@ function DeletePermissionModal({ permission, roleNames, onClose }: { permission:
       onClose();
     },
   });
-  const enforced = ENFORCED_PERMISSIONS[permission.code];
   return (
     <Modal title="Delete permission" onClose={onClose}>
       <ConfirmBody

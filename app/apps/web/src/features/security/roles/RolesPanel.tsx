@@ -16,7 +16,7 @@ import {
 } from "../../../lib/api/role-catalog";
 import { listUserAccess, ROLE_LABELS, type AssignableRole } from "../../../lib/api/user-access";
 import { RoleFormModal } from "./RoleFormModal";
-import { ENFORCED_PERMISSIONS, groupBy, LOGIN_ROLE_CODES } from "./role-util";
+import { groupBy, usePermissionSuggestions } from "./role-util";
 
 const BUILT_INS: { code: string; name: string; description: string }[] = [
   { code: "employee", name: "Employee", description: "Self-service access for every employee." },
@@ -141,9 +141,11 @@ function RoleDetail({
       on ? linkRolePermission(role.id, permissionId) : unlinkRolePermission(role.id, permissionId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["role-catalog", "roles"] }),
   });
+  const { enforced: ENFORCED_PERMISSIONS, suggestions } = usePermissionSuggestions();
   const grouped = groupBy(allPermissions, (p) => p.category);
-  const isLoginRole = LOGIN_ROLE_CODES.includes(role.code);
   const roleLabel = ROLE_LABELS[role.code as AssignableRole];
+  const builtIn = role.code in ROLE_LABELS;
+  const adminTierLinks = role.permissionLinks.filter((l) => suggestions.some((s) => s.adminTier && s.code === l.permission.code));
 
   return (
     <div className="min-w-0 space-y-4">
@@ -168,19 +170,22 @@ function RoleDetail({
           <div>
             <dt className="text-xs font-medium text-ink-muted">Login role</dt>
             <dd>
-              {isLoginRole ? (
-                <Badge tone="positive">Assignable{roleLabel ? ` · ${roleLabel}` : ""}</Badge>
-              ) : (
-                <Badge tone="warning">Not assignable to logins</Badge>
-              )}
+              <Badge tone="positive">Assignable{roleLabel ? ` · ${roleLabel}` : " · custom"}</Badge>
             </dd>
           </div>
         </dl>
         {role.description && <p className="mt-3 text-ink-muted">{role.description}</p>}
-        {!isLoginRole && (
-          <p className="mt-3 rounded-lg bg-warning-soft px-3 py-2 text-xs text-warning">
-            Impact: only the four built-in login roles can be given to users today, so linking permissions to this role documents intent but has no
-            runtime effect until role assignment supports it.
+        {!builtIn && (
+          <p className="mt-3 rounded-lg bg-info-soft px-3 py-2 text-xs text-ink-muted">
+            Give this role to people under User Access. Linked permissions take effect only for actions the API enforces (marked “enforced”); other
+            permissions document intent. Existing built-in access (for example HR-only screens) is not granted by a custom role.
+            {adminTierLinks.length > 0 && (
+              <>
+                {" "}
+                <strong className="text-warning">Admin tier:</strong> this role is linked to {adminTierLinks.map((l) => l.permission.code).join(", ")}, so only an org
+                admin can assign it.
+              </>
+            )}
           </p>
         )}
       </Card>
@@ -223,7 +228,7 @@ function RoleDetail({
         {holdersLoading && <p className="text-ink-faint">Loading…</p>}
         {holdersError && <p className="text-negative">Could not load users.</p>}
         {!holdersLoading && !holdersError && holders.length === 0 && (
-          <p className="text-ink-faint">{isLoginRole ? "No logins currently hold this role." : "Nobody holds this role."}</p>
+          <p className="text-ink-faint">No logins currently hold this role.</p>
         )}
         <ul className="grid gap-1 sm:grid-cols-2">
           {holders.slice(0, 50).map((h) => (

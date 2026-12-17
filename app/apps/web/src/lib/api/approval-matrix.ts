@@ -42,3 +42,24 @@ export function listApprovalMatrixRules(): Promise<ApprovalMatrixRule[]> {
 export function createApprovalMatrixRule(input: ApprovalMatrixRuleInput): Promise<ApprovalMatrixRule> {
   return apiRequest("/approval-matrix/rules", { method: "POST", body: JSON.stringify(input) });
 }
+
+export interface ApprovalMatrixRuleUpdate {
+  matchScope?: MatchScope;
+  matchScopeId?: string | null;
+  /** null clears the band edge. */
+  minAmount?: number | null;
+  maxAmount?: number | null;
+  status?: "Active" | "Archived";
+  /** Replaces the whole step list; refused while requests are mid-approval on the rule. */
+  steps?: { stepOrder: number; stepType: StepType; roleName?: string }[];
+}
+
+/** org_admin only. */
+export function updateApprovalMatrixRule(id: string, input: ApprovalMatrixRuleUpdate): Promise<ApprovalMatrixRule> {
+  return apiRequest(`/approval-matrix/rules/${id}`, { method: "PATCH", body: JSON.stringify(input) });
+}
+
+/** org_admin only; refused while requests are mid-approval on the rule. */
+export function deleteApprovalMatrixRule(id: string): Promise<{ deleted: boolean }> {
+  return apiRequest(`/approval-matrix/rules/${id}`, { method: "DELETE" });
+}

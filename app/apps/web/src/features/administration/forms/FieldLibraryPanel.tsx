@@ -4,18 +4,16 @@ import { ErrorBanner, Field, fieldErrorsOf, PrimaryButton } from "../../../compo
 import { Badge } from "../../../components/ui/Badge";
 import { Card } from "../../../components/ui/Card";
 import { Modal } from "../../../components/ui/Modal";
-import { CUSTOM_FIELD_TYPES, createCustomField, listCustomFields, type CustomFieldType } from "../../../lib/api/dynamic-forms";
+import { CUSTOM_FIELD_TYPES, ENTITY_TYPE_LABELS, createCustomField, listCustomFields, type CustomFieldType } from "../../../lib/api/dynamic-forms";
 
-const ENTITY = "Employee";
-
-/** Reusable custom field definitions (Employee pilot scope). Definitions are immutable once created; place them on forms to use them. */
-export function FieldLibraryPanel() {
+/** Reusable custom field definitions for one entity type. Definitions are immutable once created; place them on forms to use them. */
+export function FieldLibraryPanel({ entityType: ENTITY }: { entityType: string }) {
   const fields = useQuery({ queryKey: ["custom-fields", ENTITY], queryFn: () => listCustomFields(ENTITY) });
   const [adding, setAdding] = useState(false);
   return (
     <Card title={`Field Library${fields.data ? ` (${fields.data.length})` : ""}`} action={<PrimaryButton onClick={() => setAdding(true)}>+ New Field</PrimaryButton>}>
       <p className="mb-3 text-xs text-ink-muted">
-        Applies to <strong>{ENTITY}</strong> records (the only entity the platform supports for custom fields today). A field cannot be edited after
+        Applies to <strong>{ENTITY_TYPE_LABELS[ENTITY] ?? ENTITY}</strong> records. A field cannot be edited after
         creation — create a new one if the type needs to change.
       </p>
       {fields.isLoading && <p className="text-ink-faint">Loading fields…</p>}
@@ -49,12 +47,12 @@ export function FieldLibraryPanel() {
           </table>
         </div>
       )}
-      {adding && <CustomFieldModal onClose={() => setAdding(false)} />}
+      {adding && <CustomFieldModal entityType={ENTITY} onClose={() => setAdding(false)} />}
     </Card>
   );
 }
 
-export function CustomFieldModal({ onClose, onCreated }: { onClose: () => void; onCreated?: (id: string) => void }) {
+export function CustomFieldModal({ entityType, onClose, onCreated }: { entityType: string; onClose: () => void; onCreated?: (id: string) => void }) {
   const queryClient = useQueryClient();
   const [label, setLabel] = useState("");
   const [fieldKey, setFieldKey] = useState("");
@@ -73,7 +71,7 @@ export function CustomFieldModal({ onClose, onCreated }: { onClose: () => void; 
   const mutation = useMutation({
     mutationFn: () =>
       createCustomField({
-        entityType: ENTITY,
+        entityType,
         fieldKey,
         label: label.trim(),
         fieldType,

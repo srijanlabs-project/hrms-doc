@@ -1,3 +1,4 @@
+import { ContractorSubNav } from "./ContractorSubNav";
 import { VendorPanel } from "./VendorPanel";
 import { WorkerPanel } from "./WorkerPanel";
 
@@ -14,6 +15,8 @@ export function ContractorPage() {
         <h1 className="text-2xl font-bold">Contractor & External Workforce</h1>
         <p className="text-ink-muted">Manage vendors, contractors, and agency staff through onboarding, access, and exit.</p>
       </header>
+
+      <ContractorSubNav />
 
       <VendorPanel />
       <WorkerPanel />

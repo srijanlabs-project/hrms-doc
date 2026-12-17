@@ -2316,10 +2316,14 @@ export interface BonusEligibilityRow {
 export interface WebhookSubscription {
   id: string;
   url: string;
-  secret: string;
   eventTypes: string[];
   isActive: boolean;
   createdAt: string;
+}
+
+/** Create response only: carries the signing secret, shown once and never returned by any other call. */
+export interface WebhookSubscriptionCreated extends WebhookSubscription {
+  secret: string;
 }
 
 export interface CreateWebhookSubscriptionInput {

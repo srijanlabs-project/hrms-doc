@@ -3,10 +3,20 @@ import { useMemo, useRef, useState } from "react";
 import { ErrorBanner, PrimaryButton, SecondaryButton } from "../../../components/FormBits";
 import { Badge } from "../../../components/ui/Badge";
 import { Card } from "../../../components/ui/Card";
-import { listTranslationStrings, upsertTranslationString, type Locale } from "../../../lib/api/localization";
-import { downloadTextFile, parseCsv, toCsv } from "./csv";
+import { triggerDownload } from "../../../lib/api/files";
+import {
+  deleteTranslationString,
+  importTranslationStrings,
+  listTranslationStrings,
+  translationExportUrl,
+  upsertTranslationString,
+  type Locale,
+  type TranslationImportResult,
+} from "../../../lib/api/localization";
 
 interface Row {
+  /** Id of the stored string; null for a "missing" placeholder row (nothing to delete). */
+  id: string | null;
   namespace: string;
   key: string;
   /** Text in the locale being edited ("" when missing). */
@@ -18,7 +28,7 @@ interface Row {
 
 const rowId = (namespace: string, key: string) => `${namespace}\u0000${key}`;
 
-/** Translation strings for one locale: search, namespace + missing-only filters, inline edit, add, CSV import/export. */
+/** Translation strings for one locale: search, namespace + missing-only filters, inline edit, add, delete, server-side CSV/JSON import and export. */
 export function StringsEditor({ locale, locales }: { locale: Locale; locales: Locale[] }) {
   const queryClient = useQueryClient();
   const defaultLocale = locales.find((l) => l.isDefault);
@@ -37,20 +47,20 @@ export function StringsEditor({ locale, locales }: { locale: Locale; locales: Lo
 
   const rows = useMemo<Row[]>(() => {
     const map = new Map<string, Row>();
-    for (const s of strings.data ?? []) map.set(rowId(s.namespace, s.key), { namespace: s.namespace, key: s.key, value: s.value, source: null, missing: false });
+    for (const s of strings.data ?? []) map.set(rowId(s.namespace, s.key), { id: s.id, namespace: s.namespace, key: s.key, value: s.value, source: null, missing: false });
     if (compareToDefault) {
       for (const d of defaults.data ?? []) {
         const id = rowId(d.namespace, d.key);
         const existing = map.get(id);
         if (existing) existing.source = d.value;
-        else map.set(id, { namespace: d.namespace, key: d.key, value: "", source: d.value, missing: true });
+        else map.set(id, { id: null, namespace: d.namespace, key: d.key, value: "", source: d.value, missing: true });
       }
     }
     return [...map.values()].sort((a, b) => a.namespace.localeCompare(b.namespace) || a.key.localeCompare(b.key));
   }, [strings.data, defaults.data, compareToDefault]);
 
   const namespaces = useMemo(() => [...new Set(rows.map((r) => r.namespace))].sort(), [rows]);
-  const missingCount = rows.filter((r) => r.missing).length;
+  const missingCount = locale.missingCount ?? rows.filter((r) => r.missing).length;
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase();
     return rows.filter(
@@ -61,21 +71,23 @@ export function StringsEditor({ locale, locales }: { locale: Locale; locales: Lo
     );
   }, [rows, search, namespace, missingOnly]);
 
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["translation-strings", locale.id] });
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ["translation-strings"] });
+    void queryClient.invalidateQueries({ queryKey: ["locales"] });
+  };
   const loading = strings.isLoading || (compareToDefault && defaults.isLoading);
 
-  function exportCsv() {
-    const data = [["namespace", "key", "value"], ...rows.map((r) => [r.namespace, r.key, r.value])];
-    downloadTextFile(`translations-${locale.code}.csv`, toCsv(data));
-  }
 
   return (
     <Card
       title={`Strings — ${locale.name} (${locale.code})`}
       action={
         <div className="flex flex-wrap gap-2">
-          <SecondaryButton onClick={exportCsv} disabled={rows.length === 0}>
+          <SecondaryButton onClick={() => triggerDownload(translationExportUrl(locale.id, "csv"))} disabled={locale.stringCount === 0 && rows.length === 0}>
             Export CSV
+          </SecondaryButton>
+          <SecondaryButton onClick={() => triggerDownload(translationExportUrl(locale.id, "json"))} disabled={locale.stringCount === 0 && rows.length === 0}>
+            Export JSON
           </SecondaryButton>
         </div>
       }
@@ -99,11 +111,11 @@ export function StringsEditor({ locale, locales }: { locale: Locale; locales: Lo
       )}
 
       <AddStringForm locale={locale} compareToDefault={compareToDefault} onAdded={refresh} />
-      <ImportCsv locale={locale} onDone={refresh} />
+      <ImportFile locale={locale} onDone={refresh} />
 
       {loading && <p className="text-ink-faint">Loading strings…</p>}
       {strings.isError && <ErrorBanner error={strings.error} fallback="Could not load strings." />}
-      {!loading && rows.length === 0 && <p className="text-ink-faint">No strings for this locale yet. Add one above or import a CSV.</p>}
+      {!loading && rows.length === 0 && <p className="text-ink-faint">No strings for this locale yet. Add one above or import a file.</p>}
       {!loading && rows.length > 0 && visible.length === 0 && <p className="text-ink-faint">No strings match the current filters.</p>}
 
       {visible.length > 0 && (
@@ -135,6 +147,14 @@ function StringRow({ row, locale, showSource, onSaved }: { row: Row; locale: Loc
     mutationFn: () => upsertTranslationString({ localeId: locale.id, namespace: row.namespace, key: row.key, value }),
     onSuccess: onSaved,
   });
+  const queryClient = useQueryClient();
+  const remove = useMutation({
+    mutationFn: () => deleteTranslationString(row.id!),
+    onSuccess: () => {
+      onSaved();
+      void queryClient.invalidateQueries({ queryKey: ["locales"] });
+    },
+  });
   const dirty = value !== row.value && !(row.missing && value === "");
   return (
     <tr className="border-b border-border align-top last:border-0">
@@ -162,8 +182,22 @@ function StringRow({ row, locale, showSource, onSaved }: { row: Row; locale: Loc
           >
             {save.isPending ? "Saving…" : "Save"}
           </button>
+          {row.id && (
+            <button
+              type="button"
+              disabled={remove.isPending}
+              aria-label={`Delete ${row.namespace} ${row.key}`}
+              onClick={() => {
+                if (window.confirm(`Delete the ${locale.code} string "${row.namespace} / ${row.key}"? Lookups will fall back to the default locale or the built-in English text.`)) remove.mutate();
+              }}
+              className="self-start rounded-lg border border-border px-3 py-2 text-xs font-semibold text-negative hover:bg-negative-soft disabled:opacity-40"
+            >
+              {remove.isPending ? "Deleting…" : "Delete"}
+            </button>
+          )}
         </div>
         {save.error && <ErrorBanner error={save.error} />}
+        {remove.error && <ErrorBanner error={remove.error} />}
       </td>
     </tr>
   );
@@ -214,99 +248,81 @@ function AddStringForm({ locale, compareToDefault, onAdded }: { locale: Locale; 
   );
 }
 
-interface ParsedImport {
-  rows: { namespace: string; key: string; value: string }[];
-  problems: string[];
-}
-
-function parseImport(text: string): ParsedImport {
-  const table = parseCsv(text);
-  const problems: string[] = [];
-  const rows: ParsedImport["rows"] = [];
-  const start = table[0]?.[0]?.trim().toLowerCase() === "namespace" ? 1 : 0;
-  table.slice(start).forEach((cells, i) => {
-    const line = i + start + 1;
-    const [namespace = "", key = "", rawValue = ""] = cells.map((c) => c.trim());
-    const value = (cells[2] ?? rawValue).replace(/^'(?=[=+\-@])/, "");
-    if (!namespace || !key) problems.push(`Line ${line}: namespace and key are required.`);
-    else if (namespace.length > 120 || key.length > 120) problems.push(`Line ${line}: namespace/key longer than 120 characters.`);
-    else if (value.length > 4000) problems.push(`Line ${line}: text longer than 4000 characters.`);
-    else rows.push({ namespace, key, value });
-  });
-  return { rows, problems };
-}
-
-function ImportCsv({ locale, onDone }: { locale: Locale; onDone: () => void }) {
+function ImportFile({ locale, onDone }: { locale: Locale; onDone: () => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [parsed, setParsed] = useState<ParsedImport | null>(null);
-  const [fileName, setFileName] = useState("");
-  const [progress, setProgress] = useState<{ done: number; failed: number } | null>(null);
-  const [running, setRunning] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<TranslationImportResult | null>(null);
+  const [applied, setApplied] = useState<TranslationImportResult | null>(null);
 
-  async function run() {
-    if (!parsed) return;
-    setRunning(true);
-    let done = 0;
-    let failed = 0;
-    setProgress({ done, failed });
-    for (const r of parsed.rows) {
-      try {
-        await upsertTranslationString({ localeId: locale.id, ...r });
-        done++;
-      } catch {
-        failed++;
-      }
-      setProgress({ done, failed });
-    }
-    setRunning(false);
-    onDone();
-  }
+  const check = useMutation({
+    mutationFn: (f: File) => importTranslationStrings(locale.id, f, true),
+    onSuccess: setPreview,
+  });
+  const apply = useMutation({
+    mutationFn: () => importTranslationStrings(locale.id, file!, false),
+    onSuccess: (result) => {
+      setApplied(result);
+      setPreview(null);
+      setFile(null);
+      if (inputRef.current) inputRef.current.value = "";
+      onDone();
+    },
+  });
+  const result = applied ?? preview;
 
   return (
     <div className="mb-4 rounded-lg border border-dashed border-border p-3">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="font-medium">Import CSV</span>
-        <span className="text-xs text-ink-faint">Columns: namespace, key, value. Existing keys are overwritten.</span>
+        <span className="font-medium">Import file</span>
+        <span className="text-xs text-ink-faint">CSV (namespace, key, value) or JSON, up to 2 MB / 5000 strings. Existing keys are overwritten.</span>
         <input
           ref={inputRef}
           type="file"
-          accept=".csv,text/csv"
-          aria-label="CSV file to import"
+          accept=".csv,.json,text/csv,application/json"
+          aria-label="File to import"
           className="text-xs"
-          onChange={async (e) => {
-            const file = e.target.files?.[0];
-            setProgress(null);
-            if (!file) return setParsed(null);
-            setFileName(file.name);
-            if (file.size > 2 * 1024 * 1024) return setParsed({ rows: [], problems: ["File is larger than 2 MB."] });
-            setParsed(parseImport(await file.text()));
+          onChange={(e) => {
+            const f = e.target.files?.[0] ?? null;
+            setFile(f);
+            setPreview(null);
+            setApplied(null);
+            check.reset();
+            apply.reset();
+            if (f) check.mutate(f);
           }}
         />
       </div>
-      {parsed && (
-        <div className="mt-2 space-y-2 text-xs">
-          <p>
-            <strong>{fileName}</strong>: {parsed.rows.length} string(s) ready{parsed.problems.length > 0 ? `, ${parsed.problems.length} problem row(s) skipped` : ""}.
-          </p>
-          {parsed.problems.slice(0, 5).map((p) => (
-            <p key={p} className="text-negative">
-              {p}
+      {check.isPending && <p className="mt-2 text-xs text-ink-faint">Checking file…</p>}
+      <ErrorBanner error={check.error ?? apply.error} />
+      {result && (
+        <div className="mt-2 space-y-2 text-xs" role="status">
+          {applied ? (
+            <p>
+              Imported into <strong>{locale.code}</strong>: {applied.created} added, {applied.updated} updated
+              {applied.skipped > 0 ? `, ${applied.skipped} problem row(s) skipped` : ""}.
             </p>
-          ))}
-          {parsed.rows.length > 500 && <p className="text-warning">Large import: this makes one request per string and may take a while.</p>}
-          {progress && (
-            <p role="status">
-              {running ? "Importing…" : "Finished."} {progress.done} saved{progress.failed ? `, ${progress.failed} failed` : ""}.
+          ) : (
+            <p>
+              <strong>{file?.name}</strong>: {result.valid} string(s) ready
+              {result.skipped > 0 ? `, ${result.skipped} problem row(s) will be skipped` : ""}
+              {result.duplicatesInFile > 0 ? `, ${result.duplicatesInFile} repeated key(s) (last one wins)` : ""}.
             </p>
           )}
-          <button
-            type="button"
-            disabled={running || parsed.rows.length === 0}
-            onClick={() => void run()}
-            className="rounded-lg bg-primary px-3 py-2 font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
-          >
-            {running ? "Importing…" : `Import ${parsed.rows.length} into ${locale.code}`}
-          </button>
+          {result.problems.slice(0, 5).map((p) => (
+            <p key={`${p.line}-${p.message}`} className="text-negative">
+              Line {p.line}: {p.message}
+            </p>
+          ))}
+          {!applied && (
+            <button
+              type="button"
+              disabled={apply.isPending || result.valid === 0}
+              onClick={() => apply.mutate()}
+              className="rounded-lg bg-primary px-3 py-2 font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
+            >
+              {apply.isPending ? "Importing…" : `Import ${result.valid} into ${locale.code}`}
+            </button>
+          )}
         </div>
       )}
     </div>

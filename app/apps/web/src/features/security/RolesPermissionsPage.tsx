@@ -16,8 +16,8 @@ export function RolesPermissionsPage() {
         <header>
           <h1 className="text-2xl font-bold">Roles &amp; Permissions</h1>
           <p className="text-ink-muted">
-            Define the permission catalog, group permissions into roles, and see who holds each role. Logins hold the four built-in roles; the catalog
-            governs actions that routes check by permission code.
+            Define the permission catalog, group permissions into roles, and see who holds each role. Logins can hold the four built-in roles or any custom role you define here
+            (assign them under User Access); the catalog governs actions that routes check by permission code.
           </p>
         </header>
         <TabStrip tabs={TABS} value={tab} onChange={setTab} />

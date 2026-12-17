@@ -2,13 +2,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { AdminGate } from "../../components/AdminGate";
-import { ErrorBanner, Field, fieldErrorsOf, PrimaryButton } from "../../components/FormBits";
+import { ConfirmBody, ErrorBanner, Field, fieldErrorsOf, PrimaryButton, SecondaryButton } from "../../components/FormBits";
 import { Badge } from "../../components/ui/Badge";
 import { Card } from "../../components/ui/Card";
 import { Modal } from "../../components/ui/Modal";
 import {
   createApprovalMatrixRule,
+  deleteApprovalMatrixRule,
   listApprovalMatrixRules,
+  updateApprovalMatrixRule,
   MATCH_SCOPES,
   STEP_TYPES,
   WORKFLOW_TYPES,
@@ -17,11 +19,13 @@ import {
   type StepType,
   type WorkflowType,
 } from "../../lib/api/approval-matrix";
+import { listRoleDefinitions } from "../../lib/api/role-catalog";
 import { listDesignations, listGrades } from "../../lib/api/org-settings";
+import { useAuth } from "../auth/AuthProvider";
 
 const WORKFLOW_LABEL: Record<WorkflowType, string> = { LeaveApproval: "Leave", ExpenseApproval: "Expense" };
 const STEP_LABEL: Record<StepType, string> = { DirectManager: "Direct manager", SkipLevelManager: "Skip-level manager", Role: "Role" };
-const ROLE_OPTIONS = ["hr_ops", "org_admin", "manager"];
+const BUILT_IN_STEP_ROLES = ["hr_ops", "org_admin", "manager"];
 
 function money(n: number): string {
   return `₹${n.toLocaleString("en-IN")}`;
@@ -33,7 +37,7 @@ function amountBand(rule: ApprovalMatrixRule): string {
   return `${money(rule.minAmount ?? 0)} – under ${money(rule.maxAmount)}`;
 }
 
-/** Approval matrix: who approves a leave or expense request, by requester grade/designation and amount band. Rules are append-only (no edit/delete API). */
+/** Approval matrix: who approves a leave or expense request, by requester grade/designation and amount band. Org admins can edit and delete rules (steps are locked while requests are mid-approval on a rule). */
 export function ApprovalMatrixPage() {
   return (
     <AdminGate what="The Approval Matrix">
@@ -46,7 +50,13 @@ function MatrixBody() {
   const rules = useQuery({ queryKey: ["approval-matrix-rules"], queryFn: listApprovalMatrixRules });
   const grades = useQuery({ queryKey: ["grades"], queryFn: listGrades });
   const designations = useQuery({ queryKey: ["designations"], queryFn: listDesignations });
+  const roleDefs = useQuery({ queryKey: ["role-catalog", "roles"], queryFn: listRoleDefinitions });
+  const { user } = useAuth();
+  const canManage = !!user?.roles.includes("org_admin");
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<ApprovalMatrixRule | null>(null);
+  const [deleting, setDeleting] = useState<ApprovalMatrixRule | null>(null);
+  const roleOptions = [...new Set([...BUILT_IN_STEP_ROLES, ...(roleDefs.data ?? []).map((r) => r.code)])];
 
   const scopeName = (r: ApprovalMatrixRule): string => {
     if (r.matchScope === "Tenant") return "Everyone";
@@ -78,6 +88,16 @@ function MatrixBody() {
                 <span className="font-medium">{scopeName(r)}</span>
                 <span className="text-xs text-ink-muted">{amountBand(r)}</span>
                 {r.status !== "Active" && <Badge>{r.status}</Badge>}
+                {canManage && (
+                  <span className="ml-auto flex gap-2">
+                    <SecondaryButton className="!px-2 !py-1" onClick={() => setEditing(r)}>
+                      Edit
+                    </SecondaryButton>
+                    <SecondaryButton className="!px-2 !py-1 !text-negative" onClick={() => setDeleting(r)}>
+                      Delete
+                    </SecondaryButton>
+                  </span>
+                )}
               </div>
               <ol className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
                 {r.steps.map((s, i) => (
@@ -95,13 +115,20 @@ function MatrixBody() {
         </ul>
       </Card>
 
-      {creating && (
+      {(creating || editing) && (
         <RuleModal
+          key={editing?.id ?? "new"}
+          rule={editing ?? undefined}
+          roleOptions={roleOptions}
           grades={(grades.data ?? []).map((g) => ({ id: g.id, name: g.name }))}
           designations={(designations.data ?? []).map((d) => ({ id: d.id, name: d.title }))}
-          onClose={() => setCreating(false)}
+          onClose={() => {
+            setCreating(false);
+            setEditing(null);
+          }}
         />
       )}
+      {deleting && <DeleteRuleModal rule={deleting} label={`${WORKFLOW_LABEL[deleting.workflowType]} — ${scopeName(deleting)}`} onClose={() => setDeleting(null)} />}
     </div>
   );
 }
@@ -111,14 +138,60 @@ interface StepDraft {
   roleName: string;
 }
 
-function RuleModal({ grades, designations, onClose }: { grades: { id: string; name: string }[]; designations: { id: string; name: string }[]; onClose: () => void }) {
+function DeleteRuleModal({ rule, label, onClose }: { rule: ApprovalMatrixRule; label: string; onClose: () => void }) {
   const queryClient = useQueryClient();
-  const [workflowType, setWorkflowType] = useState<WorkflowType>("LeaveApproval");
-  const [matchScope, setMatchScope] = useState<MatchScope>("Tenant");
-  const [matchScopeId, setMatchScopeId] = useState("");
-  const [minAmount, setMinAmount] = useState("");
-  const [maxAmount, setMaxAmount] = useState("");
-  const [steps, setSteps] = useState<StepDraft[]>([{ stepType: "DirectManager", roleName: "hr_ops" }]);
+  const mutation = useMutation({
+    mutationFn: () => deleteApprovalMatrixRule(rule.id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["approval-matrix-rules"] });
+      onClose();
+    },
+  });
+  return (
+    <Modal title="Delete approval rule" onClose={onClose}>
+      <ConfirmBody
+        confirmLabel="Delete rule"
+        busy={mutation.isPending}
+        error={mutation.error}
+        onConfirm={() => mutation.mutate()}
+        onCancel={onClose}
+        message={
+          <div className="space-y-2">
+            <p>
+              Delete the rule <strong>{label}</strong>? New requests will no longer use it; requests that were already decided keep their history.
+            </p>
+            <p className="text-xs text-ink-faint">A rule that still has requests waiting for approval cannot be deleted — archive it instead (Edit → Status).</p>
+          </div>
+        }
+      />
+    </Modal>
+  );
+}
+
+function RuleModal({
+  rule,
+  roleOptions,
+  grades,
+  designations,
+  onClose,
+}: {
+  rule?: ApprovalMatrixRule;
+  roleOptions: string[];
+  grades: { id: string; name: string }[];
+  designations: { id: string; name: string }[];
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [workflowType, setWorkflowType] = useState<WorkflowType>(rule?.workflowType ?? "LeaveApproval");
+  const [matchScope, setMatchScope] = useState<MatchScope>(rule?.matchScope ?? "Tenant");
+  const [matchScopeId, setMatchScopeId] = useState(rule?.matchScopeId ?? "");
+  const [minAmount, setMinAmount] = useState(rule?.minAmount != null ? String(rule.minAmount) : "");
+  const [maxAmount, setMaxAmount] = useState(rule?.maxAmount != null ? String(rule.maxAmount) : "");
+  const [status, setStatus] = useState<"Active" | "Archived">(rule?.status === "Archived" ? "Archived" : "Active");
+  const [steps, setSteps] = useState<StepDraft[]>(
+    rule ? rule.steps.map((s) => ({ stepType: s.stepType, roleName: s.roleName ?? "hr_ops" })) : [{ stepType: "DirectManager", roleName: "hr_ops" }],
+  );
+  const roles = [...new Set([...roleOptions, ...steps.map((s) => s.roleName)])];
 
   const scopeOptions = matchScope === "Grade" ? grades : designations;
   const isExpense = workflowType === "ExpenseApproval";
@@ -128,16 +201,28 @@ function RuleModal({ grades, designations, onClose }: { grades: { id: string; na
     !isExpense || ((min === undefined || (Number.isFinite(min) && min >= 0)) && (max === undefined || (Number.isFinite(max) && max >= 0)) && (min === undefined || max === undefined || max > min));
   const valid = steps.length > 0 && amountsValid && (matchScope === "Tenant" || !!matchScopeId);
 
+  const stepPayload = steps.map((s, i) => ({ stepOrder: i + 1, stepType: s.stepType, roleName: s.stepType === "Role" ? s.roleName : undefined }));
+  const stepsChanged = !rule || JSON.stringify(stepPayload.map((s) => [s.stepType, s.roleName ?? null])) !== JSON.stringify(rule.steps.map((s) => [s.stepType, s.roleName]));
   const mutation = useMutation({
     mutationFn: () =>
-      createApprovalMatrixRule({
-        workflowType,
-        matchScope,
-        matchScopeId: matchScope === "Tenant" ? undefined : matchScopeId,
-        minAmount: isExpense ? min : undefined,
-        maxAmount: isExpense ? max : undefined,
-        steps: steps.map((s, i) => ({ stepOrder: i + 1, stepType: s.stepType, roleName: s.stepType === "Role" ? s.roleName : undefined })),
-      }),
+      rule
+        ? updateApprovalMatrixRule(rule.id, {
+            matchScope,
+            matchScopeId: matchScope === "Tenant" ? null : matchScopeId,
+            minAmount: isExpense ? (min ?? null) : null,
+            maxAmount: isExpense ? (max ?? null) : null,
+            status,
+            // Only send steps when they changed, so scope/amount/status edits still work while requests are in flight.
+            ...(stepsChanged ? { steps: stepPayload } : {}),
+          })
+        : createApprovalMatrixRule({
+            workflowType,
+            matchScope,
+            matchScopeId: matchScope === "Tenant" ? undefined : matchScopeId,
+            minAmount: isExpense ? min : undefined,
+            maxAmount: isExpense ? max : undefined,
+            steps: stepPayload,
+          }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["approval-matrix-rules"] });
       onClose();
@@ -146,7 +231,7 @@ function RuleModal({ grades, designations, onClose }: { grades: { id: string; na
   const fe = fieldErrorsOf(mutation.error);
 
   return (
-    <Modal title="New Approval Rule" onClose={onClose} wide>
+    <Modal title={rule ? "Edit Approval Rule" : "New Approval Rule"} onClose={onClose} wide>
       <form
         className="space-y-3"
         onSubmit={(e) => {
@@ -157,7 +242,7 @@ function RuleModal({ grades, designations, onClose }: { grades: { id: string; na
         {!Object.keys(fe).length && <ErrorBanner error={mutation.error} />}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Request type" error={fe.workflowType}>
-            <select className="input" value={workflowType} onChange={(e) => setWorkflowType(e.target.value as WorkflowType)}>
+            <select className="input" value={workflowType} disabled={!!rule} onChange={(e) => setWorkflowType(e.target.value as WorkflowType)}>
               {WORKFLOW_TYPES.map((w) => (
                 <option key={w} value={w}>
                   {WORKFLOW_LABEL[w]}
@@ -232,7 +317,7 @@ function RuleModal({ grades, designations, onClose }: { grades: { id: string; na
                   value={s.roleName}
                   onChange={(e) => setSteps(steps.map((x, j) => (j === i ? { ...x, roleName: e.target.value } : x)))}
                 >
-                  {ROLE_OPTIONS.map((r) => (
+                  {roles.map((r) => (
                     <option key={r}>{r}</option>
                   ))}
                 </select>
@@ -256,7 +341,19 @@ function RuleModal({ grades, designations, onClose }: { grades: { id: string; na
             + Add step
           </button>
         </fieldset>
-        <p className="text-xs text-ink-faint">Rules cannot be edited or deleted once created. Create a new, more specific rule to change behaviour.</p>
+        {rule && (
+          <Field label="Status" hint="Archive a rule to stop it matching new requests without deleting it.">
+            <select className="input w-48" value={status} onChange={(e) => setStatus(e.target.value as "Active" | "Archived")}>
+              <option>Active</option>
+              <option>Archived</option>
+            </select>
+          </Field>
+        )}
+        <p className="text-xs text-ink-faint">
+          {rule
+            ? "Changing the approval steps is refused while requests are waiting for approval under this rule; scope, amount and status can always be changed."
+            : "The most specific matching rule is used when a request is submitted."}
+        </p>
 
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2 font-medium">
@@ -267,7 +364,7 @@ function RuleModal({ grades, designations, onClose }: { grades: { id: string; na
             disabled={!valid || mutation.isPending}
             className="rounded-lg bg-primary px-4 py-2 font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
           >
-            {mutation.isPending ? "Saving…" : "Create Rule"}
+            {mutation.isPending ? "Saving…" : rule ? "Save Changes" : "Create Rule"}
           </button>
         </div>
       </form>

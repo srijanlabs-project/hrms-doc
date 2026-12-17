@@ -58,8 +58,8 @@ export function RoleFormModal({ role, onClose, onSaved }: { role?: RoleDefinitio
         </Field>
         {!role && (
           <p className="rounded-lg bg-info-soft px-3 py-2 text-xs text-info">
-            Custom roles document a job function and its permissions. Logins can currently only be assigned the four built-in roles (User Access), so a
-            custom role is not held by anyone yet.
+            Custom roles can be given to users under User Access. A custom role linked to admin-tier permissions can only be assigned by an org admin;
+            a role that users still hold cannot be deleted.
           </p>
         )}
         <div className="flex justify-end gap-2 pt-2">

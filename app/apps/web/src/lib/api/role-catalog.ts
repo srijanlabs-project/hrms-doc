@@ -34,7 +34,23 @@ export interface RoleInput {
   isSystemRole?: boolean;
 }
 
+export interface SuggestedPermission {
+  code: string;
+  name: string;
+  category: string;
+  description: string;
+  /** What the API enforces with this code, in plain words. */
+  enforces: string;
+  /** Linking it to a custom role makes that role admin tier (only an org admin can assign it). */
+  adminTier?: boolean;
+}
+
 const BASE = "/security/role-catalog";
+
+/** The documented list of permission codes the API enforces with @RequiresPermission. */
+export function listPermissionSuggestions(): Promise<SuggestedPermission[]> {
+  return apiRequest(`${BASE}/permission-suggestions`);
+}
 
 export function listPermissionDefinitions(): Promise<PermissionDefinition[]> {
   return apiRequest(`${BASE}/permissions`);

@@ -37,7 +37,8 @@ export function FormEditor({
 }) {
   const queryClient = useQueryClient();
   const form = useQuery({ queryKey: ["form", formId], queryFn: () => getForm(formId) });
-  const library = useQuery({ queryKey: ["custom-fields", "Employee"], queryFn: () => listCustomFields("Employee") });
+  const formEntityType = form.data?.entityType;
+  const library = useQuery({ queryKey: ["custom-fields", formEntityType], queryFn: () => listCustomFields(formEntityType!), enabled: !!formEntityType });
   const [view, setView] = useState<(typeof VIEWS)[number]>("Design");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [creatingField, setCreatingField] = useState(false);
@@ -140,6 +141,7 @@ export function FormEditor({
       )}
       {creatingField && (
         <CustomFieldModal
+          entityType={data.entityType}
           onClose={() => setCreatingField(false)}
           onCreated={(id) => {
             void addFormField(formId, { customFieldDefinitionId: id, sortOrder: data.placements.length }).then(refresh);
