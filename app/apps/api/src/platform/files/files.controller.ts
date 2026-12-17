@@ -4,6 +4,7 @@ import type { Response } from "express";
 import { ValidationAppError } from "../errors/errors";
 import { contentDisposition, downloadContentType, isInlineSafe } from "./file-policy";
 import { FilesService } from "./files.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
@@ -19,12 +20,12 @@ export class FilesController {
     if (!file) {
       throw new ValidationAppError([{ field: "file", code: "REQUIRED", message: "A file is required." }]);
     }
-    const data = await this.service.upload(file);
+    const data = await this.service.uploadFromUser(file);
     return { data };
   }
 
   @Get(":id")
-  async download(@Param("id") id: string, @Res() res: Response) {
+  async download(@Param("id", new StrictUuidPipe()) id: string, @Res() res: Response) {
     const { file, stream } = await this.service.getForDownload(id);
     // Files are user-supplied content served from the app's origin: never let the browser
     // sniff or execute them. Only raster images and PDF render inline; all else downloads.

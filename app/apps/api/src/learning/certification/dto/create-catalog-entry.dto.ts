@@ -1,4 +1,4 @@
-import { IsBoolean, IsInt, IsOptional, IsString, Length, Min } from "class-validator";
+import { IsBoolean, IsInt, IsOptional, IsString, Length, Min, Max } from "class-validator";
 
 export class CreateCertificationCatalogDto {
   @IsString()
@@ -16,6 +16,7 @@ export class CreateCertificationCatalogDto {
   @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(1200) // bound: months
   validityMonths?: number;
 
   @IsOptional()

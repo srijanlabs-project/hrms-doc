@@ -3,6 +3,7 @@ import { Roles } from "../../auth/decorators/roles.decorator";
 import { AcknowledgeOrgPolicyDto } from "./dto/acknowledge-org-policy.dto";
 import { CreateOrgPolicyDto } from "./dto/create-org-policy.dto";
 import { OrgPolicyService } from "./org-policy.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Wave 1 Org Management deepening (organization policies — no dedicated spec). */
 @Controller("org/policies")
@@ -26,7 +27,7 @@ export class OrgPolicyController {
   @Roles("org_admin", "hr_ops")
   @Post(":id/archive")
   @HttpCode(200)
-  async archive(@Param("id") id: string) {
+  async archive(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.archive(id);
     return { data };
   }
@@ -34,21 +35,21 @@ export class OrgPolicyController {
   @Roles("org_admin", "hr_ops")
   @Post(":id/publish")
   @HttpCode(200)
-  async publish(@Param("id") id: string) {
+  async publish(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.publish(id);
     return { data };
   }
 
   @Post(":id/acknowledge")
   @HttpCode(201)
-  async acknowledge(@Param("id") id: string, @Body() dto: AcknowledgeOrgPolicyDto) {
+  async acknowledge(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: AcknowledgeOrgPolicyDto) {
     const data = await this.service.acknowledge(id, dto);
     return { data };
   }
 
   @Roles("org_admin", "hr_ops")
   @Get(":id/acknowledgments")
-  async listAcknowledgments(@Param("id") id: string) {
+  async listAcknowledgments(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.listAcknowledgments(id);
     return { data };
   }

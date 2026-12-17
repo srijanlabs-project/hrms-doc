@@ -47,3 +47,30 @@ describe("role governance policy", () => {
     expect(holdsPrivilegedRole(["employee", "manager"])).toBe(false);
   });
 });
+
+describe("role governance policy with custom roles", () => {
+  const custom = ["finance_admin"]; // a custom role linked to admin-tier permissions
+  const base2 = { actorUserId: "actor", targetUserId: "target", currentRoles: ["employee"], newRoles: ["employee", "sales_lead"] };
+
+  it("lets hr_ops assign an ordinary custom role", () => {
+    expect(() => assertCanChangeRoles({ ...base2, actorRoles: ["hr_ops"], privilegedCustomRoles: custom })).not.toThrow();
+  });
+
+  it("treats a custom role linked to admin-tier permissions as admin tier — hr_ops cannot grant it or touch its holders", () => {
+    expect(() => assertCanChangeRoles({ ...base2, actorRoles: ["hr_ops"], newRoles: ["finance_admin"], privilegedCustomRoles: custom })).toThrow(/org admin/i);
+    expect(() =>
+      assertCanChangeRoles({ ...base2, actorRoles: ["hr_ops"], currentRoles: ["finance_admin"], newRoles: ["employee"], privilegedCustomRoles: custom }),
+    ).toThrow();
+    expect(() => assertCanGrantRolesAtProvisioning(["hr_ops"], ["finance_admin"], custom)).toThrow();
+  });
+
+  it("lets org_admin assign admin-tier custom roles to others but never to themselves", () => {
+    expect(() => assertCanChangeRoles({ ...base2, actorRoles: ["org_admin"], newRoles: ["finance_admin"], privilegedCustomRoles: custom })).not.toThrow();
+    expect(() => assertCanChangeRoles({ ...base2, actorRoles: ["org_admin"], targetUserId: "actor", privilegedCustomRoles: custom })).toThrow(/own roles/i);
+  });
+
+  it("holdsPrivilegedRole honours the extra list", () => {
+    expect(holdsPrivilegedRole(["finance_admin"])).toBe(false);
+    expect(holdsPrivilegedRole(["finance_admin"], custom)).toBe(true);
+  });
+});

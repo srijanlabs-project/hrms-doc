@@ -1,19 +1,21 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import type { User } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { AuditService } from "../platform/audit/audit.service";
-import { assertWithinLimit, consume, rateLimitingDisabled, reset } from "../platform/rate-limit/attempt-limiter";
+import { assertWithinLimit, consume, rateLimitingDisabled, RateLimitedError, refund, reset, tryConsume } from "../platform/rate-limit/attempt-limiter";
 import { RequestContextService } from "../platform/context/request-context.service";
-import { AuthenticationAppError, ForbiddenAppError } from "../platform/errors/errors";
+import { AuthenticationAppError, ForbiddenAppError, NotFoundAppError } from "../platform/errors/errors";
 import { AuthRepository } from "./auth.repository";
 import { MOBILE_SESSION_TTL_MS, OTP_MAX_ATTEMPTS, OTP_TTL_MS, SESSION_TTL_MS } from "./constants";
 import type { RequestOtpDto } from "./dto/request-otp.dto";
 import type { VerifyOtpDto } from "./dto/verify-otp.dto";
 import type { JwtPayload, MfaPendingPayload } from "./jwt-payload";
 import { MfaService } from "./mfa/mfa.service";
-import { OTP_PROVIDER, type OtpProvider } from "./otp/otp-provider";
+import { OTP_PROVIDER, type OtpProvider, StaticDevOtpProvider } from "./otp/otp-provider";
+import { describeError } from "../platform/security/log-mask";
+import { isSessionTooOld, MAX_ACTIVE_SESSIONS_PER_USER, REFRESH_PER_SESSION_PER_HOUR } from "./session-policy";
 
 export interface SessionDeviceInfo {
   userAgent?: string;
@@ -47,6 +49,8 @@ const INVALID_CREDENTIALS_MESSAGE = "Invalid workspace, email, or code.";
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly repository: AuthRepository,
     private readonly jwtService: JwtService,
@@ -78,9 +82,23 @@ export class AuthService {
 
     if (tenant && user && user.status === "Active" && !accountThrottled) {
       await this.repository.invalidateOutstandingOtpChallenges(tenant.id, user.id);
-      const code = await this.otpProvider.send(email);
-      const codeHash = await bcrypt.hash(code, 10);
-      await this.repository.createOtpChallenge(tenant.id, user.id, codeHash, new Date(Date.now() + OTP_TTL_MS));
+      let code: string | null = null;
+      try {
+        code = await this.otpProvider.send(email, {
+          tenantCode: tenant.code,
+          lookupMobileNumber: () => this.repository.findMobileNumberForUser(tenant.id, user.id),
+        });
+      } catch (err) {
+        // Delivery is impossible for this user (e.g. no mobile number and no email channel). The caller still gets
+        // the same answer as for any other request so this cannot be used to probe accounts; the operator sees why.
+        this.logger.error(`Sign-in code could not be issued for a user in tenant ${tenant.code}: ${describeError(err)}`);
+      }
+      if (code) {
+        const codeHash = await bcrypt.hash(code, 10);
+        await this.repository.createOtpChallenge(tenant.id, user.id, codeHash, new Date(Date.now() + OTP_TTL_MS));
+      } else {
+        await bcrypt.hash("decoy", 10);
+      }
     } else {
       // No real account to issue a challenge for -- still do comparable
       // bcrypt work so response timing can't be used to distinguish a real
@@ -88,7 +106,10 @@ export class AuthService {
       await bcrypt.hash("decoy", 10);
     }
 
-    const devOtp = process.env.NODE_ENV === "production" ? undefined : "123456";
+    // The code is only ever echoed for the fixed development code in non-production; a real provider's code goes
+    // to the user's inbox/phone and nowhere else.
+    const staticCode = process.env.NODE_ENV !== "production" && (this.otpProvider.isStaticFor?.(dto.tenantCode) ?? false);
+    const devOtp = staticCode ? StaticDevOtpProvider.DEV_CODE : undefined;
     return { sent: true, devOtp };
   }
 
@@ -163,7 +184,7 @@ export class AuthService {
     return result;
   }
 
-  async completeMfaChallenge(pendingToken: string, code: string): Promise<LoginResult> {
+  async completeMfaChallenge(pendingToken: string, code: string, ipAddress?: string): Promise<LoginResult> {
     const correlationId = this.requestContext.correlationId;
     let payload: MfaPendingPayload;
     try {
@@ -180,8 +201,24 @@ export class AuthService {
       throw new AuthenticationAppError(correlationId, "Your MFA challenge has expired. Sign in again.");
     }
     // Authenticator codes are only 6 digits: cap guesses per person, not per token (a new token is one OTP away).
+    // Tradeoff: a hard per-user cap (5 failures / 10 min) stops guessing, but a naive per-user key would let anyone
+    // who merely holds a victim's pending token lock the victim out. So only FAILED attempts count (a slot is
+    // reserved up front, which keeps parallel guesses honest, and handed back on success; refused calls record
+    // nothing), and a separate per-IP cap (30 / 10 min) bounds one address spraying many accounts. Residual
+    // exposure: an attacker holding a valid pending token (which needs the victim's email OTP first) can burn the
+    // victim's 5 slots for up to 10 minutes; far narrower than before, and it never grants access.
     const mfaKey = `mfa-challenge:${payload.tenantId}:${payload.sub}`;
-    if (!rateLimitingDisabled()) assertWithinLimit(mfaKey, 5, TEN_MINUTES_MS);
+    const mfaIpKey = `mfa-challenge-ip:${ipAddress ?? "unknown"}`;
+    let reservedUser = false;
+    let reservedIp = false;
+    if (!rateLimitingDisabled()) {
+      reservedIp = tryConsume(mfaIpKey, 30, TEN_MINUTES_MS);
+      reservedUser = reservedIp && tryConsume(mfaKey, 5, TEN_MINUTES_MS);
+      if (!reservedUser) {
+        if (reservedIp) refund(mfaIpKey);
+        throw new RateLimitedError(Math.ceil(TEN_MINUTES_MS / 1000));
+      }
+    }
 
     const user = await this.repository.findUserById(payload.tenantId, payload.sub);
     if (!user || user.status !== "Active") {
@@ -194,6 +231,8 @@ export class AuthService {
     }
 
     redeemedPendingTokens.set(payload.jti, now + MFA_PENDING_TTL_S * 1000);
+    // Success is not a failure: hand the reserved slots back.
+    if (reservedIp) refund(mfaIpKey);
     reset(mfaKey);
     const result = await this.issueSession(payload.tenantId, user, { client: payload.client ?? "web", deviceLabel: payload.deviceLabel });
     await this.audit.recordForTenant(payload.tenantId, { actorUserId: user.id, entityType: "User", entityId: user.id, action: "Auth.login", after: { mfa: true, client: payload.client ?? "web" } });
@@ -207,10 +246,15 @@ export class AuthService {
    */
   async refreshSession(): Promise<LoginResult> {
     const { tenantId, userId, sessionId } = this.requireAuthenticated();
+    if (!rateLimitingDisabled()) assertWithinLimit(`refresh:${sessionId}`, REFRESH_PER_SESSION_PER_HOUR, 60 * 60 * 1000);
     const session = await this.repository.findActiveSession(tenantId, sessionId, userId);
     const user = await this.repository.findUserById(tenantId, userId);
-    if (!session || !user || user.status !== "Active" || session.client !== "mobile") {
+    if (!session || !user || user.status !== "Active" || session.client !== "mobile" || session.revokedAt || session.expiresAt < new Date()) {
       throw new AuthenticationAppError(this.requestContext.correlationId, "This session cannot be refreshed.");
+    }
+    // Sliding sessions still have an absolute lifetime: after 90 days from first sign-in the user must sign in again.
+    if (isSessionTooOld(session.issuedAt)) {
+      throw new AuthenticationAppError(this.requestContext.correlationId, "This session has reached its maximum age. Sign in again.");
     }
     const expiresAt = new Date(Date.now() + MOBILE_SESSION_TTL_MS);
     await this.repository.extendSession(tenantId, sessionId, expiresAt);
@@ -306,7 +350,8 @@ export class AuthService {
 
   async revokeSessionById(id: string): Promise<void> {
     const { tenantId, userId } = this.requireAuthenticated();
-    await this.repository.revokeSessionForUser(tenantId, userId, id);
+    const revoked = await this.repository.revokeSessionForUser(tenantId, userId, id);
+    if (!revoked) throw new NotFoundAppError("OBJ-SESSION", "That session could not be found.");
     await this.audit.recordForTenant(tenantId, { actorUserId: userId, entityType: "User", entityId: userId, action: "Auth.sessionRevoked", after: { sessionId: id } });
   }
 
@@ -320,6 +365,9 @@ export class AuthService {
     const ttlMs = options?.impersonatorUserId ? PROXY_SESSION_TTL_MS : client === "mobile" ? MOBILE_SESSION_TTL_MS : SESSION_TTL_MS;
     const expiresAt = new Date(Date.now() + ttlMs);
     const session = await this.repository.createSession(tenantId, user.id, expiresAt, deviceInfo);
+    // At most 10 active sessions per user (web and mobile together): the oldest beyond that are revoked.
+    // Support (proxy) sessions are not counted against the target's own devices.
+    if (!options?.impersonatorUserId) await this.repository.enforceSessionCap(tenantId, user.id, MAX_ACTIVE_SESSIONS_PER_USER);
 
     const payload: JwtPayload = { sub: user.id, tenantId, sid: session.id, roles: user.roles, imp: options?.impersonatorUserId };
     const token = this.jwtService.sign(payload, { expiresIn: Math.floor(ttlMs / 1000) });

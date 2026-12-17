@@ -1,5 +1,5 @@
 import { Type } from "class-transformer";
-import { ArrayMinSize, IsArray, IsDateString, IsNumber, IsPositive, IsUUID, ValidateNested } from "class-validator";
+import { ArrayMinSize, IsArray, IsDateString, IsNumber, IsPositive, IsUUID, ValidateNested, Max } from "class-validator";
 
 export class CtcComponentAmountDto {
   @IsUUID()
@@ -7,6 +7,7 @@ export class CtcComponentAmountDto {
 
   @IsNumber()
   @IsPositive()
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   amount!: number;
 }
 
@@ -16,6 +17,7 @@ export class SetCtcStructureDto {
 
   @IsNumber()
   @IsPositive()
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   monthlyCtc!: number;
 
   @IsArray()

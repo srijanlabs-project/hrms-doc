@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put } from
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { AddExemptionDto, CreateGeoFenceDto, SetAssignmentsDto, SetGeofenceModeDto, UpdateGeoFenceDto } from "./dto/geofence.dto";
 import { GeofenceService } from "./geofence.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Static routes are declared before `:id` routes so they aren't shadowed. */
 @Roles("org_admin", "hr_ops")
@@ -33,7 +34,7 @@ export class GeofenceController {
 
   @Delete("exemptions/:employeeId")
   @HttpCode(200)
-  async removeExemption(@Param("employeeId") employeeId: string) {
+  async removeExemption(@Param("employeeId", new StrictUuidPipe({ field: "employeeId" })) employeeId: string) {
     return { data: await this.service.removeExemption(employeeId) };
   }
 
@@ -49,18 +50,18 @@ export class GeofenceController {
   }
 
   @Patch(":id")
-  async update(@Param("id") id: string, @Body() dto: UpdateGeoFenceDto) {
+  async update(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: UpdateGeoFenceDto) {
     return { data: await this.service.update(id, dto) };
   }
 
   @Get(":id/assignments")
-  async getAssignments(@Param("id") id: string) {
+  async getAssignments(@Param("id", new StrictUuidPipe()) id: string) {
     return { data: await this.service.getAssignments(id) };
   }
 
   @Put(":id/assignments")
   @HttpCode(200)
-  async setAssignments(@Param("id") id: string, @Body() dto: SetAssignmentsDto) {
+  async setAssignments(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: SetAssignmentsDto) {
     return { data: await this.service.setAssignments(id, dto) };
   }
 }

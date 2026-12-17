@@ -1,18 +1,5 @@
 import { Type } from "class-transformer";
-import {
-  IsArray,
-  IsBoolean,
-  IsDateString,
-  IsEmail,
-  IsIn,
-  IsNumber,
-  IsOptional,
-  IsString,
-  Length,
-  Matches,
-  Min,
-  ValidateNested,
-} from "class-validator";
+import { IsArray, IsBoolean, IsDateString, IsEmail, IsIn, IsNumber, IsOptional, IsString, Length, Matches, Min, ValidateNested, Max } from "class-validator";
 
 const CODE = /^[A-Z0-9_-]{2,20}$/;
 const CODE_MSG = { message: "must be 2-20 uppercase alphanumeric characters, - or _" };
@@ -88,7 +75,7 @@ export class SetupManagersDto {
 /** Step 4 — salary. Leave needs no per-employee row: LeavePolicy is company-wide and balance is computed live, so a policy created once covers the whole roster. */
 export class SetupSalaryRow {
   @IsString() @Matches(CODE, CODE_MSG) employeeCode!: string;
-  @IsNumber() @Min(0) monthlyBasic!: number;
+  @IsNumber() @Min(0) @Max(1_000_000_000) monthlyBasic!: number;
   @IsDateString() effectiveFrom!: string;
 }
 

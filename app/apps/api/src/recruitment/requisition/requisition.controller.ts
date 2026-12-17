@@ -1,7 +1,9 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { Roles } from "../../auth/decorators/roles.decorator";
+import { RequiresPermission } from "../../auth/decorators/requires-permission.decorator";
 import { CreateRequisitionDto } from "./dto/create-requisition.dto";
 import { RequisitionService } from "./requisition.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Spec: 08-submodule-specifications/06-recruitment-and-ats/02-requisitions.md */
 @Controller("recruitment/requisitions")
@@ -23,7 +25,7 @@ export class RequisitionController {
   }
 
   @Get(":id")
-  async getById(@Param("id") id: string) {
+  async getById(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.getById(id);
     return { data };
   }
@@ -36,23 +38,24 @@ export class RequisitionController {
   }
 
   @Post(":id/approve")
+  @RequiresPermission("recruitment.requisition.approve")
   @HttpCode(200)
   @Roles("org_admin", "hr_ops", "manager")
-  async approve(@Param("id") id: string) {
+  async approve(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.approve(id);
     return { data };
   }
 
   @Post(":id/publish")
   @HttpCode(200)
-  async publish(@Param("id") id: string) {
+  async publish(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.publish(id);
     return { data };
   }
 
   @Post(":id/close")
   @HttpCode(200)
-  async close(@Param("id") id: string) {
+  async close(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.close(id);
     return { data };
   }

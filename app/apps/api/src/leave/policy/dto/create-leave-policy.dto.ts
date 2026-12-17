@@ -1,4 +1,4 @@
-import { IsBoolean, IsIn, IsNumber, IsOptional, IsPositive, IsString, IsUUID, Length, Min } from "class-validator";
+import { IsBoolean, IsIn, IsNumber, IsOptional, IsPositive, IsString, IsUUID, Length, Min, Max } from "class-validator";
 
 const LEAVE_TYPES = ["Annual", "Casual", "Sick", "Comp Off", "Maternity", "Paternity"] as const;
 const SCOPES = ["Tenant", "Grade", "Designation", "Department"] as const;
@@ -14,11 +14,13 @@ export class CreateLeavePolicyDto {
 
   @IsNumber()
   @IsPositive()
+  @Max(366) // bound: days in a year
   annualDays!: number;
 
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(366) // bound: days in a year
   carryForwardCapDays?: number;
 
   @IsOptional()
@@ -49,6 +51,7 @@ export class CreateLeavePolicyDto {
   @IsOptional()
   @IsNumber()
   @IsPositive()
+  @Max(366) // bound: days in a year
   accrualDaysPerPeriod?: number;
 }
 

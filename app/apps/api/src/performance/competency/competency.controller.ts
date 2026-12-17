@@ -3,6 +3,7 @@ import { Roles } from "../../auth/decorators/roles.decorator";
 import { AssessCompetencyDto } from "./dto/assess-competency.dto";
 import { CreateCompetencyDto } from "./dto/create-competency.dto";
 import { CompetencyService } from "./competency.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Spec: docs/03-module-specifications/11-performance-management.md */
 @Controller("performance/competencies")
@@ -30,7 +31,7 @@ export class CompetencyController {
   }
 
   @Get("assessments/employee/:employeeId")
-  async listForEmployee(@Param("employeeId") employeeId: string) {
+  async listForEmployee(@Param("employeeId", new StrictUuidPipe({ field: "employeeId" })) employeeId: string) {
     const data = await this.service.listForEmployee(employeeId);
     return { data };
   }

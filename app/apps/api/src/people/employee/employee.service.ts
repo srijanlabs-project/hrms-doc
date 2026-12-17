@@ -71,9 +71,9 @@ export class EmployeeService {
     return { roles: this.requestContext.roles, employeeId: user?.employeeId ?? null };
   }
 
-  async list() {
+  async list(page?: { limit: number; offset: number }) {
     const tenantId = this.requireTenantId();
-    const [employees, viewer] = await Promise.all([this.repository.findAll(tenantId), this.viewer(tenantId)]);
+    const [employees, viewer] = await Promise.all([this.repository.findAll(tenantId, page), this.viewer(tenantId)]);
     return employees.map((e) => redactPersonalData(viewer, e));
   }
 

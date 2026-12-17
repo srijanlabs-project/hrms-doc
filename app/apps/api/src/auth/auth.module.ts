@@ -10,7 +10,7 @@ import { RolesGuard } from "./guards/roles.guard";
 import { MfaController } from "./mfa/mfa.controller";
 import { MfaRepository } from "./mfa/mfa.repository";
 import { MfaService } from "./mfa/mfa.service";
-import { OTP_PROVIDER, StaticDevOtpProvider } from "./otp/otp-provider";
+import { createOtpProvider, OTP_PROVIDER } from "./otp/otp-provider";
 import { resolveJwtSecret } from "../platform/config/production-config";
 import { RoleCatalogRepository } from "../security/role-catalog/role-catalog.repository";
 
@@ -49,9 +49,9 @@ import { RoleCatalogRepository } from "../security/role-catalog/role-catalog.rep
     AuthRepository,
     MfaService,
     MfaRepository,
-    // BEFORE UAT: replace with a real SMS/email gateway provider. See
-    // otp/otp-provider.ts for the swap-in contract.
-    { provide: OTP_PROVIDER, useClass: StaticDevOtpProvider },
+    // Sign-in code delivery: SMTP email, MSG91 SMS, or the static development code, chosen from the environment
+    // (OTP_PROVIDER / SMTP_* / MSG91_* / STATIC_OTP_TENANTS). See otp/otp-provider.ts and DEPLOYMENT.md.
+    { provide: OTP_PROVIDER, useFactory: () => createOtpProvider(process.env) },
     AuthGuard,
     RolesGuard,
     ExitStatusGuard,

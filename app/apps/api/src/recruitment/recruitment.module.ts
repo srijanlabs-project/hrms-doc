@@ -25,6 +25,7 @@ import { ScreeningChecklistController } from "./candidate/screening-checklist.co
 import { ScreeningChecklistRepository } from "./candidate/screening-checklist.repository";
 import { ScreeningChecklistService } from "./candidate/screening-checklist.service";
 import { TalentPoolController } from "./candidate/talent-pool.controller";
+import { TalentPoolListController } from "./candidate/talent-pool-list.controller";
 import { TalentPoolRepository } from "./candidate/talent-pool.repository";
 import { TalentPoolService } from "./candidate/talent-pool.service";
 import { InternalMobilityController } from "./candidate/internal-mobility.controller";
@@ -69,6 +70,7 @@ import { VendorService } from "./vendor/vendor.service";
     CareerPortalController,
     ScreeningChecklistController,
     TalentPoolController,
+    TalentPoolListController,
   ],
   providers: [
     RequisitionService,

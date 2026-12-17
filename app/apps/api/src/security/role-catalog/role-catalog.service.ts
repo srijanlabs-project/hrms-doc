@@ -88,13 +88,19 @@ export class RoleCatalogService {
     return updated;
   }
 
-  /** System roles (the built-in login roles) cannot be deleted from the catalog. */
+  /** System roles (the built-in login roles) cannot be deleted from the catalog, nor can a role that users still hold. */
   async deleteRole(id: string) {
     const { tenantId } = this.requireAuthenticated();
     const existing = await this.repository.findRoleById(tenantId, id);
     if (!existing) throw new NotFoundAppError("OBJ-ROLE-DEFINITION", "Role definition not found.");
     if (existing.isSystemRole) {
       throw new ValidationAppError([{ field: "roleId", code: "SYSTEM_ROLE", message: "System roles cannot be deleted." }]);
+    }
+    const holders = await this.repository.countUsersWithRole(tenantId, existing.code);
+    if (holders > 0) {
+      throw new ValidationAppError([
+        { field: "roleId", code: "ROLE_IN_USE", message: `${holders} user(s) still hold this role. Remove it from them in User Access first.` },
+      ]);
     }
     await this.repository.deleteRole(tenantId, id);
     await this.auditService.record({ entityType: "RoleDefinition", entityId: id, action: "Deleted", before: { code: existing.code } });

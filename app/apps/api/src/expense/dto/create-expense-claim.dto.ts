@@ -1,4 +1,5 @@
-import { IsBoolean, IsDateString, IsIn, IsNumber, IsOptional, IsPositive, IsString, IsUUID, Length, Min } from "class-validator";
+import { IsBoolean, IsIn, IsNumber, IsOptional, IsString, IsUUID, Length, Max, Min } from "class-validator";
+import { IsCalendarDate } from "../../common/validators/calendar-date";
 
 const EXPENSE_CATEGORIES = ["Travel", "Lodging", "Meals", "Transport", "Mileage", "OfficeSupplies", "Other"] as const;
 
@@ -6,10 +7,13 @@ export class CreateExpenseClaimDto {
   @IsIn(EXPENSE_CATEGORIES)
   category!: (typeof EXPENSE_CATEGORIES)[number];
 
-  @IsPositive()
+  /** INR 0.01 .. 1 crore per claim (finite numbers only; 1e308 and 1e-9 are rejected). */
+  @IsNumber()
+  @Min(0.01)
+  @Max(10_000_000)
   amount!: number;
 
-  @IsDateString()
+  @IsCalendarDate({ withinYears: 2 })
   expenseDate!: string;
 
   @IsOptional()
@@ -33,8 +37,11 @@ export class CreateExpenseClaimDto {
   receiptFileId?: string;
 
   /** Only meaningful for category = "Mileage" — resolves an active MileageRate to compute `amount` server-side. */
+  /** 0.01 .. 100,000 km. */
   @IsOptional()
-  @IsPositive()
+  @IsNumber()
+  @Min(0.01)
+  @Max(100_000)
   distanceKm?: number;
 
   @IsOptional()
@@ -45,6 +52,7 @@ export class CreateExpenseClaimDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(10_000_000)
   gstAmount?: number;
 
   @IsOptional()

@@ -3,6 +3,7 @@ import { Roles } from "../auth/decorators/roles.decorator";
 import { CreateTravelRequestDto } from "./dto/create-travel-request.dto";
 import { DecideTravelRequestDto } from "./dto/decide-travel-request.dto";
 import { TravelRequestService } from "./travel-request.service";
+import { StrictUuidPipe } from "../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Spec: 08-submodule-specifications/16-travel-management/01-travel-requests.md */
 @Controller("travel/requests")
@@ -37,21 +38,21 @@ export class TravelRequestController {
 
   @Post(":id/approve")
   @HttpCode(200)
-  async approve(@Param("id") id: string, @Body() dto: DecideTravelRequestDto) {
+  async approve(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: DecideTravelRequestDto) {
     const data = await this.service.decide(id, "Approved", dto.note);
     return { data };
   }
 
   @Post(":id/reject")
   @HttpCode(200)
-  async reject(@Param("id") id: string, @Body() dto: DecideTravelRequestDto) {
+  async reject(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: DecideTravelRequestDto) {
     const data = await this.service.decide(id, "Rejected", dto.note);
     return { data };
   }
 
   @Post(":id/cancel")
   @HttpCode(200)
-  async cancel(@Param("id") id: string) {
+  async cancel(@Param("id", new StrictUuidPipe()) id: string) {
     await this.service.cancel(id);
     return { data: { cancelled: true } };
   }
@@ -59,7 +60,7 @@ export class TravelRequestController {
   @Roles("org_admin", "hr_ops")
   @Post(":id/mark-completed")
   @HttpCode(200)
-  async markCompleted(@Param("id") id: string) {
+  async markCompleted(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.markCompleted(id);
     return { data };
   }

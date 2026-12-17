@@ -1,5 +1,5 @@
 import { deflateRawSync } from "node:zlib";
-import { MAX_XLSX_ENTRIES, precheckXlsxZip } from "./zip-precheck";
+import { MAX_XLSX_CELLS, MAX_XLSX_ENTRIES, MAX_XLSX_ENTRY_RATIO, MAX_XLSX_SHEET_ROWS, MAX_XLSX_UNCOMPRESSED_BYTES, WorksheetCounter, precheckXlsxZip, scanXlsxWorksheets } from "./zip-precheck";
 
 /** Minimal zip writer: entries with explicit (possibly lying) declared sizes. */
 function crc32(buf: Buffer): number {
@@ -51,7 +51,7 @@ describe("precheckXlsxZip", () => {
     expect(precheckXlsxZip(buildZip(entries))).toMatchObject({ ok: false });
   });
   it("rejects declared total uncompressed size over the cap", () => {
-    const z = buildZip([{ name: "big.xml", data: Buffer.from("x"), declaredUncompressed: 60 * 1024 * 1024 }]);
+    const z = buildZip([{ name: "big.xml", data: Buffer.from("x"), declaredUncompressed: 16 * 1024 * 1024 }]);
     expect(precheckXlsxZip(z)).toMatchObject({ ok: false });
   });
   it("rejects an abnormal compression ratio", () => {
@@ -62,5 +62,77 @@ describe("precheckXlsxZip", () => {
   it("rejects a truncated archive", () => {
     const z = buildZip([{ name: "a.xml", data: Buffer.from("<a/>") }]);
     expect(precheckXlsxZip(z.subarray(0, z.length - 10))).toMatchObject({ ok: false });
+  });
+});
+
+describe("tightened caps", () => {
+  it("uses 15 MB total and 50x ratio", () => {
+    expect(MAX_XLSX_UNCOMPRESSED_BYTES).toBe(15 * 1024 * 1024);
+    expect(MAX_XLSX_ENTRY_RATIO).toBe(50);
+    expect(MAX_XLSX_CELLS).toBe(100_000);
+  });
+  it("rejects an entry just over 1 MiB compressed more than 50x", () => {
+    const z = buildZip([{ name: "xl/worksheets/sheet1.xml", data: Buffer.alloc(2 * 1024 * 1024, 0x41) }]);
+    expect(precheckXlsxZip(z)).toMatchObject({ ok: false });
+  });
+});
+
+describe("WorksheetCounter", () => {
+  it("counts cells and rows, including matches split across chunks, without double counting", () => {
+    const xml = '<sheetData><row r="1"><c r="A1"/><c r="B1"/></row><row r="2"><c r="A2"/></row></sheetData>';
+    for (let split = 1; split < xml.length; split++) {
+      const c = new WorksheetCounter();
+      c.push(Buffer.from(xml.slice(0, split)));
+      c.push(Buffer.from(xml.slice(split)));
+      expect([c.cells, c.rows]).toEqual([3, 2]);
+    }
+  });
+  it("does not count <col ...> or <cols>", () => {
+    const c = new WorksheetCounter();
+    c.push(Buffer.from('<cols><col min="1" max="2"/></cols><cfRule/>'));
+    expect(c.cells).toBe(0);
+  });
+});
+
+function sheetXml(rows: number, cellsPerRow: number): Buffer {
+  const parts = ["<worksheet><sheetData>"];
+  for (let r = 1; r <= rows; r++) {
+    parts.push(`<row r="${r}">`);
+    for (let c = 0; c < cellsPerRow; c++) parts.push(`<c r="A${r}" t="n"><v>${c}</v></c>`);
+    parts.push("</row>");
+  }
+  parts.push("</sheetData></worksheet>");
+  return Buffer.from(parts.join(""));
+}
+
+describe("scanXlsxWorksheets", () => {
+  it("accepts a normal sheet", async () => {
+    const z = buildZip([{ name: "xl/worksheets/sheet1.xml", data: sheetXml(500, 20) }, { name: "xl/workbook.xml", data: Buffer.from("<w/>") }]);
+    expect(await scanXlsxWorksheets(z)).toEqual({ ok: true });
+  });
+  it("rejects more than the cell limit with a clear message", async () => {
+    const z = buildZip([{ name: "xl/worksheets/sheet1.xml", data: sheetXml(1000, 101) }]);
+    const r = await scanXlsxWorksheets(z);
+    expect(r).toMatchObject({ ok: false });
+    expect((r as { message: string }).message).toMatch(/100,000 cells/);
+  });
+  it("counts cells across several worksheets", async () => {
+    const z = buildZip([
+      { name: "xl/worksheets/sheet1.xml", data: sheetXml(500, 100) },
+      { name: "xl/worksheets/sheet2.xml", data: sheetXml(500, 101) },
+    ]);
+    expect(await scanXlsxWorksheets(z)).toMatchObject({ ok: false });
+  });
+  it("rejects a sheet with too many rows even when the rows are empty", async () => {
+    const z = buildZip([{ name: "xl/worksheets/sheet1.xml", data: sheetXml(MAX_XLSX_SHEET_ROWS + 1, 0) }]);
+    expect(await scanXlsxWorksheets(z)).toMatchObject({ ok: false });
+  });
+  it("enforces the actual inflated size even if the header lies", async () => {
+    const z = buildZip([{ name: "xl/worksheets/sheet1.xml", data: Buffer.alloc(16 * 1024 * 1024, 0x20), declaredUncompressed: 100 }]);
+    expect(await scanXlsxWorksheets(z)).toMatchObject({ ok: false });
+  });
+  it("ignores non-worksheet parts", async () => {
+    const z = buildZip([{ name: "xl/styles.xml", data: Buffer.from("<c ".repeat(200_000)) }]);
+    expect(await scanXlsxWorksheets(z)).toEqual({ ok: true });
   });
 });

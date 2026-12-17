@@ -11,6 +11,7 @@ export class CreateManpowerPlanDto {
 
   @IsInt()
   @IsPositive()
+  @Max(100_000) // bound: headcount
   approvedHeadcount!: number;
 
   @IsOptional()

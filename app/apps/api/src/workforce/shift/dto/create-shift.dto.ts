@@ -1,4 +1,4 @@
-import { IsBoolean, IsInt, IsOptional, IsString, Length, Matches, Min } from "class-validator";
+import { IsBoolean, IsInt, IsOptional, IsString, Length, Matches, Min, Max } from "class-validator";
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -23,10 +23,12 @@ export class CreateShiftDto {
 
   @IsInt()
   @Min(1)
+  @Max(1440) // bound: minutes in a day
   plannedMinutes!: number;
 
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Max(1440) // bound: minutes in a day
   graceMinutes?: number;
 }

@@ -32,8 +32,9 @@ export class RequestContextMiddleware implements NestMiddleware {
   ) {}
 
   async use(req: Request, res: Response, next: NextFunction) {
-    const correlationId =
-      (req.header("X-Correlation-Id") as string | undefined) ?? randomUUID();
+    // Only well-formed ids are echoed back; anything else (long, markup, newlines) would be log-forging material.
+    const supplied = req.header("X-Correlation-Id");
+    const correlationId = supplied && /^[A-Za-z0-9-]{8,64}$/.test(supplied) ? supplied : randomUUID();
     res.setHeader("X-Correlation-Id", correlationId);
 
     const tenantCode = req.header("X-Tenant-Code") as string | undefined;

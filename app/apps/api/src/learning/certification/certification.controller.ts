@@ -4,6 +4,7 @@ import { CertificationService } from "./certification.service";
 import { CreateCertificationCatalogDto } from "./dto/create-catalog-entry.dto";
 import { CreateCertificationRecordDto } from "./dto/create-record.dto";
 import { RevokeCertificationRecordDto } from "./dto/revoke-record.dto";
+import { StrictUuidPipe, StrictStringPipe } from "../../common/pipes/strict-pipes";
 
 const ADMIN_ROLES = ["org_admin", "hr_ops"];
 
@@ -26,7 +27,7 @@ export class CertificationController {
 
   @Roles(...ADMIN_ROLES)
   @Get("records")
-  async listAll(@Query("status") status?: string) {
+  async listAll(@Query("status", new StrictStringPipe({ field: "status", optional: true, maxLength: 30 })) status?: string) {
     const data = await this.service.listAll(status);
     return { data };
   }
@@ -49,7 +50,7 @@ export class CertificationController {
   @Roles(...ADMIN_ROLES)
   @Post("records/:id/verify")
   @HttpCode(200)
-  async verify(@Param("id") id: string) {
+  async verify(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.verify(id);
     return { data };
   }
@@ -57,7 +58,7 @@ export class CertificationController {
   @Roles(...ADMIN_ROLES)
   @Post("records/:id/revoke")
   @HttpCode(200)
-  async revoke(@Param("id") id: string, @Body() dto: RevokeCertificationRecordDto) {
+  async revoke(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: RevokeCertificationRecordDto) {
     const data = await this.service.revoke(id, dto.reason);
     return { data };
   }

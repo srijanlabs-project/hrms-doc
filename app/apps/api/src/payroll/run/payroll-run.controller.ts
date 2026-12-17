@@ -7,6 +7,7 @@ import { FinanceExportService } from "../finance-export/finance-export.service";
 import { CreatePayrollRunDto } from "./dto/create-payroll-run.dto";
 import { PayrollRunService } from "./payroll-run.service";
 import { PayrollValidationService } from "./payroll-validation.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Spec: 08-submodule-specifications/09-payroll/05-payroll-processing.md */
 @Controller("payroll/runs")
@@ -26,7 +27,7 @@ export class PayrollRunController {
   }
 
   @Get(":id")
-  async getById(@Param("id") id: string) {
+  async getById(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.getById(id);
     return { data };
   }
@@ -40,7 +41,7 @@ export class PayrollRunController {
 
   @Post(":id/process")
   @HttpCode(200)
-  async process(@Param("id") id: string) {
+  async process(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.process(id);
     return { data };
   }
@@ -59,28 +60,29 @@ export class PayrollRunController {
   @Post(":id/approve")
   @RequiresPermission("payroll.run.approve")
   @HttpCode(200)
-  async approve(@Param("id") id: string) {
+  async approve(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.approve(id);
     return { data };
   }
 
   /** "Payroll validation" catalog gap closure. */
   @Get(":id/validation")
-  async getValidation(@Param("id") id: string) {
+  async getValidation(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.validationService.validateRun(id);
     return { data };
   }
 
   @Post(":id/close")
   @HttpCode(200)
-  async close(@Param("id") id: string) {
+  async close(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.close(id);
     return { data };
   }
 
   /** Spec: 08-submodule-specifications/27-integration-platform/05-finance-systems-integration.md */
   @Get(":id/bank-file")
-  async bankFile(@Param("id") id: string, @Res() res: Response) {
+  @RequiresPermission("payroll.bank-file.generate")
+  async bankFile(@Param("id", new StrictUuidPipe()) id: string, @Res() res: Response) {
     const { filename, csv, missingBankAccountCount } = await this.financeExportService.generateBankFile(id);
     res.setHeader("Content-Type", "text/csv");
     res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
@@ -91,7 +93,7 @@ export class PayrollRunController {
   /** Per-employee salary advice letter — distinct from the bulk bank-file export above. */
   @Post(":id/employees/:employeeId/bank-advice")
   @HttpCode(201)
-  async bankAdvice(@Param("id") id: string, @Param("employeeId") employeeId: string) {
+  async bankAdvice(@Param("id", new StrictUuidPipe()) id: string, @Param("employeeId", new StrictUuidPipe({ field: "employeeId" })) employeeId: string) {
     const data = await this.payrollDocumentService.generateBankAdvice(id, employeeId);
     return { data };
   }

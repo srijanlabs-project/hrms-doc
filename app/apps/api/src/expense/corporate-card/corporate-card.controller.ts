@@ -4,6 +4,7 @@ import { CorporateCardService } from "./corporate-card.service";
 import { CreateCardTransactionDto } from "./dto/create-card-transaction.dto";
 import { CreateCorporateCardDto } from "./dto/create-corporate-card.dto";
 import { MatchTransactionDto } from "./dto/match-transaction.dto";
+import { StrictUuidPipe, StrictStringPipe } from "../../common/pipes/strict-pipes";
 
 /** "Corporate card reconciliation" catalog gap closure. HTTP only — no business logic. */
 @Controller("expense/corporate-cards")
@@ -24,18 +25,18 @@ export class CorporateCardController {
 
   @Post(":cardId/transactions")
   @HttpCode(201)
-  async recordTransaction(@Param("cardId") cardId: string, @Body() dto: CreateCardTransactionDto) {
+  async recordTransaction(@Param("cardId", new StrictUuidPipe({ field: "cardId" })) cardId: string, @Body() dto: CreateCardTransactionDto) {
     return { data: await this.service.recordTransaction(cardId, dto) };
   }
 
   @Get("transactions")
-  async listTransactions(@Query("status") status?: string) {
+  async listTransactions(@Query("status", new StrictStringPipe({ field: "status", optional: true, maxLength: 30 })) status?: string) {
     return { data: await this.service.listTransactions(status) };
   }
 
   @Post("transactions/:transactionId/match")
   @HttpCode(200)
-  async matchTransaction(@Param("transactionId") transactionId: string, @Body() dto: MatchTransactionDto) {
+  async matchTransaction(@Param("transactionId", new StrictUuidPipe({ field: "transactionId" })) transactionId: string, @Body() dto: MatchTransactionDto) {
     return { data: await this.service.matchTransaction(transactionId, dto.expenseClaimId) };
   }
 }

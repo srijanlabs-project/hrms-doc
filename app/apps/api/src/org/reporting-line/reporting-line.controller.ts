@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { CreateReportingLineDto } from "./dto/create-reporting-line.dto";
 import { ReportingLineService } from "./reporting-line.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Spec: 08-submodule-specifications/01-organization-management/05-reporting-structure.md */
 @Roles("org_admin", "hr_ops")
@@ -24,7 +25,7 @@ export class ReportingLineController {
 
   @Post(":id/end")
   @HttpCode(200)
-  async end(@Param("id") id: string) {
+  async end(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.end(id);
     return { data };
   }

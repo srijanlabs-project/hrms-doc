@@ -1,15 +1,15 @@
 import { Injectable } from "@nestjs/common";
 import ExcelJS from "exceljs";
 import { ValidationAppError } from "../errors/errors";
-import { precheckXlsxZip } from "./zip-precheck";
+import { precheckXlsxZip, scanXlsxWorksheets } from "./zip-precheck";
 import type { ColumnDef, TemplateSheetDef } from "./excel-template.types";
 
 const REQUIRED_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFCE8B2" } };
 const DATA_VALIDATION_ROW_COUNT = 500;
 export const MAX_IMPORT_DATA_ROWS = 5000;
 export const MAX_IMPORT_COLUMNS = 100;
-/** Hard ceiling on physical rows scanned (blank formatted rows count) — beyond this the sheet is rejected outright. */
-const MAX_SCANNED_ROWS = 20_000;
+/** Hard ceiling on physical rows scanned (blank formatted rows count): 5,000 data rows + header + slack. Beyond this the sheet is rejected outright. */
+const MAX_SCANNED_ROWS = 6_000;
 
 function rejectUpload(message: string): never {
   throw new ValidationAppError([{ field: "file", code: "INVALID_WORKBOOK", message }]);
@@ -96,6 +96,9 @@ export class ExcelService {
   ): Promise<Record<string, Record<string, unknown>[]>> {
     const precheck = precheckXlsxZip(buffer);
     if (!precheck.ok) rejectUpload(precheck.message);
+    // Streaming cell/row count BEFORE exceljs inflates and parses the whole workbook on the event loop.
+    const scan = await scanXlsxWorksheets(buffer);
+    if (!scan.ok) rejectUpload(scan.message);
 
     const workbook = new ExcelJS.Workbook();
     try {

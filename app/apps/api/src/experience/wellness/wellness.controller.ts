@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { CreateWellnessProgramDto } from "./dto/create-wellness-program.dto";
 import { WellnessService } from "./wellness.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 const ADMIN_ROLES = ["org_admin", "hr_ops"];
 
@@ -26,7 +27,7 @@ export class WellnessController {
 
   @Post(":id/enroll")
   @HttpCode(201)
-  async enroll(@Param("id") id: string) {
+  async enroll(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.enroll(id);
     return { data };
   }

@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { RequestContextService } from "../../platform/context/request-context.service";
 import { AuthenticationAppError, NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
+import { CUSTOM_FIELD_ENTITY_TYPES, isCustomFieldEntityType } from "../custom-fields/custom-field-entity-types";
 import { CustomFieldRepository } from "../custom-fields/custom-field.repository";
 import type { AddFormFieldPlacementDto } from "./dto/add-form-field-placement.dto";
 import type { CreateFormDefinitionDto } from "./dto/create-form-definition.dto";
@@ -24,6 +25,7 @@ export class FormDefinitionService {
 
   async create(dto: CreateFormDefinitionDto) {
     const { tenantId } = this.requireAuthenticated();
+    this.requireSupportedEntityType(dto.entityType);
     return this.repository.create(tenantId, dto);
   }
 
@@ -43,10 +45,15 @@ export class FormDefinitionService {
 
   async addPlacement(formDefinitionId: string, dto: AddFormFieldPlacementDto) {
     const { tenantId } = this.requireAuthenticated();
-    await this.requireDraft(formDefinitionId);
+    const form = await this.requireDraft(formDefinitionId);
     const field = await this.customFieldRepository.findDefinitionById(tenantId, dto.customFieldDefinitionId);
     if (!field) {
       throw new NotFoundAppError("OBJ-CUSTOM-FIELD-DEFINITION", "Custom field definition not found.");
+    }
+    if (field.entityType !== form.entityType) {
+      throw new ValidationAppError([
+        { field: "customFieldDefinitionId", code: "ENTITY_MISMATCH", message: `This field belongs to ${field.entityType}; the form is for ${form.entityType}.` },
+      ]);
     }
     if (await this.repository.findPlacement(tenantId, formDefinitionId, dto.customFieldDefinitionId)) {
       throw new ValidationAppError([
@@ -69,6 +76,14 @@ export class FormDefinitionService {
     const form = await this.getById(id);
     if (form.status === "Draft") return form;
     return this.repository.setStatus(this.requireAuthenticated().tenantId, id, "Draft");
+  }
+
+  private requireSupportedEntityType(entityType: string): void {
+    if (!isCustomFieldEntityType(entityType)) {
+      throw new ValidationAppError([
+        { field: "entityType", code: "UNSUPPORTED_ENTITY_TYPE", message: `Forms are supported for: ${CUSTOM_FIELD_ENTITY_TYPES.join(", ")}.` },
+      ]);
+    }
   }
 
   /** A published form's field list is frozen so consumers never see it change underneath them. */

@@ -21,6 +21,14 @@ export class WebhookRepository {
     return this.prisma.withTenant(tenantId, (tx) => tx.webhookSubscription.findFirst({ where: { id, tenantId } }));
   }
 
+  async delete(tenantId: string, id: string): Promise<void> {
+    await this.prisma.withTenant(tenantId, (tx) => tx.webhookSubscription.deleteMany({ where: { id, tenantId } }));
+  }
+
+  findDeliveryById(tenantId: string, id: string): Promise<WebhookDelivery | null> {
+    return this.prisma.withTenant(tenantId, (tx) => tx.webhookDelivery.findFirst({ where: { id, tenantId } }));
+  }
+
   /** Active subscriptions matching this event type or the "*" wildcard. */
   findActiveForEvent(tenantId: string, eventType: string): Promise<WebhookSubscription[]> {
     return this.prisma.withTenant(tenantId, (tx) =>

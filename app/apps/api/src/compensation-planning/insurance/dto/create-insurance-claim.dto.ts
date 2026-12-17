@@ -1,4 +1,4 @@
-import { IsDateString, IsNumber, IsOptional, IsString, IsUUID, Length, Min } from "class-validator";
+import { IsDateString, IsNumber, IsOptional, IsString, IsUUID, Length, Min, Max } from "class-validator";
 
 export class CreateInsuranceClaimDto {
   @IsUUID()
@@ -6,6 +6,7 @@ export class CreateInsuranceClaimDto {
 
   @IsNumber()
   @Min(0)
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   claimAmount!: number;
 
   @IsDateString()

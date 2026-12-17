@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Post } from "@nestjs/co
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { AbacRuleService } from "./abac-rule.service";
 import { CreateAbacRuleDto } from "./dto/create-abac-rule.dto";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Reference catalog, not an enforcement layer — see abac-rule.service.ts. */
 @Roles("org_admin", "hr_ops")
@@ -22,7 +23,7 @@ export class AbacRuleController {
 
   @Delete(":id")
   @HttpCode(204)
-  async remove(@Param("id") id: string) {
+  async remove(@Param("id", new StrictUuidPipe()) id: string) {
     await this.service.remove(id);
   }
 }

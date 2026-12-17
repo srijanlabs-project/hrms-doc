@@ -3,6 +3,15 @@ import type { ApprovalMatrixRule, ApprovalMatrixStep } from "@prisma/client";
 import { PrismaService } from "../../platform/prisma/prisma.service";
 import type { CreateApprovalMatrixRuleDto } from "./dto/create-approval-matrix-rule.dto";
 
+export type RuleUpdate = {
+  matchScope?: string;
+  matchScopeId?: string | null;
+  minAmount?: number | null;
+  maxAmount?: number | null;
+  status?: string;
+  steps?: { stepOrder: number; stepType: string; roleName?: string | null }[];
+};
+
 export type EmployeeScope = { gradeId: string | null; designationId: string | null };
 export type RuleWithSteps = ApprovalMatrixRule & { steps: ApprovalMatrixStep[] };
 
@@ -52,12 +61,39 @@ export class ApprovalMatrixRuleRepository {
               tenantId,
               stepOrder: step.stepOrder,
               stepType: step.stepType,
-              roleName: step.roleName,
+              roleName: step.stepType === "Role" ? step.roleName : null,
             })),
           },
         },
         include: includeSteps,
       }),
+    );
+  }
+
+  /** Requests currently mid-approval on this rule — editing its steps or deleting it under them would strand them. */
+  countPendingInstances(tenantId: string, ruleId: string): Promise<number> {
+    return this.prisma.withTenant(tenantId, (tx) => tx.approvalInstance.count({ where: { tenantId, ruleId, status: "Pending" } }));
+  }
+
+  /** Updates the rule and, when `steps` is given, replaces its step list — atomically. */
+  update(tenantId: string, id: string, data: RuleUpdate): Promise<RuleWithSteps> {
+    return this.prisma.withTenant(tenantId, async (tx) => {
+      const { steps, ...fields } = data;
+      await tx.approvalMatrixRule.updateMany({ where: { id, tenantId, deletedAt: null }, data: fields });
+      if (steps) {
+        await tx.approvalMatrixStep.deleteMany({ where: { tenantId, ruleId: id } });
+        await tx.approvalMatrixStep.createMany({
+          data: steps.map((s) => ({ tenantId, ruleId: id, stepOrder: s.stepOrder, stepType: s.stepType, roleName: s.stepType === "Role" ? s.roleName : null })),
+        });
+      }
+      return tx.approvalMatrixRule.findFirstOrThrow({ where: { id, tenantId }, include: includeSteps });
+    });
+  }
+
+  /** Soft delete + archive: the row stays so historical approval instances keep their rule reference. */
+  async softDelete(tenantId: string, id: string): Promise<void> {
+    await this.prisma.withTenant(tenantId, (tx) =>
+      tx.approvalMatrixRule.updateMany({ where: { id, tenantId, deletedAt: null }, data: { deletedAt: new Date(), status: "Archived" } }),
     );
   }
 

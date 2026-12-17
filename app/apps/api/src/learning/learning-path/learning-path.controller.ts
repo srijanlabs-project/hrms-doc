@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { CreateLearningPathDto } from "./dto/create-path.dto";
 import { LearningPathService } from "./learning-path.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 const ADMIN_ROLES = ["org_admin", "hr_ops"];
 
@@ -40,14 +41,14 @@ export class LearningPathController {
   @Roles(...ADMIN_ROLES)
   @Post(":id/publish")
   @HttpCode(200)
-  async publish(@Param("id") id: string) {
+  async publish(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.publish(id);
     return { data };
   }
 
   @Post(":id/enroll")
   @HttpCode(201)
-  async enroll(@Param("id") id: string) {
+  async enroll(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.enroll(id);
     return { data };
   }

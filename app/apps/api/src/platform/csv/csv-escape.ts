@@ -6,7 +6,7 @@
  *    and booleans are never prefixed (a negative number column must stay numeric).
  *  - Values containing a comma, double quote, CR or LF are quoted, with embedded quotes doubled.
  */
-const FORMULA_TRIGGER = /^[=+\-@\t\r]/;
+const FORMULA_TRIGGER = /^[=+\-@\t\r\n]/;
 const NEEDS_QUOTING = /[",\r\n]/;
 
 export function csvEscape(value: unknown): string {

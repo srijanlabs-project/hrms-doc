@@ -1,10 +1,13 @@
-import { IsDateString, IsPositive, IsString, Length, Max } from "class-validator";
+import { IsNumber, IsString, Length, Max, Min } from "class-validator";
+import { IsCalendarDate } from "../../../common/validators/calendar-date";
 
 export class CreateTimesheetEntryDto {
-  @IsDateString()
+  @IsCalendarDate({ withinYears: 2 })
   date!: string;
 
-  @IsPositive()
+  /** 0.01 .. 16 hours in a day. */
+  @IsNumber()
+  @Min(0.01)
   @Max(16)
   hours!: number;
 

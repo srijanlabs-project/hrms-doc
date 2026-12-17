@@ -1,4 +1,4 @@
-import { IsInt, IsOptional, IsString, Length, Min } from "class-validator";
+import { IsInt, IsOptional, IsString, Length, Min, Max } from "class-validator";
 
 export class CreateMasterDataOptionDto {
   @IsString()
@@ -12,5 +12,6 @@ export class CreateMasterDataOptionDto {
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Max(100_000) // bound: ordering index
   sortOrder?: number;
 }

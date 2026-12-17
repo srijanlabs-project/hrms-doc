@@ -3,6 +3,7 @@ import { AttendanceService } from "./attendance.service";
 import { MarkAttendanceDto } from "./dto/mark-attendance.dto";
 import { QrCheckInDto } from "./dto/qr-check-in.dto";
 
+import { StrictIsoDatePipe } from "../common/pipes/strict-pipes";
 /** HTTP only — no business logic. Spec: 08-submodule-specifications/07-workforce-management/01-attendance.md */
 @Controller("attendance")
 export class AttendanceController {
@@ -16,13 +17,13 @@ export class AttendanceController {
   }
 
   @Get("my")
-  async listMine(@Query("from") from?: string, @Query("to") to?: string) {
+  async listMine(@Query("from", new StrictIsoDatePipe({ field: "from", optional: true })) from?: string, @Query("to", new StrictIsoDatePipe({ field: "to", optional: true })) to?: string) {
     const data = await this.service.listMine(from, to);
     return { data };
   }
 
   @Get("team")
-  async listTeam(@Query("date") date?: string) {
+  async listTeam(@Query("date", new StrictIsoDatePipe({ field: "date", optional: true })) date?: string) {
     const data = await this.service.listTeamForDate(date);
     return { data };
   }

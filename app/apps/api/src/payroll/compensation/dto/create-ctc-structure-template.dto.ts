@@ -1,5 +1,5 @@
 import { Type } from "class-transformer";
-import { ArrayMinSize, IsArray, IsIn, IsNumber, IsOptional, IsString, IsUUID, Length, Min, ValidateNested } from "class-validator";
+import { ArrayMinSize, IsArray, IsIn, IsNumber, IsOptional, IsString, IsUUID, Length, Min, ValidateNested, Max } from "class-validator";
 
 const BASES = ["PercentOfCTC", "PercentOfBasic", "FlatAmount", "Balancing"] as const;
 
@@ -13,6 +13,7 @@ export class CtcStructureTemplateComponentDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   value?: number;
 }
 

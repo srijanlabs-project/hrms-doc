@@ -8,6 +8,8 @@ import { OrgModule } from "../../org/org.module";
 import { PeopleModule } from "../../people/people.module";
 import { RequestContextService } from "../context/request-context.service";
 import { depthLimitRule } from "./depth-limit";
+import { httpStatusPlugin } from "./http-status.plugin";
+import { complexityLimitRule } from "./query-limits";
 import { DepartmentResolver } from "./resolvers/department.resolver";
 import { EmployeeResolver } from "./resolvers/employee.resolver";
 import { LeaveRequestResolver } from "./resolvers/leave-request.resolver";
@@ -39,7 +41,14 @@ import { LeaveRequestResolver } from "./resolvers/leave-request.resolver";
         playground: false,
         // Schema introspection hands an attacker the full type map: dev/test only.
         introspection: process.env.NODE_ENV !== "production",
-        validationRules: [depthLimitRule(6)],
+        // Depth, then breadth: at most 20 fields/aliases per selection and 100 fields per operation.
+        validationRules: [depthLimitRule(6), complexityLimitRule({ maxFieldsPerSelection: 20, maxTotalFields: 100, maxAliases: 20 })],
+        // No "Did you mean ...?" hints (they leak schema names even with introspection off), and no stack
+        // traces in error responses in any environment.
+        hideSchemaDetailsFromClientErrors: true,
+        includeStacktraceInErrorResponses: false,
+        // Authentication failures become a real HTTP 401 instead of 200 + errors[].
+        plugins: [httpStatusPlugin()] as ApolloDriverConfig["plugins"],
         // Apollo Server's own request pipeline does not stay within the
         // synchronous continuation RequestContextMiddleware's
         // AsyncLocalStorage.run() started (unlike plain REST controllers),
@@ -47,7 +56,8 @@ import { LeaveRequestResolver } from "./resolvers/leave-request.resolver";
         // one here, mirroring RequestContextMiddleware's own X-Tenant-Code
         // resolution — see RequestContextService.enterWith's doc comment.
         context: ({ req, res }: { req: Request; res: Response }) => {
-          const correlationId = (req.header("X-Correlation-Id") as string | undefined) ?? randomUUID();
+          const suppliedId = req.header("X-Correlation-Id");
+          const correlationId = suppliedId && /^[A-Za-z0-9-]{8,64}$/.test(suppliedId) ? suppliedId : randomUUID();
           requestContext.enterWith({ correlationId });
           return { req, res };
         },

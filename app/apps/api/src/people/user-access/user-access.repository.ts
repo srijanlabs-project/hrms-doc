@@ -79,6 +79,33 @@ export class UserAccessRepository {
     );
   }
 
+  /** Role-catalog definitions for the given codes, with the permissions each is linked to (used to validate custom roles and classify admin tier). */
+  findRoleDefinitions(
+    tenantId: string,
+    codes: string[],
+  ): Promise<{ code: string; name: string; permissions: { code: string; category: string }[] }[]> {
+    return this.prisma.withTenant(tenantId, async (tx) => {
+      const rows = await tx.roleDefinition.findMany({
+        where: { tenantId, code: { in: codes } },
+        select: { code: true, name: true, permissionLinks: { select: { permission: { select: { code: true, category: true } } } } },
+        orderBy: { code: "asc" },
+      });
+      return rows.map((r) => ({ code: r.code, name: r.name, permissions: r.permissionLinks.map((l) => l.permission) }));
+    });
+  }
+
+  /** Every role definition in the tenant's catalog, with linked permissions — backs the assignable-roles list. */
+  findAllRoleDefinitions(tenantId: string) {
+    return this.prisma.withTenant(tenantId, async (tx) => {
+      const rows = await tx.roleDefinition.findMany({
+        where: { tenantId },
+        select: { code: true, name: true, description: true, permissionLinks: { select: { permission: { select: { code: true, category: true } } } } },
+        orderBy: { code: "asc" },
+      });
+      return rows.map((r) => ({ code: r.code, name: r.name, description: r.description, permissions: r.permissionLinks.map((l) => l.permission) }));
+    });
+  }
+
   findUserByEmail(tenantId: string, email: string): Promise<User | null> {
     return this.prisma.withTenant(tenantId, (tx) =>
       tx.user.findFirst({ where: { tenantId, email, deletedAt: null } }),

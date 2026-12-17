@@ -9,8 +9,15 @@ import { AppError } from "../../platform/errors/app-error";
  */
 export const PRIVILEGED_ROLES: readonly string[] = ["org_admin", "hr_ops"];
 
-export const isPrivilegedRole = (role: string): boolean => PRIVILEGED_ROLES.includes(role);
-export const holdsPrivilegedRole = (roles: readonly string[]): boolean => roles.some(isPrivilegedRole);
+/**
+ * `extraPrivileged` = custom role codes (role_definitions) that are linked to admin-tier
+ * permissions (see security/role-catalog/permission-catalog.ts) — they are treated exactly
+ * like org_admin/hr_ops: only an org_admin may hand them out or touch their holders.
+ */
+export const isPrivilegedRole = (role: string, extraPrivileged: readonly string[] = []): boolean =>
+  PRIVILEGED_ROLES.includes(role) || extraPrivileged.includes(role);
+export const holdsPrivilegedRole = (roles: readonly string[], extraPrivileged: readonly string[] = []): boolean =>
+  roles.some((r) => isPrivilegedRole(r, extraPrivileged));
 
 export function roleGovernanceError(message: string, httpStatus: 403 | 409 = 403): AppError {
   return new AppError({
@@ -33,6 +40,8 @@ export interface RoleChangeInput {
   /** Roles the target holds today; empty for a brand-new login. */
   currentRoles: readonly string[];
   newRoles: readonly string[];
+  /** Custom roles that count as admin tier (resolved from the role catalog by the service). */
+  privilegedCustomRoles?: readonly string[];
 }
 
 /**
@@ -47,15 +56,20 @@ export function assertCanChangeRoles(input: RoleChangeInput): void {
   }
   if (actorIsOrgAdmin) return;
   // Non-org_admin (hr_ops): may not touch a user who already holds an admin-tier role, nor grant one to anyone.
-  if (holdsPrivilegedRole(input.currentRoles) || holdsPrivilegedRole(input.newRoles)) {
-    throw roleGovernanceError("Only an org admin can assign or change admin-level roles (org_admin, hr_ops).");
+  const extra = input.privilegedCustomRoles ?? [];
+  if (holdsPrivilegedRole(input.currentRoles, extra) || holdsPrivilegedRole(input.newRoles, extra)) {
+    throw roleGovernanceError("Only an org admin can assign or change admin-level roles (org_admin, hr_ops, or custom roles with admin-level permissions).");
   }
 }
 
 /** Authorisation for minting a brand-new login (no target user yet). */
-export function assertCanGrantRolesAtProvisioning(actorRoles: readonly string[], roles: readonly string[]): void {
-  if (!actorRoles.includes("org_admin") && holdsPrivilegedRole(roles)) {
-    throw roleGovernanceError("Only an org admin can create logins with admin-level roles (org_admin, hr_ops).");
+export function assertCanGrantRolesAtProvisioning(
+  actorRoles: readonly string[],
+  roles: readonly string[],
+  privilegedCustomRoles: readonly string[] = [],
+): void {
+  if (!actorRoles.includes("org_admin") && holdsPrivilegedRole(roles, privilegedCustomRoles)) {
+    throw roleGovernanceError("Only an org admin can create logins with admin-level roles (org_admin, hr_ops, or custom roles with admin-level permissions).");
   }
 }
 

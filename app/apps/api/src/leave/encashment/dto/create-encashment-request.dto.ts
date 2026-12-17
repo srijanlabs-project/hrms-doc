@@ -1,4 +1,4 @@
-import { IsNumber, IsOptional, IsString, Length, Min } from "class-validator";
+import { IsNumber, IsOptional, IsString, Length, Min, Max } from "class-validator";
 
 export class CreateEncashmentRequestDto {
   @IsString()
@@ -7,6 +7,7 @@ export class CreateEncashmentRequestDto {
 
   @IsNumber()
   @Min(0.5)
+  @Max(366) // bound: days in a year
   days!: number;
 
   @IsOptional()

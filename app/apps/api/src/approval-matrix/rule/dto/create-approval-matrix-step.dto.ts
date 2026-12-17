@@ -1,10 +1,11 @@
-import { IsIn, IsInt, IsOptional, IsString, Min } from "class-validator";
+import { IsIn, IsInt, IsOptional, IsString, Min, Max } from "class-validator";
 
 const STEP_TYPES = ["DirectManager", "SkipLevelManager", "Role"] as const;
 
 export class CreateApprovalMatrixStepDto {
   @IsInt()
   @Min(1)
+  @Max(1000) // bound: approval step index
   stepOrder!: number;
 
   @IsIn(STEP_TYPES)

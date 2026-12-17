@@ -66,6 +66,32 @@ export function assertWithinLimit(key: string, max: number, windowMs: number): v
   }
 }
 
+/**
+ * Atomic check-and-record: counts a hit only while fewer than `max` hits sit inside `windowMs`.
+ * When the key is already at its cap the call is refused WITHOUT recording anything, so blocked requests
+ * do not extend their own lockout. Pair with `refund` to uncount a hit that turned out to be legitimate.
+ */
+export function tryConsume(key: string, max: number, windowMs: number): boolean {
+  const now = Date.now();
+  if (hits.size > MAX_KEYS) prune(now);
+  const fresh = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
+  if (fresh.length >= max) {
+    hits.set(key, fresh);
+    return false;
+  }
+  fresh.push(now);
+  hits.set(key, fresh);
+  return true;
+}
+
+/** Removes the most recent hit for `key` (e.g. a reserved attempt that succeeded). */
+export function refund(key: string): void {
+  const stamps = hits.get(key);
+  if (!stamps) return;
+  stamps.pop();
+  if (stamps.length === 0) hits.delete(key);
+}
+
 /** Forgets `key` (call after a successful login so a legitimate user is not penalised for earlier typos). */
 export function reset(key: string): void {
   hits.delete(key);

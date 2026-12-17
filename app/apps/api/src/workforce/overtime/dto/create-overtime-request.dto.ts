@@ -1,12 +1,15 @@
-import { IsDateString, IsIn, IsOptional, IsPositive, IsString, Length, Max } from "class-validator";
+import { IsIn, IsNumber, IsOptional, IsString, Length, Max, Min } from "class-validator";
+import { IsCalendarDate } from "../../../common/validators/calendar-date";
 
 const SETTLEMENT_TYPES = ["Payable", "CompOff"] as const;
 
 export class CreateOvertimeRequestDto {
-  @IsDateString()
+  @IsCalendarDate({ withinYears: 2 })
   date!: string;
 
-  @IsPositive()
+  /** 0.01 .. 16 hours in a day. */
+  @IsNumber()
+  @Min(0.01)
   @Max(16)
   hoursRequested!: number;
 

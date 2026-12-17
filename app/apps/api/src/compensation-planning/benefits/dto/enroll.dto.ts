@@ -1,4 +1,4 @@
-import { IsDateString, IsNumber, IsOptional, IsUUID, Min } from "class-validator";
+import { IsDateString, IsNumber, IsOptional, IsUUID, Min, Max } from "class-validator";
 
 export class EnrollBenefitDto {
   @IsUUID()
@@ -11,5 +11,6 @@ export class EnrollBenefitDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   allocatedAmount?: number;
 }

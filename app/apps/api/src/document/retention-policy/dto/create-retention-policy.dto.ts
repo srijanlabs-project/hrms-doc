@@ -1,4 +1,4 @@
-import { IsIn, IsInt, IsOptional, IsString, Length, Min } from "class-validator";
+import { IsIn, IsInt, IsOptional, IsString, Length, Min, Max } from "class-validator";
 
 const CATEGORIES = ["All", "Policy", "Contract", "Certificate", "Form", "Report", "Other"] as const;
 
@@ -13,5 +13,6 @@ export class CreateRetentionPolicyDto {
 
   @IsInt()
   @Min(1)
+  @Max(1200) // bound: months
   retentionMonths!: number;
 }

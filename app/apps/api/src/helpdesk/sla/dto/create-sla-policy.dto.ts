@@ -1,4 +1,4 @@
-import { IsIn, IsInt, IsPositive } from "class-validator";
+import { IsIn, IsInt, IsPositive, Max } from "class-validator";
 import { PRIORITIES, QUEUES } from "../../ticket/dto/create-ticket.dto";
 
 export class CreateSlaPolicyDto {
@@ -10,5 +10,6 @@ export class CreateSlaPolicyDto {
 
   @IsInt()
   @IsPositive()
+  @Max(100_000) // bound: hours
   resolutionHours!: number;
 }

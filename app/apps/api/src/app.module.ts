@@ -36,6 +36,7 @@ import { ContextModule } from "./platform/context/context.module";
 import { RequestContextMiddleware } from "./platform/context/request-context.middleware";
 import { AuditModule } from "./platform/audit/audit.module";
 import { DocumentGenerationModule } from "./platform/document-generation/document-generation.module";
+import { inputSanitizerMiddleware } from "./platform/security/input-sanitizer";
 import { AllExceptionsFilter } from "./platform/errors/all-exceptions.filter";
 import { FilesModule } from "./platform/files/files.module";
 import { NumberSeriesModule } from "./platform/number-series/number-series.module";
@@ -132,6 +133,8 @@ import { WorkplaceModule } from "./workplace/workplace.module";
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(RequestContextMiddleware).forRoutes("*");
+    // The sanitiser must run after Nest's body parser (which is registered at init, after main.ts's app.use calls),
+    // so it is mounted here as module middleware rather than in main.ts.
+    consumer.apply(inputSanitizerMiddleware(), RequestContextMiddleware).forRoutes("*");
   }
 }

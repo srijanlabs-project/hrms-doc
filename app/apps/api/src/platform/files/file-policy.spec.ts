@@ -1,4 +1,4 @@
-import { checkUpload, contentDisposition, downloadContentType, isInlineSafe, sanitizeStorageName, sniffMimeType } from "./file-policy";
+import { checkUpload, pdfHasActiveContent, contentDisposition, downloadContentType, isInlineSafe, sanitizeStorageName, sniffMimeType } from "./file-policy";
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(16)]);
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0]);
@@ -44,6 +44,34 @@ describe("file-policy checkUpload", () => {
     const heic = Buffer.concat([Buffer.alloc(4), Buffer.from("ftypheic")]);
     expect(sniffMimeType(webp)).toBe("image/webp");
     expect(sniffMimeType(heic)).toBe("image/heic");
+  });
+});
+
+describe("PDF active content", () => {
+  const pdf = (body: string) => Buffer.from(`%PDF-1.7\n${body}\n%%EOF`, "latin1");
+  it("accepts an ordinary PDF, including words that merely contain the names", () => {
+    expect(pdfHasActiveContent(pdf("1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj /JSON /Javascript /launch"))).toBe(false);
+    expect(checkUpload("application/pdf", pdf("1 0 obj << /Type /Page >> endobj"))).toEqual({ ok: true, mimeType: "application/pdf" });
+  });
+  it.each([
+    "<< /S /JavaScript /JS (app.alert(1)) >>",
+    "<< /S /Launch /F (cmd.exe) >>",
+    "<< /Type /Filespec /EF << /F 5 0 R >> /Type /EmbeddedFile >>",
+    "<< /Type /Catalog /OpenAction 4 0 R >>",
+    "<< /JS <6170702e616c657274283129> >>",
+    "<< /JS (x) >>",
+  ])("rejects %s", (body) => {
+    expect(pdfHasActiveContent(pdf(body))).toBe(true);
+    expect(checkUpload("application/pdf", pdf(body))).toMatchObject({ ok: false });
+    expect(checkUpload(undefined, pdf(body))).toMatchObject({ ok: false });
+  });
+  it("sees through #xx name escapes", () => {
+    expect(pdfHasActiveContent(pdf("<< /S /J#61vaScript >>"))).toBe(true);
+    expect(pdfHasActiveContent(pdf("<< /#4Aavascript >>"))).toBe(false); // not a name we block ("/Javascript" is not "/JavaScript")
+    expect(pdfHasActiveContent(pdf("<< /Open#41ction 1 0 R >>"))).toBe(true);
+  });
+  it("does not affect non-PDF uploads", () => {
+    expect(checkUpload("text/plain", Buffer.from("/JavaScript is a topic"))).toEqual({ ok: true, mimeType: "text/plain" });
   });
 });
 

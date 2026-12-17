@@ -1,4 +1,4 @@
-import { IsIn, IsInt, IsOptional, IsString, Length, Min } from "class-validator";
+import { IsIn, IsInt, IsOptional, IsString, Length, Min, Max } from "class-validator";
 
 const RESOURCE_TYPES = ["Desk", "Room", "Parking", "Shuttle", "Cafeteria"] as const;
 
@@ -18,6 +18,7 @@ export class CreateResourceDto {
   @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(100_000) // bound: capacity
   capacity?: number;
 }
 

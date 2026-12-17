@@ -4,6 +4,7 @@ import { CreateTravelAdvanceDto } from "./dto/create-travel-advance.dto";
 import { DecideTravelAdvanceDto } from "./dto/decide-travel-advance.dto";
 import { RecordRecoveryDto } from "./dto/record-recovery.dto";
 import { TravelAdvanceService } from "./travel-advance.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 const ADMIN_ROLES = ["org_admin", "hr_ops"];
 
@@ -40,14 +41,14 @@ export class TravelAdvanceController {
 
   @Post(":id/approve")
   @HttpCode(200)
-  async approve(@Param("id") id: string, @Body() dto: DecideTravelAdvanceDto) {
+  async approve(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: DecideTravelAdvanceDto) {
     const data = await this.service.decide(id, "Approved", dto.approvedAmount, dto.note);
     return { data };
   }
 
   @Post(":id/reject")
   @HttpCode(200)
-  async reject(@Param("id") id: string, @Body() dto: DecideTravelAdvanceDto) {
+  async reject(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: DecideTravelAdvanceDto) {
     const data = await this.service.decide(id, "Rejected", undefined, dto.note);
     return { data };
   }
@@ -55,7 +56,7 @@ export class TravelAdvanceController {
   @Roles(...ADMIN_ROLES)
   @Post(":id/disburse")
   @HttpCode(200)
-  async disburse(@Param("id") id: string) {
+  async disburse(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.disburse(id);
     return { data };
   }
@@ -63,7 +64,7 @@ export class TravelAdvanceController {
   @Roles(...ADMIN_ROLES)
   @Post(":id/recovery")
   @HttpCode(200)
-  async recordRecovery(@Param("id") id: string, @Body() dto: RecordRecoveryDto) {
+  async recordRecovery(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: RecordRecoveryDto) {
     const data = await this.service.recordRecovery(id, dto.amount);
     return { data };
   }

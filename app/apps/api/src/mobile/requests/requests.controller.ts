@@ -5,6 +5,7 @@ import { CreateAssetRequestDto, DecideAssetRequestDto } from "./asset-request.dt
 import { DecideResignationDto, SubmitResignationDto } from "./resignation.dto";
 import { ResignationService } from "./resignation.service";
 
+import { StrictStringPipe } from "../../common/pipes/strict-pipes";
 /** HTTP only — no business logic. Employee self-service requests the mobile app files (resignation, asset desk). */
 @Controller()
 export class MobileRequestsController {
@@ -38,7 +39,7 @@ export class MobileRequestsController {
   }
 
   @Get("exit/resignation/team")
-  async teamResignations(@Query("status") status?: string) {
+  async teamResignations(@Query("status", new StrictStringPipe({ field: "status", optional: true, maxLength: 30 })) status?: string) {
     return { data: await this.resignations.team(status) };
   }
 
@@ -72,7 +73,7 @@ export class MobileRequestsController {
   }
 
   @Get("assets/requests/queue")
-  async assetQueue(@Query("status") status?: string) {
+  async assetQueue(@Query("status", new StrictStringPipe({ field: "status", optional: true, maxLength: 30 })) status?: string) {
     return { data: await this.assets.queue(status) };
   }
 

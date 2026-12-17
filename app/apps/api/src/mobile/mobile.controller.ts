@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Post, Query } from "@nestjs/common";
 import { RegisterDeviceDto } from "./dto/register-device.dto";
 import { MobileService } from "./mobile.service";
 
+import { StrictStringPipe } from "../common/pipes/strict-pipes";
 /** HTTP only — no business logic. The mobile app's own entry points; everything else it calls is the existing REST API. */
 @Controller("mobile")
 export class MobileController {
@@ -15,7 +16,7 @@ export class MobileController {
 
   /** Cheap, poll-friendly: new notifications since `since`, plus badge counts. */
   @Get("sync")
-  async sync(@Query("since") since?: string, @Query("installId") installId?: string) {
+  async sync(@Query("since", new StrictStringPipe({ field: "since", optional: true, maxLength: 40 })) since?: string, @Query("installId", new StrictStringPipe({ field: "installId", optional: true, maxLength: 100 })) installId?: string) {
     return { data: await this.service.sync(since, installId) };
   }
 

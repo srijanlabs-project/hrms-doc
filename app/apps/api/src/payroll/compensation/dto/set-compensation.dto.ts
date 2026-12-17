@@ -1,4 +1,4 @@
-import { IsDateString, IsNumber, IsPositive, IsUUID } from "class-validator";
+import { IsDateString, IsNumber, IsPositive, IsUUID, Max } from "class-validator";
 
 export class SetCompensationDto {
   @IsUUID()
@@ -6,6 +6,7 @@ export class SetCompensationDto {
 
   @IsNumber()
   @IsPositive()
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   monthlyBasic!: number;
 
   @IsDateString()

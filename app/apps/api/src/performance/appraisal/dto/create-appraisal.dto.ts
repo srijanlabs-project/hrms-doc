@@ -1,4 +1,4 @@
-import { IsInt, IsUUID, Min } from "class-validator";
+import { IsInt, IsUUID, Min, Max } from "class-validator";
 
 export class CreateAppraisalDto {
   @IsUUID()
@@ -6,5 +6,6 @@ export class CreateAppraisalDto {
 
   @IsInt()
   @Min(2000)
+  @Max(2200) // bound: calendar year
   periodYear!: number;
 }

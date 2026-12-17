@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put } from "@nestjs/common";
 import { IsBoolean, IsString, Length } from "class-validator";
 import { NotificationService } from "./notification.service";
+import { StrictUuidPipe } from "../common/pipes/strict-pipes";
 
 export class SetPreferenceDto {
   @IsString()
@@ -34,7 +35,7 @@ export class NotificationController {
 
   @Post(":id/read")
   @HttpCode(200)
-  async markRead(@Param("id") id: string) {
+  async markRead(@Param("id", new StrictUuidPipe()) id: string) {
     await this.service.markRead(id);
     return { data: { read: true } };
   }

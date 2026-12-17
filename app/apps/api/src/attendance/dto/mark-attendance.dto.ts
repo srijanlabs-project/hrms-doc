@@ -1,4 +1,5 @@
-import { IsDateString, IsIn, IsOptional, IsUUID, Matches } from "class-validator";
+import { IsIn, IsOptional, IsUUID, Matches } from "class-validator";
+import { IsCalendarDate } from "../../common/validators/calendar-date";
 
 const ATTENDANCE_STATUSES = ["Present", "Absent", "HalfDay"] as const;
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -9,7 +10,7 @@ export class MarkAttendanceDto {
   @IsUUID()
   employeeId?: string;
 
-  @IsDateString()
+  @IsCalendarDate({ withinYears: 2 })
   date!: string;
 
   @IsIn(ATTENDANCE_STATUSES)

@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import type { OtpChallenge, Session, Tenant, User } from "@prisma/client";
 import { PrismaService } from "../platform/prisma/prisma.service";
+import { sessionsToRevoke } from "./session-policy";
 
 export type UserWithEmployeeName = User & { employee: { legalName: string; status: string } | null };
 
@@ -47,6 +48,17 @@ export class AuthRepository {
         include: { employee: { select: { legalName: true, status: true } } },
       }),
     );
+  }
+
+  /** Mobile number on the user's linked employee record (for SMS sign-in codes); null when there is none. */
+  async findMobileNumberForUser(tenantId: string, userId: string): Promise<string | null> {
+    const user = await this.prisma.withTenant(tenantId, (tx) =>
+      tx.user.findFirst({
+        where: { id: userId, tenantId, deletedAt: null },
+        select: { employee: { select: { mobileNumber: true } } },
+      }),
+    );
+    return user?.employee?.mobileNumber ?? null;
   }
 
   /** Used by ExitStatusGuard on every non-exempt request; null if the user has no linked employee. */
@@ -123,10 +135,26 @@ export class AuthRepository {
     );
   }
 
-  async revokeSessionForUser(tenantId: string, userId: string, sessionId: string): Promise<void> {
-    await this.prisma.withTenant(tenantId, (tx) =>
-      tx.session.updateMany({ where: { id: sessionId, tenantId, userId }, data: { revokedAt: new Date() } }),
+  /** True only when a still-active session of this user was actually revoked. */
+  async revokeSessionForUser(tenantId: string, userId: string, sessionId: string): Promise<boolean> {
+    const result = await this.prisma.withTenant(tenantId, (tx) =>
+      tx.session.updateMany({ where: { id: sessionId, tenantId, userId, revokedAt: null }, data: { revokedAt: new Date() } }),
     );
+    return result.count > 0;
+  }
+
+  /** Keeps at most `max` active sessions for the user (web and mobile together), revoking the oldest beyond that. */
+  async enforceSessionCap(tenantId: string, userId: string, max: number): Promise<number> {
+    return this.prisma.withTenant(tenantId, async (tx) => {
+      const active = await tx.session.findMany({
+        where: { tenantId, userId, revokedAt: null, expiresAt: { gt: new Date() } },
+        select: { id: true, issuedAt: true },
+      });
+      const ids = sessionsToRevoke(active, max);
+      if (ids.length === 0) return 0;
+      const result = await tx.session.updateMany({ where: { id: { in: ids }, tenantId, userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      return result.count;
+    });
   }
 
   /** Consumes any still-usable challenges for this user so only the newest request-otp call stays valid. */

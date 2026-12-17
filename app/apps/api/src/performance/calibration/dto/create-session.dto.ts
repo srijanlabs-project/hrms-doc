@@ -1,8 +1,9 @@
-import { IsInt, IsString, Length, Min } from "class-validator";
+import { IsInt, IsString, Length, Min, Max } from "class-validator";
 
 export class CreateCalibrationSessionDto {
   @IsInt()
   @Min(2000)
+  @Max(2200) // bound: calendar year
   periodYear!: number;
 
   @IsString()

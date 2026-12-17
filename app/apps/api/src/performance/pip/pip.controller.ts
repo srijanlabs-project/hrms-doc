@@ -3,6 +3,7 @@ import { Roles } from "../../auth/decorators/roles.decorator";
 import { ClosePipDto } from "./dto/close-pip.dto";
 import { CreatePipDto } from "./dto/create-pip.dto";
 import { PipService } from "./pip.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. W3·E11 gap closure: Performance Improvement Plans. */
 @Controller("performance/pips")
@@ -40,7 +41,7 @@ export class PipController {
   @Post("objectives/:objectiveId/complete")
   @HttpCode(200)
   @Roles("org_admin", "hr_ops", "manager")
-  async completeObjective(@Param("objectiveId") objectiveId: string) {
+  async completeObjective(@Param("objectiveId", new StrictUuidPipe({ field: "objectiveId" })) objectiveId: string) {
     const data = await this.service.completeObjective(objectiveId);
     return { data };
   }
@@ -48,7 +49,7 @@ export class PipController {
   @Post(":id/close")
   @HttpCode(200)
   @Roles("org_admin", "hr_ops", "manager")
-  async close(@Param("id") id: string, @Body() dto: ClosePipDto) {
+  async close(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: ClosePipDto) {
     const data = await this.service.close(id, dto);
     return { data };
   }

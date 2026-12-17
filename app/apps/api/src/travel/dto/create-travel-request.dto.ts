@@ -1,4 +1,5 @@
-import { IsDateString, IsIn, IsOptional, IsPositive, IsString, Length } from "class-validator";
+import { IsIn, IsNumber, IsOptional, IsString, Length, Max, Min } from "class-validator";
+import { IsCalendarDate, MaxDateSpanDays } from "../../common/validators/calendar-date";
 
 const TRIP_TYPES = ["Business", "Training", "ClientVisit", "Relocation", "Emergency"] as const;
 
@@ -14,14 +15,19 @@ export class CreateTravelRequestDto {
   @Length(1, 120)
   destination!: string;
 
-  @IsDateString()
+  @IsCalendarDate({ withinYears: 2 })
   startDate!: string;
 
-  @IsDateString()
+  /** A trip may not span more than 366 days. */
+  @IsCalendarDate({ withinYears: 2 })
+  @MaxDateSpanDays("startDate", 366)
   endDate!: string;
 
+  /** INR 0.01 .. 1 crore. */
   @IsOptional()
-  @IsPositive()
+  @IsNumber()
+  @Min(0.01)
+  @Max(10_000_000)
   estimatedCost?: number;
 
   @IsOptional()

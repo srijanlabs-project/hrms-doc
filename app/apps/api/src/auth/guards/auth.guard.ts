@@ -12,6 +12,10 @@ import type { JwtPayload } from "../jwt-payload";
 
 const SIGN_IN_MESSAGE = "Sign in to continue.";
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Token claims feed straight into database lookups: only well-formed UUID strings are accepted. */
+const isUuid = (value: unknown): value is string => typeof value === "string" && UUID_PATTERN.test(value);
+
 /** Account states (spec section 14) whose existing sessions must stop working at once. */
 const BLOCKED_USER_STATUSES = ["Locked", "Suspended", "Deprovisioned"];
 
@@ -87,7 +91,15 @@ export class AuthGuard implements CanActivate {
     }
     // Only a full session token is accepted: the short-lived MFA-pending token ("purpose") and any
     // token without a session id must never be usable as a session.
-    if (!payload || payload.purpose || !payload.sid || !payload.sub || !payload.tenantId) {
+    if (
+      !payload ||
+      payload.purpose ||
+      typeof (payload as { exp?: unknown }).exp !== "number" ||
+      !isUuid(payload.sid) ||
+      !isUuid(payload.sub) ||
+      !isUuid(payload.tenantId) ||
+      (payload.imp !== undefined && !isUuid(payload.imp))
+    ) {
       throw new AuthenticationAppError(correlationId, SIGN_IN_MESSAGE);
     }
 

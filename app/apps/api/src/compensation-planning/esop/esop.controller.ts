@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { CreateEsopGrantDto } from "./dto/create-esop-grant.dto";
 import { EsopService } from "./esop.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 const ADMIN_ROLES = ["org_admin", "hr_ops"];
 
@@ -34,7 +35,7 @@ export class EsopController {
   @Roles(...ADMIN_ROLES)
   @Post(":id/cancel")
   @HttpCode(200)
-  async cancel(@Param("id") id: string) {
+  async cancel(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.cancel(id);
     return { data };
   }

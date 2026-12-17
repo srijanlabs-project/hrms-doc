@@ -94,8 +94,10 @@ export class GeofenceRepository {
     );
   }
 
-  async removeExemption(tenantId: string, employeeId: string): Promise<void> {
-    await this.prisma.withTenant(tenantId, (tx) => tx.geoFenceExemption.deleteMany({ where: { tenantId, employeeId } }));
+  /** Number of exemptions removed (0 when the employee had none). */
+  async removeExemption(tenantId: string, employeeId: string): Promise<number> {
+    const result = await this.prisma.withTenant(tenantId, (tx) => tx.geoFenceExemption.deleteMany({ where: { tenantId, employeeId } }));
+    return result.count;
   }
 
   /** Tenant policy lives in the generic SystemSetting store. Defaults to Enforce — a tenant that never configured fences is unaffected (no fences ⇒ nothing to enforce). */

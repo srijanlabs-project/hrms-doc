@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { AnnouncementService } from "./announcement.service";
 import { CreateAnnouncementDto } from "./dto/create-announcement.dto";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Spec: docs/03-module-specifications/23-communication-platform.md */
 @Controller("communications/announcements")
@@ -32,7 +33,7 @@ export class AnnouncementController {
   @Roles("org_admin", "hr_ops")
   @Post(":id/publish")
   @HttpCode(200)
-  async publish(@Param("id") id: string) {
+  async publish(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.publish(id);
     return { data };
   }
@@ -40,7 +41,7 @@ export class AnnouncementController {
   @Roles("org_admin", "hr_ops")
   @Post(":id/archive")
   @HttpCode(200)
-  async archive(@Param("id") id: string) {
+  async archive(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.archive(id);
     return { data };
   }

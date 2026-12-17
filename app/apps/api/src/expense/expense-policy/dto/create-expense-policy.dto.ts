@@ -10,6 +10,7 @@ export class ExpensePolicyCategoryCapDto {
 
   @IsNumber()
   @IsPositive()
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   maxAmount!: number;
 }
 

@@ -8,5 +8,6 @@ export class SetDepartmentBudgetDto {
 
   @IsNumber()
   @Min(0)
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   allocatedAmount!: number;
 }

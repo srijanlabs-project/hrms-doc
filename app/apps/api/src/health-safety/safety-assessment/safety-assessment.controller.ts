@@ -3,6 +3,7 @@ import { Roles } from "../../auth/decorators/roles.decorator";
 import { CompleteSafetyAssessmentDto } from "./dto/complete-safety-assessment.dto";
 import { CreateSafetyAssessmentDto } from "./dto/create-safety-assessment.dto";
 import { SafetyAssessmentService } from "./safety-assessment.service";
+import { StrictUuidPipe, StrictStringPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Spec: docs/03-module-specifications/22-health-safety-wellness.md */
 @Controller("health-safety/assessments")
@@ -18,14 +19,14 @@ export class SafetyAssessmentController {
   }
 
   @Get()
-  async listAll(@Query("status") status?: string) {
+  async listAll(@Query("status", new StrictStringPipe({ field: "status", optional: true, maxLength: 30 })) status?: string) {
     const data = await this.service.listAll(status);
     return { data };
   }
 
   @Post(":id/complete")
   @HttpCode(200)
-  async complete(@Param("id") id: string, @Body() dto: CompleteSafetyAssessmentDto) {
+  async complete(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: CompleteSafetyAssessmentDto) {
     const data = await this.service.complete(id, dto);
     return { data };
   }

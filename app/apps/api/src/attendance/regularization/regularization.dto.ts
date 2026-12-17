@@ -1,10 +1,11 @@
-import { IsDateString, IsOptional, IsString, Length, Matches } from "class-validator";
+import { IsOptional, IsString, Length, Matches } from "class-validator";
+import { IsCalendarDate } from "../../common/validators/calendar-date";
 
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 export class CreateRegularizationDto {
   /** The day to correct (YYYY-MM-DD, IST calendar day) — today or up to 31 days back. */
-  @IsDateString()
+  @IsCalendarDate({ withinYears: 2 })
   date!: string;
 
   @IsOptional()

@@ -1,4 +1,4 @@
-import { IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Length, Min } from "class-validator";
+import { IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Length, Min, Max } from "class-validator";
 
 const LEAVE_TYPES = ["Annual", "Casual", "Sick"] as const;
 
@@ -11,11 +11,13 @@ export class CreateAdjustmentDto {
 
   /** Signed — positive credits the balance, negative debits it. */
   @IsNumber()
+  @Min(-366) @Max(366) // bound: days in a year
   amountDays!: number;
 
   @IsOptional()
   @IsInt()
   @Min(2000)
+  @Max(2200) // bound: calendar year
   periodYear?: number;
 
   @IsString()

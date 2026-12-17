@@ -36,7 +36,8 @@ export class PlatformKeyGuard implements CanActivate {
     const configured = process.env.PLATFORM_PROVISIONING_KEY;
     const expected = configured ?? (process.env.NODE_ENV === "production" ? undefined : DEV_KEY);
 
-    if (!provided || !expected || !timingSafeEqual(digest(provided), digest(expected))) {
+    const placeholder = expected !== undefined && /^(change-?me|changeme|secret|password)$/i.test(expected);
+    if (!provided || !expected || (placeholder && process.env.NODE_ENV === "production") || !timingSafeEqual(digest(provided), digest(expected))) {
       throw new ForbiddenAppError(this.requestContext.correlationId);
     }
     return true;

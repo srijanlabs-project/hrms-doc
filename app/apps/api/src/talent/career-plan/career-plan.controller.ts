@@ -4,6 +4,7 @@ import { CareerPlanService } from "./career-plan.service";
 import { AddCareerPlanActionDto } from "./dto/add-career-plan-action.dto";
 import { CreateCareerPlanDto } from "./dto/create-career-plan.dto";
 import { UpdateCareerPlanStatusDto } from "./dto/update-career-plan-status.dto";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Wave 3 E13 gap closure: career planning. */
 @Controller("talent/career-plans")
@@ -39,21 +40,21 @@ export class CareerPlanController {
 
   @Post(":id/actions")
   @HttpCode(201)
-  async addAction(@Param("id") id: string, @Body() dto: AddCareerPlanActionDto) {
+  async addAction(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: AddCareerPlanActionDto) {
     const data = await this.service.addAction(id, dto.title);
     return { data };
   }
 
   @Post("actions/:actionId/complete")
   @HttpCode(200)
-  async completeAction(@Param("actionId") actionId: string) {
+  async completeAction(@Param("actionId", new StrictUuidPipe({ field: "actionId" })) actionId: string) {
     const data = await this.service.completeAction(actionId);
     return { data };
   }
 
   @Post(":id/status")
   @HttpCode(200)
-  async updateStatus(@Param("id") id: string, @Body() dto: UpdateCareerPlanStatusDto) {
+  async updateStatus(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: UpdateCareerPlanStatusDto) {
     const data = await this.service.updateStatus(id, dto);
     return { data };
   }

@@ -1,4 +1,4 @@
-import { IsNumber, IsOptional, IsPositive, IsString, IsUUID, Length } from "class-validator";
+import { IsNumber, IsOptional, IsPositive, IsString, IsUUID, Length, Max } from "class-validator";
 
 export class CreateKeyResultDto {
   @IsUUID()
@@ -10,6 +10,7 @@ export class CreateKeyResultDto {
 
   @IsNumber()
   @IsPositive()
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   targetValue!: number;
 
   @IsOptional()

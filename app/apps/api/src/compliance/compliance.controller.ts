@@ -6,6 +6,7 @@ import { ComplianceCalendarService } from "./compliance.service";
 import { CompleteTaskDto } from "./dto/complete-task.dto";
 import { CreateObligationDto } from "./dto/create-obligation.dto";
 import { WaiveTaskDto } from "./dto/waive-task.dto";
+import { StrictUuidPipe, StrictStringPipe } from "../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Spec: 08-submodule-specifications/10-statutory-and-compliance/05-compliance-calendar.md */
 @Controller("compliance")
@@ -30,21 +31,21 @@ export class ComplianceController {
   }
 
   @Get("tasks")
-  async listTasks(@Query("status") status?: string) {
+  async listTasks(@Query("status", new StrictStringPipe({ field: "status", optional: true, maxLength: 30 })) status?: string) {
     const data = await this.service.listTasks(status);
     return { data };
   }
 
   @Post("tasks/:id/complete")
   @HttpCode(200)
-  async complete(@Param("id") id: string, @Body() dto: CompleteTaskDto) {
+  async complete(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: CompleteTaskDto) {
     const data = await this.service.complete(id, dto);
     return { data };
   }
 
   @Post("tasks/:id/waive")
   @HttpCode(200)
-  async waive(@Param("id") id: string, @Body() dto: WaiveTaskDto) {
+  async waive(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: WaiveTaskDto) {
     const data = await this.service.waive(id, dto.note);
     return { data };
   }

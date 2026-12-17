@@ -13,6 +13,7 @@ import {
 } from "./dto/setup-steps.dto";
 import { EMPLOYEES_COLUMNS, MANAGERS_COLUMNS, SALARY_COLUMNS, STRUCTURE_SHEETS } from "./dto/setup-steps.columns";
 
+import { StrictStringPipe } from "../../common/pipes/strict-pipes";
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const STEPS = ["structure", "employees", "managers", "salary"] as const;
 type Step = (typeof STEPS)[number];
@@ -85,7 +86,7 @@ export class CompanySetupController {
   @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 20, parts: 25 } }))
   async upload(
     @Param("step") step: string,
-    @Query("dryRun") dryRun: string | undefined,
+    @Query("dryRun", new StrictStringPipe({ field: "dryRun", optional: true, maxLength: 10 })) dryRun: string | undefined,
     @UploadedFile() file: Express.Multer.File | undefined,
   ) {
     assertStep(step);

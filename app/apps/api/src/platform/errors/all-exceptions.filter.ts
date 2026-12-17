@@ -5,10 +5,14 @@ import {
   HttpException,
   Logger,
 } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import type { Response } from "express";
 import { GraphQLError } from "graphql";
 import { RequestContextService } from "../context/request-context.service";
+import { safeErrorStack, sanitizeForLog } from "../security/log-mask";
 import { AppError } from "./app-error";
+import { bodyParserErrorStatus } from "./parser-errors";
+import { mapPrismaError } from "./prisma-error-mapper";
 import { renderAppError } from "./render-error";
 
 /**
@@ -29,10 +33,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const appError = this.normalize(exception, correlationId);
 
     if (appError.severity === "critical" || appError.httpStatus >= 500) {
-      this.logger.error(
-        `[${correlationId}] ${appError.code} ${appError.message}`,
-        exception instanceof Error ? exception.stack : undefined,
-      );
+      // Never log exception.stack directly: for Prisma/driver errors its message embeds the query arguments (request
+      // bodies). safeErrorStack keeps the frames but drops data-bearing messages and scrubs credential-like text.
+      this.logger.error(`[${sanitizeForLog(correlationId, 64)}] ${appError.code} ${sanitizeForLog(appError.message, 300)}`, safeErrorStack(exception));
     }
 
     // GraphQL requests share this global filter too — host.switchToHttp()
@@ -77,6 +80,37 @@ export class AllExceptionsFilter implements ExceptionFilter {
         httpStatus: status,
         message: exception.message,
         retryable: status >= 500,
+        tenantSafe: true,
+      });
+    }
+
+    // Caller mistakes surfaced by Prisma (bad id, missing reference, duplicate, oversized value) are 4xx, not faults.
+    const prismaMapped = mapPrismaError(exception);
+    if (prismaMapped) return prismaMapped;
+    if (exception instanceof Prisma.PrismaClientValidationError && /Invalid value|Expected|Got invalid value|Argument .* is missing/.test(exception.message)) {
+      return new AppError({
+        errorRef: "ERR-VALIDATION-001",
+        code: "VALIDATION-001",
+        category: "validation",
+        severity: "low",
+        httpStatus: 422,
+        message: "One or more values are not valid.",
+        retryable: false,
+        tenantSafe: true,
+      });
+    }
+
+    // Body-parser failures (payload too large, bad charset, invalid gzip, malformed JSON) carry their own HTTP status.
+    const parserStatus = bodyParserErrorStatus(exception);
+    if (parserStatus !== null) {
+      return new AppError({
+        errorRef: "ERR-HTTP-001",
+        code: `HTTP-${parserStatus}`,
+        category: "validation",
+        severity: "low",
+        httpStatus: parserStatus,
+        message: parserStatus === 413 ? "The request body is too large." : "The request could not be read.",
+        retryable: false,
         tenantSafe: true,
       });
     }

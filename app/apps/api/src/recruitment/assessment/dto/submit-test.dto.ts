@@ -1,5 +1,5 @@
 import { Type } from "class-transformer";
-import { ArrayMinSize, IsArray, IsInt, IsString, Min, ValidateNested } from "class-validator";
+import { ArrayMinSize, IsArray, IsInt, IsString, Min, ValidateNested, Max } from "class-validator";
 
 export class TestAnswer {
   @IsString()
@@ -7,6 +7,7 @@ export class TestAnswer {
 
   @IsInt()
   @Min(0)
+  @Max(100) // bound: option index
   selectedOptionIndex!: number;
 }
 

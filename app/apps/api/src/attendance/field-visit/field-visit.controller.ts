@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } fr
 import { EndFieldVisitDto, StartFieldVisitDto } from "./field-visit.dto";
 import { FieldVisitService } from "./field-visit.service";
 
+import { StrictIsoDatePipe } from "../../common/pipes/strict-pipes";
 /** HTTP only — no business logic. */
 @Controller("attendance/field-visits")
 export class FieldVisitController {
@@ -25,7 +26,7 @@ export class FieldVisitController {
   }
 
   @Get("team")
-  async team(@Query("date") date?: string) {
+  async team(@Query("date", new StrictIsoDatePipe({ field: "date", optional: true })) date?: string) {
     return { data: await this.service.listTeam(date) };
   }
 }

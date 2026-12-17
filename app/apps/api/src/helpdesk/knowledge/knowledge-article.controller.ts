@@ -3,6 +3,7 @@ import { Roles } from "../../auth/decorators/roles.decorator";
 import { CreateKnowledgeArticleDto } from "./dto/create-knowledge-article.dto";
 import { KnowledgeArticleService } from "./knowledge-article.service";
 
+import { StrictStringPipe } from "../../common/pipes/strict-pipes";
 /** HTTP only — no business logic. Spec: docs/03-module-specifications/19-helpdesk-case-management.md */
 @Controller("helpdesk/knowledge-articles")
 export class KnowledgeArticleController {
@@ -17,7 +18,7 @@ export class KnowledgeArticleController {
   }
 
   @Get()
-  async listPublished(@Query("queue") queue?: string) {
+  async listPublished(@Query("queue", new StrictStringPipe({ field: "queue", optional: true, maxLength: 60 })) queue?: string) {
     const data = await this.service.listPublished(queue);
     return { data };
   }

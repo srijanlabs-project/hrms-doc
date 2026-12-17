@@ -6,6 +6,7 @@ export class CreateEsopGrantDto {
 
   @IsInt()
   @IsPositive()
+  @Max(1_000_000_000) // bound: units
   totalUnits!: number;
 
   @IsDateString()
@@ -27,5 +28,6 @@ export class CreateEsopGrantDto {
 
   @IsOptional()
   @IsPositive()
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   exercisePrice?: number;
 }

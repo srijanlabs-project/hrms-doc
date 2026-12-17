@@ -4,12 +4,13 @@ import { AuthenticationAppError, NotFoundAppError, ValidationAppError } from "..
 import { CustomFieldRepository } from "./custom-field.repository";
 import type { CreateCustomFieldDefinitionDto } from "./dto/create-custom-field-definition.dto";
 import type { SetCustomFieldValueDto } from "./dto/set-custom-field-value.dto";
+import { CUSTOM_FIELD_ENTITY_LABELS, CUSTOM_FIELD_ENTITY_TYPES, UNSUPPORTED_ENTITY_TYPES, isCustomFieldEntityType } from "./custom-field-entity-types";
 
 /**
- * "Dynamic fields MVP" catalog gap closure — a minimal custom-field
- * framework scoped to one pilot entity (Employee) rather than the spec's
- * full dynamic-forms/dynamic-masters rebuild. Proves the definition+value
- * pattern; extending entityType to other models is a follow-up.
+ * "Dynamic fields" — a minimal custom-field framework (definition + value keyed
+ * by entity type and record id). Supported entity types are listed in
+ * custom-field-entity-types.ts (Employee, Candidate, Asset, Visitor,
+ * ExpenseClaim); values are only accepted for records that exist.
  */
 @Injectable()
 export class CustomFieldService {
@@ -30,8 +31,17 @@ export class CustomFieldService {
     return this.repository.createDefinition(tenantId, { ...dto, options: dto.options ?? [] });
   }
 
+  /** Supported entity types for the forms builder / custom-field screens, plus the ones deliberately not supported. */
+  listEntityTypes() {
+    return {
+      supported: CUSTOM_FIELD_ENTITY_TYPES.map((entityType) => ({ entityType, label: CUSTOM_FIELD_ENTITY_LABELS[entityType] })),
+      unsupported: UNSUPPORTED_ENTITY_TYPES,
+    };
+  }
+
   async listDefinitions(entityType: string) {
     const { tenantId } = this.requireAuthenticated();
+    this.requireSupportedEntityType(entityType);
     return this.repository.findDefinitionsForEntity(tenantId, entityType);
   }
 
@@ -41,12 +51,25 @@ export class CustomFieldService {
     if (!definition) {
       throw new NotFoundAppError("OBJ-CUSTOM-FIELD-DEFINITION", "Custom field definition not found.");
     }
+    if (isCustomFieldEntityType(definition.entityType) && !(await this.repository.recordExists(tenantId, definition.entityType, recordId))) {
+      throw new NotFoundAppError("OBJ-CUSTOM-FIELD-RECORD", `No ${definition.entityType} record found with this id.`);
+    }
     return this.repository.upsertValue(tenantId, dto.definitionId, recordId, dto.value);
   }
 
   async getValuesForRecord(entityType: string, recordId: string) {
     const { tenantId } = this.requireAuthenticated();
+    this.requireSupportedEntityType(entityType);
     return this.repository.findValuesForRecord(tenantId, entityType, recordId);
+  }
+
+  private requireSupportedEntityType(entityType: string): void {
+    if (!isCustomFieldEntityType(entityType)) {
+      const reason = UNSUPPORTED_ENTITY_TYPES.find((u) => u.entityType === entityType)?.reason;
+      throw new ValidationAppError([
+        { field: "entityType", code: "UNSUPPORTED_ENTITY_TYPE", message: reason ?? `Unsupported entity type. Supported: ${CUSTOM_FIELD_ENTITY_TYPES.join(", ")}.` },
+      ]);
+    }
   }
 
   private requireAuthenticated(): { tenantId: string } {

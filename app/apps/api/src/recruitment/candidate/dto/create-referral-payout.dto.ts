@@ -1,4 +1,4 @@
-import { IsNumber, IsUUID, Min } from "class-validator";
+import { IsNumber, IsUUID, Min, Max } from "class-validator";
 
 export class CreateReferralPayoutDto {
   @IsUUID()
@@ -6,5 +6,6 @@ export class CreateReferralPayoutDto {
 
   @IsNumber()
   @Min(1)
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   bonusAmount!: number;
 }

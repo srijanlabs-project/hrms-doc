@@ -1,4 +1,4 @@
-import { IsInt, IsNumber, IsOptional, IsUUID, Min } from "class-validator";
+import { IsInt, IsNumber, IsOptional, IsUUID, Min, Max } from "class-validator";
 
 export class CreateFnfCaseDto {
   @IsUUID()
@@ -8,16 +8,19 @@ export class CreateFnfCaseDto {
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Max(3650) // bound: days
   noticePeriodShortfallDays?: number;
 
   /** "F&F statement PDF" gap closure — admin-entered, no automatic computation source exists for either today. */
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   exGratiaAmount?: number;
 
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   ltaAmount?: number;
 }

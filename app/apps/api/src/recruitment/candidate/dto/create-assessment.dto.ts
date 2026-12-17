@@ -13,6 +13,7 @@ export class CreateAssessmentDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(1_000_000) // bound: score
   score?: number;
 
   @IsOptional()

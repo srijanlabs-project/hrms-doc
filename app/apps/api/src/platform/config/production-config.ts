@@ -1,4 +1,5 @@
 import { Logger } from "@nestjs/common";
+import { parseStaticTenants, resolveOtpMode } from "../../auth/otp/otp-config";
 
 const DEV_JWT_SECRET = "dev-only-insecure-secret-change-me";
 const MIN_JWT_SECRET_LENGTH = 16;
@@ -7,16 +8,28 @@ export function isProduction(): boolean {
   return process.env.NODE_ENV === "production";
 }
 
+/**
+ * True when this process is plainly a developer machine or a test run. Anything else (production, staging, UAT,
+ * or any hosting platform that injects its own environment markers) must be configured with real secrets, so a
+ * deployment that forgets NODE_ENV=production still cannot fall back to the public development secret.
+ */
+export function isLocalDevelopment(): boolean {
+  const env = process.env.NODE_ENV;
+  if (env !== undefined && env !== "development" && env !== "test") return false;
+  const hosted = ["RAILWAY_ENVIRONMENT", "RAILWAY_PROJECT_ID", "RAILWAY_SERVICE_ID", "KUBERNETES_SERVICE_HOST", "DYNO", "WEBSITE_SITE_NAME", "K_SERVICE", "AWS_EXECUTION_ENV"];
+  return !hosted.some((name) => process.env[name]);
+}
+
 /** JWT signing secret. Refuses to fall back to the public development secret in production. */
 export function resolveJwtSecret(): string {
   const configured = process.env.JWT_SECRET;
   if (!configured) {
-    if (isProduction()) {
-      throw new Error("JWT_SECRET must be set in production (generate one with: openssl rand -hex 32).");
+    if (!isLocalDevelopment()) {
+      throw new Error("JWT_SECRET must be set outside local development (generate one with: openssl rand -hex 32).");
     }
     return DEV_JWT_SECRET;
   }
-  if (isProduction() && (configured === DEV_JWT_SECRET || configured.length < MIN_JWT_SECRET_LENGTH)) {
+  if (!isLocalDevelopment() && (configured === DEV_JWT_SECRET || configured.length < MIN_JWT_SECRET_LENGTH)) {
     throw new Error("JWT_SECRET is the development default or too short for production.");
   }
   return configured;
@@ -49,9 +62,30 @@ export function assertProductionConfig(): void {
       "FIELD_ENCRYPTION_KEY is not set: sensitive fields (bank account numbers, MFA secrets) are encrypted with a publicly known development key. Set it before holding real data.",
     );
   }
-  if (process.env.ALLOW_STATIC_OTP !== "true") {
+  assertOtpPolicy(process.env, logger);
+}
+
+/**
+ * Production sign-in policy. When no real provider is configured, every tenant would sign in with the public
+ * static code 123456, so boot is refused unless the operator explicitly accepts that (ALLOW_STATIC_OTP=true,
+ * which still logs loudly). Tenants listed in STATIC_OTP_TENANTS (demo workspaces) are exempt from that check
+ * only when a real provider covers all the others.
+ */
+export function assertOtpPolicy(env: NodeJS.ProcessEnv, logger: Pick<Logger, "warn" | "error"> = new Logger("ProductionConfig")): void {
+  const mode = resolveOtpMode(env);
+  const staticTenants = parseStaticTenants(env.STATIC_OTP_TENANTS);
+  if (mode === "static") {
+    if (env.ALLOW_STATIC_OTP !== "true") {
+      throw new Error(
+        "Sign-in codes are not configured: every tenant outside STATIC_OTP_TENANTS would accept the public static code 123456. Set SMTP_*/MSG91_* or ALLOW_STATIC_OTP=true.",
+      );
+    }
     logger.error(
-      "The static OTP provider (code 123456) is the only sign-in provider wired up: anyone who knows a company code and an email can sign in as that user. Replace it with the real SMS/email provider before real data or wider access. Set ALLOW_STATIC_OTP=true to acknowledge and silence this message for a closed UAT.",
+      "ALLOW_STATIC_OTP=true: the static OTP (123456) is the only sign-in method. Anyone who knows a company code and an email can sign in as that user. Configure SMTP_* or MSG91_* before real data or wider access.",
     );
+    return;
+  }
+  if (staticTenants.length > 0) {
+    logger.warn(`Tenants on the static sign-in code (STATIC_OTP_TENANTS): ${staticTenants.join(", ")}. Anyone who knows their email addresses can sign in to them.`);
   }
 }

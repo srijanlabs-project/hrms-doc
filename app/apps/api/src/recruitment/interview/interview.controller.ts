@@ -5,6 +5,7 @@ import { ScheduleInterviewDto } from "./dto/schedule-interview.dto";
 import { SubmitFeedbackDto } from "./dto/submit-feedback.dto";
 import { SubmitPanelistScoreDto } from "./dto/submit-panelist-score.dto";
 import { InterviewService } from "./interview.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Spec: 06-interview-scheduling.md, 07-interview-feedback.md. */
 @Controller("recruitment/interviews")
@@ -13,7 +14,7 @@ export class InterviewController {
   constructor(private readonly service: InterviewService) {}
 
   @Get()
-  async listForApplication(@Query("applicationId") applicationId: string) {
+  async listForApplication(@Query("applicationId", new StrictUuidPipe({ field: "applicationId" })) applicationId: string) {
     const data = await this.service.listForApplication(applicationId);
     return { data };
   }
@@ -27,34 +28,34 @@ export class InterviewController {
 
   @Post(":id/cancel")
   @HttpCode(200)
-  async cancel(@Param("id") id: string) {
+  async cancel(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.cancel(id);
     return { data };
   }
 
   @Post(":id/feedback")
   @HttpCode(201)
-  async submitFeedback(@Param("id") id: string, @Body() dto: SubmitFeedbackDto) {
+  async submitFeedback(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: SubmitFeedbackDto) {
     const data = await this.service.submitFeedback(id, dto);
     return { data };
   }
 
   @Get(":id/panelists")
-  async listPanelists(@Param("id") id: string) {
+  async listPanelists(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.listPanelists(id);
     return { data };
   }
 
   @Post(":id/panelists")
   @HttpCode(201)
-  async addPanelist(@Param("id") id: string, @Body() dto: AddPanelistDto) {
+  async addPanelist(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: AddPanelistDto) {
     const data = await this.service.addPanelist(id, dto);
     return { data };
   }
 
   @Post("panelists/:panelistId/scores")
   @HttpCode(200)
-  async submitPanelistScores(@Param("panelistId") panelistId: string, @Body() dto: SubmitPanelistScoreDto) {
+  async submitPanelistScores(@Param("panelistId", new StrictUuidPipe({ field: "panelistId" })) panelistId: string, @Body() dto: SubmitPanelistScoreDto) {
     const data = await this.service.submitPanelistScores(panelistId, dto);
     return { data };
   }

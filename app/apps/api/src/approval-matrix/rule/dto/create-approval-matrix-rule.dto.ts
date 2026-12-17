@@ -1,5 +1,5 @@
 import { Type } from "class-transformer";
-import { ArrayMinSize, IsArray, IsIn, IsNumber, IsOptional, IsUUID, Min, ValidateNested } from "class-validator";
+import { ArrayMinSize, IsArray, IsIn, IsNumber, IsOptional, IsUUID, Min, ValidateNested, Max } from "class-validator";
 import { CreateApprovalMatrixStepDto } from "./create-approval-matrix-step.dto";
 
 const WORKFLOW_TYPES = ["LeaveApproval", "ExpenseApproval"] as const;
@@ -23,11 +23,13 @@ export class CreateApprovalMatrixRuleDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   minAmount?: number;
 
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   maxAmount?: number;
 
   @IsArray()

@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/com
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { CreateVisitorDto } from "./dto/create-visitor.dto";
 import { VisitorService } from "./visitor.service";
+import { StrictUuidPipe, StrictStringPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Spec: docs/03-module-specifications/21-visitor-workplace-management.md */
 @Controller("workplace/visitors")
@@ -23,21 +24,21 @@ export class VisitorController {
 
   @Get()
   @Roles("org_admin", "hr_ops")
-  async listAll(@Query("status") status?: string) {
+  async listAll(@Query("status", new StrictStringPipe({ field: "status", optional: true, maxLength: 30 })) status?: string) {
     const data = await this.service.listAll(status);
     return { data };
   }
 
   @Post(":id/approve")
   @HttpCode(200)
-  async approve(@Param("id") id: string) {
+  async approve(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.approve(id);
     return { data };
   }
 
   @Post(":id/cancel")
   @HttpCode(200)
-  async cancel(@Param("id") id: string) {
+  async cancel(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.cancel(id);
     return { data };
   }
@@ -45,7 +46,7 @@ export class VisitorController {
   @Post(":id/check-in")
   @HttpCode(200)
   @Roles("org_admin", "hr_ops")
-  async checkIn(@Param("id") id: string, @Body("passCode") passCode?: string) {
+  async checkIn(@Param("id", new StrictUuidPipe()) id: string, @Body("passCode") passCode?: string) {
     const data = await this.service.checkIn(id, typeof passCode === "string" ? passCode : undefined);
     return { data };
   }
@@ -53,7 +54,7 @@ export class VisitorController {
   @Post(":id/check-out")
   @HttpCode(200)
   @Roles("org_admin", "hr_ops")
-  async checkOut(@Param("id") id: string) {
+  async checkOut(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.checkOut(id);
     return { data };
   }

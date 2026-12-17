@@ -3,6 +3,7 @@ import { Roles } from "../../auth/decorators/roles.decorator";
 import { CreateEncashmentRequestDto } from "./dto/create-encashment-request.dto";
 import { RejectEncashmentRequestDto } from "./dto/reject-encashment-request.dto";
 import { LeaveEncashmentService } from "./leave-encashment.service";
+import { StrictUuidPipe, StrictStringPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Leave Management (E08) leave encashment. */
 @Controller("leave/encashment")
@@ -24,7 +25,7 @@ export class LeaveEncashmentController {
 
   @Roles("org_admin", "hr_ops")
   @Get("all")
-  async listAll(@Query("status") status?: string) {
+  async listAll(@Query("status", new StrictStringPipe({ field: "status", optional: true, maxLength: 30 })) status?: string) {
     const data = await this.service.listAll(status);
     return { data };
   }
@@ -32,7 +33,7 @@ export class LeaveEncashmentController {
   @Roles("org_admin", "hr_ops")
   @Post(":id/approve")
   @HttpCode(200)
-  async approve(@Param("id") id: string) {
+  async approve(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.approve(id);
     return { data };
   }
@@ -40,7 +41,7 @@ export class LeaveEncashmentController {
   @Roles("org_admin", "hr_ops")
   @Post(":id/reject")
   @HttpCode(200)
-  async reject(@Param("id") id: string, @Body() dto: RejectEncashmentRequestDto) {
+  async reject(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: RejectEncashmentRequestDto) {
     const data = await this.service.reject(id, dto);
     return { data };
   }

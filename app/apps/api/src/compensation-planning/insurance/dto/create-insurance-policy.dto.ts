@@ -1,4 +1,4 @@
-import { IsDateString, IsIn, IsNumber, IsOptional, IsString, Length, Min } from "class-validator";
+import { IsDateString, IsIn, IsNumber, IsOptional, IsString, Length, Min, Max } from "class-validator";
 
 const POLICY_TYPES = ["GMC", "GPA", "GTL"] as const;
 
@@ -16,6 +16,7 @@ export class CreateInsurancePolicyDto {
 
   @IsNumber()
   @Min(0)
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   sumInsured!: number;
 
   @IsDateString()

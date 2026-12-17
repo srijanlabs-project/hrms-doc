@@ -4,6 +4,7 @@ import { AddCalendarDayDto } from "./dto/add-calendar-day.dto";
 import { AssignCalendarDto } from "./dto/assign-calendar.dto";
 import { CreateWorkCalendarDto } from "./dto/create-work-calendar.dto";
 import { WorkCalendarService } from "./work-calendar.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Spec: 08-submodule-specifications/01-organization-management/09-work-calendar.md */
 @Controller("org/work-calendars")
@@ -33,7 +34,7 @@ export class WorkCalendarController {
   @Roles("org_admin", "hr_ops")
   @Post(":id/publish")
   @HttpCode(200)
-  async publish(@Param("id") id: string) {
+  async publish(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.publish(id);
     return { data };
   }
@@ -41,7 +42,7 @@ export class WorkCalendarController {
   @Roles("org_admin", "hr_ops")
   @Post(":id/days")
   @HttpCode(201)
-  async addDay(@Param("id") id: string, @Body() dto: AddCalendarDayDto) {
+  async addDay(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: AddCalendarDayDto) {
     const data = await this.service.addDay(id, dto);
     return { data };
   }
@@ -49,7 +50,7 @@ export class WorkCalendarController {
   @Roles("org_admin", "hr_ops")
   @Post(":id/assign")
   @HttpCode(201)
-  async assign(@Param("id") id: string, @Body() dto: AssignCalendarDto) {
+  async assign(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: AssignCalendarDto) {
     const data = await this.service.assign(id, dto);
     return { data };
   }

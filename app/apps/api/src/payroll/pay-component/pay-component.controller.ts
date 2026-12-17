@@ -3,6 +3,7 @@ import { Roles } from "../../auth/decorators/roles.decorator";
 import { AssignPayComponentDto } from "./dto/assign-pay-component.dto";
 import { CreatePayComponentDto } from "./dto/create-pay-component.dto";
 import { PayComponentService } from "./pay-component.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Spec: 08-submodule-specifications/09-payroll/02-pay-components.md */
 @Controller("payroll/pay-components")
@@ -31,7 +32,7 @@ export class PayComponentController {
   }
 
   @Get("employee/:employeeId")
-  async listForEmployee(@Param("employeeId") employeeId: string) {
+  async listForEmployee(@Param("employeeId", new StrictUuidPipe({ field: "employeeId" })) employeeId: string) {
     const data = await this.service.listForEmployee(employeeId);
     return { data };
   }

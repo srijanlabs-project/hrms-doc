@@ -12,6 +12,7 @@ export class CreateCourseDto {
 
   @IsInt()
   @Min(1)
+  @Max(100_000) // bound: hours
   durationHours!: number;
 
   @IsOptional()
@@ -21,6 +22,7 @@ export class CreateCourseDto {
   @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(1200) // bound: months
   recurrenceMonths?: number;
 
   @IsOptional()

@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/common";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { AgencyPlacementService } from "./agency-placement.service";
 import { CreateAgencyPlacementDto } from "./dto/create-agency-placement.dto";
@@ -17,14 +18,14 @@ export class AgencyPlacementController {
   }
 
   @Get()
-  async listAll(@Query("vendorId") vendorId?: string) {
+  async listAll(@Query("vendorId", new StrictUuidPipe({ optional: true, field: "vendorId" })) vendorId?: string) {
     const data = await this.service.listAll(vendorId);
     return { data };
   }
 
   @Post(":id/end")
   @HttpCode(200)
-  async end(@Param("id") id: string) {
+  async end(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.end(id);
     return { data };
   }

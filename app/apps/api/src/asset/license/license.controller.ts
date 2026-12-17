@@ -3,6 +3,7 @@ import { Roles } from "../../auth/decorators/roles.decorator";
 import { AssignLicenseDto } from "./dto/assign-license.dto";
 import { CreateLicenseDto } from "./dto/create-license.dto";
 import { LicenseService } from "./license.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Wave 4·E18 gap closure ("software licenses"). */
 @Controller("assets/licenses")
@@ -42,7 +43,7 @@ export class LicenseController {
   @Roles("org_admin", "hr_ops")
   @Post("assignments/:id/revoke")
   @HttpCode(200)
-  async revoke(@Param("id") id: string) {
+  async revoke(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.revoke(id);
     return { data };
   }

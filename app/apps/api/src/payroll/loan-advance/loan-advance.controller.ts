@@ -4,6 +4,7 @@ import { ApproveLoanAdvanceRequestDto } from "./dto/approve-loan-advance-request
 import { CreateLoanAdvanceRequestDto } from "./dto/create-loan-advance-request.dto";
 import { RejectLoanAdvanceRequestDto } from "./dto/reject-loan-advance-request.dto";
 import { LoanAdvanceService } from "./loan-advance.service";
+import { StrictUuidPipe, StrictStringPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Payroll (E09) loans and advances. */
 @Controller("payroll/loans")
@@ -25,7 +26,7 @@ export class LoanAdvanceController {
 
   @Roles("org_admin", "hr_ops")
   @Get("all")
-  async listAll(@Query("status") status?: string) {
+  async listAll(@Query("status", new StrictStringPipe({ field: "status", optional: true, maxLength: 30 })) status?: string) {
     const data = await this.service.listAll(status);
     return { data };
   }
@@ -33,7 +34,7 @@ export class LoanAdvanceController {
   @Roles("org_admin", "hr_ops")
   @Post(":id/approve")
   @HttpCode(200)
-  async approve(@Param("id") id: string, @Body() dto: ApproveLoanAdvanceRequestDto) {
+  async approve(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: ApproveLoanAdvanceRequestDto) {
     const data = await this.service.approve(id, dto);
     return { data };
   }
@@ -41,7 +42,7 @@ export class LoanAdvanceController {
   @Roles("org_admin", "hr_ops")
   @Post(":id/reject")
   @HttpCode(200)
-  async reject(@Param("id") id: string, @Body() dto: RejectLoanAdvanceRequestDto) {
+  async reject(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: RejectLoanAdvanceRequestDto) {
     const data = await this.service.reject(id, dto);
     return { data };
   }

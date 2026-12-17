@@ -4,6 +4,13 @@ import { AuthenticationAppError, ValidationAppError } from "../errors/errors";
 import { SearchRepository } from "./search.repository";
 import type { SearchResultRow } from "./search.types";
 
+const HR_ROLES = ["org_admin", "hr_ops"];
+
+/**
+ * Open to any signed-in user (no @Roles), so results are limited to what a plain employee may see:
+ * employee directory fields (name, code, designation, department), departments and published
+ * announcements. Deleted employees never match; separated/archived/suspended/not-yet-active ones match for HR callers only.
+ */
 @Injectable()
 export class SearchService {
   constructor(
@@ -18,7 +25,7 @@ export class SearchService {
     }
 
     const [employees, departments, announcements] = await Promise.all([
-      this.repository.searchEmployees(tenantId, query),
+      this.repository.searchEmployees(tenantId, query, { includeNonActive: this.requestContext.roles.some((r) => HR_ROLES.includes(r)) }),
       this.repository.searchDepartments(tenantId, query),
       this.repository.searchAnnouncements(tenantId, query),
     ]);

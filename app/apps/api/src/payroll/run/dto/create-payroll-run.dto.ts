@@ -5,6 +5,7 @@ const RUN_TYPES = ["Regular", "OffCycle"] as const;
 export class CreatePayrollRunDto {
   @IsInt()
   @Min(2000)
+  @Max(2200) // bound: calendar year
   periodYear!: number;
 
   @IsInt()

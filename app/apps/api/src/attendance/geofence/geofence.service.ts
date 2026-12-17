@@ -58,7 +58,8 @@ export class GeofenceService {
   }
 
   async removeExemption(employeeId: string) {
-    await this.repository.removeExemption(this.tenantId(), employeeId);
+    const removed = await this.repository.removeExemption(this.tenantId(), employeeId);
+    if (removed === 0) throw new NotFoundAppError("OBJ-GEOFENCE-EXEMPTION", "That employee has no geofence exemption.");
     return { removed: true };
   }
 

@@ -1,4 +1,4 @@
-import { IsNumber, IsPositive, IsString, IsUUID, Length } from "class-validator";
+import { IsNumber, IsPositive, IsString, IsUUID, Length, Max } from "class-validator";
 
 export class ProposePayoutItemDto {
   @IsUUID()
@@ -6,6 +6,7 @@ export class ProposePayoutItemDto {
 
   @IsNumber()
   @IsPositive()
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   proposedAmount!: number;
 
   @IsString()

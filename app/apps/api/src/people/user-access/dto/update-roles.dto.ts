@@ -1,10 +1,13 @@
-import { ArrayNotEmpty, ArrayUnique, IsArray, IsIn } from "class-validator";
-import { ASSIGNABLE_ROLES, type AssignableRole } from "./provision-login.dto";
+import { ArrayMaxSize, ArrayNotEmpty, ArrayUnique, IsArray, IsString, Length, Matches } from "class-validator";
+import { ROLE_CODE_PATTERN } from "./provision-login.dto";
 
 export class UpdateRolesDto {
   @IsArray()
   @ArrayNotEmpty()
   @ArrayUnique()
-  @IsIn(ASSIGNABLE_ROLES, { each: true })
-  roles!: AssignableRole[];
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @Length(1, 60, { each: true })
+  @Matches(ROLE_CODE_PATTERN, { each: true, message: "each role must be a role code (letters, digits, dot, dash, underscore)" })
+  roles!: string[];
 }

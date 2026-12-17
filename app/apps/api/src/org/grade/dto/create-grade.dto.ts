@@ -1,4 +1,4 @@
-import { IsOptional, IsPositive, IsString, Length, Matches } from "class-validator";
+import { IsOptional, IsPositive, IsString, Length, Matches, Max } from "class-validator";
 
 export class CreateGradeDto {
   @IsString()
@@ -18,9 +18,11 @@ export class CreateGradeDto {
 
   @IsOptional()
   @IsPositive()
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   minCompensation?: number;
 
   @IsOptional()
   @IsPositive()
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   maxCompensation?: number;
 }

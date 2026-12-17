@@ -3,6 +3,7 @@ import { IsDateString, IsInt, IsOptional, IsString, Length, Max, Min } from "cla
 export class CreateGoalDto {
   @IsInt()
   @Min(2000)
+  @Max(2200) // bound: calendar year
   periodYear!: number;
 
   @IsString()

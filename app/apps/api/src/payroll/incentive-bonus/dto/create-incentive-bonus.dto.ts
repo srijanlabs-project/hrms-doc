@@ -1,4 +1,4 @@
-import { IsIn, IsNumber, IsPositive, IsString, IsUUID, Length } from "class-validator";
+import { IsIn, IsNumber, IsPositive, IsString, IsUUID, Length, Max } from "class-validator";
 
 const PAY_TYPES = ["Bonus", "Incentive", "VariablePay"] as const;
 
@@ -11,6 +11,7 @@ export class CreateIncentiveBonusDto {
 
   @IsNumber()
   @IsPositive()
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   amount!: number;
 
   @IsString()

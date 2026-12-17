@@ -1,4 +1,4 @@
-import { IsIn, IsNumber, IsOptional, IsString, Length, Min } from "class-validator";
+import { IsIn, IsNumber, IsOptional, IsString, Length, Min, Max } from "class-validator";
 
 const CATEGORIES = ["Insurance", "Retirement", "Wellness", "FlexAllowance"] as const;
 
@@ -17,15 +17,18 @@ export class CreateBenefitPlanDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   employerCost?: number;
 
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   employeeCost?: number;
 
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   maxAnnualAllocation?: number;
 }

@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Put } from "@nestjs/common";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { ConsentService } from "./consent.service";
 import { SetConsentDto } from "./dto/set-consent.dto";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 /** W0·E29 Security and Governance — consent management. */
 @Controller("consent")
@@ -19,7 +20,7 @@ export class ConsentController {
   }
 
   @Get("employees/:employeeId")
-  async listForEmployee(@Param("employeeId") employeeId: string) {
+  async listForEmployee(@Param("employeeId", new StrictUuidPipe({ field: "employeeId" })) employeeId: string) {
     return { data: await this.service.listForEmployee(employeeId) };
   }
 

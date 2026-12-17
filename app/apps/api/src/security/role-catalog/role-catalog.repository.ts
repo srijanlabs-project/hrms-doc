@@ -55,6 +55,11 @@ export class RoleCatalogRepository {
     });
   }
 
+  /** Non-deleted login users who currently hold this role code (User.roles is the source of truth for assignments). */
+  countUsersWithRole(tenantId: string, code: string): Promise<number> {
+    return this.prisma.withTenant(tenantId, (tx) => tx.user.count({ where: { tenantId, deletedAt: null, roles: { has: code } } }));
+  }
+
   async deleteRole(tenantId: string, id: string): Promise<void> {
     await this.prisma.withTenant(tenantId, (tx) => tx.roleDefinition.deleteMany({ where: { id, tenantId } }));
   }

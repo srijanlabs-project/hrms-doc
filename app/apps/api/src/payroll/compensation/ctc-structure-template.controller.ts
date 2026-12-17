@@ -3,6 +3,7 @@ import { Roles } from "../../auth/decorators/roles.decorator";
 import { ApplyCtcStructureTemplateDto } from "./dto/apply-ctc-structure-template.dto";
 import { CreateCtcStructureTemplateDto } from "./dto/create-ctc-structure-template.dto";
 import { CtcStructureTemplateService } from "./ctc-structure-template.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Per-Grade reusable CTC structures, applied via setCtcStructure. */
 @Controller("payroll/ctc-templates")
@@ -23,7 +24,7 @@ export class CtcStructureTemplateController {
   }
 
   @Get("grade/:gradeId")
-  async findByGrade(@Param("gradeId") gradeId: string) {
+  async findByGrade(@Param("gradeId", new StrictUuidPipe({ field: "gradeId" })) gradeId: string) {
     const data = await this.service.findByGrade(gradeId);
     return { data };
   }

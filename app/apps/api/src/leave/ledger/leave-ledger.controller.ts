@@ -4,6 +4,7 @@ import { CreateAdjustmentDto } from "./dto/create-adjustment.dto";
 import { RunAccrualDto } from "./dto/run-accrual.dto";
 import { RunCarryForwardDto } from "./dto/run-carry-forward.dto";
 import { LeaveLedgerService } from "./leave-ledger.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Spec: 08-submodule-specifications/08-leave-management/02-leave-accrual.md */
 @Controller("leave/ledger")
@@ -35,7 +36,7 @@ export class LeaveLedgerController {
   }
 
   @Get(":employeeId")
-  async getLedger(@Param("employeeId") employeeId: string) {
+  async getLedger(@Param("employeeId", new StrictUuidPipe({ field: "employeeId" })) employeeId: string) {
     const data = await this.service.getLedger(employeeId);
     return { data };
   }

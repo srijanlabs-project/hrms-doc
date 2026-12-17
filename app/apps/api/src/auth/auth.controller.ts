@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Req, Res } from "@nestjs/common";
+import { StrictUuidPipe } from "../common/pipes/strict-pipes";
 import type { Request, Response } from "express";
 import { AuthService } from "./auth.service";
 import { SESSION_COOKIE_NAME, SESSION_TTL_MS } from "./constants";
@@ -36,8 +37,8 @@ export class AuthController {
   @Public()
   @Post("mfa/challenge")
   @HttpCode(200)
-  async mfaChallenge(@Body() dto: MfaChallengeDto, @Res({ passthrough: true }) res: Response) {
-    const result = await this.service.completeMfaChallenge(dto.pendingToken, dto.code);
+  async mfaChallenge(@Body() dto: MfaChallengeDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const result = await this.service.completeMfaChallenge(dto.pendingToken, dto.code, req.ip);
     return this.respondWithSession(res, result);
   }
 
@@ -52,7 +53,7 @@ export class AuthController {
   @Roles("org_admin", "hr_ops")
   @Post("proxy-login/:userId")
   @HttpCode(200)
-  async proxyLogin(@Param("userId") userId: string, @Res({ passthrough: true }) res: Response) {
+  async proxyLogin(@Param("userId", new StrictUuidPipe({ field: "userId" })) userId: string, @Res({ passthrough: true }) res: Response) {
     const result = await this.service.proxyLogin(userId);
     this.setSessionCookie(res, result);
     return { data: { user: result.user, expiresAt: result.expiresAt } };
@@ -61,7 +62,7 @@ export class AuthController {
   @Roles("org_admin", "hr_ops")
   @Post("proxy-login/employee/:employeeId")
   @HttpCode(200)
-  async proxyLoginByEmployee(@Param("employeeId") employeeId: string, @Res({ passthrough: true }) res: Response) {
+  async proxyLoginByEmployee(@Param("employeeId", new StrictUuidPipe({ field: "employeeId" })) employeeId: string, @Res({ passthrough: true }) res: Response) {
     const result = await this.service.proxyLoginByEmployee(employeeId);
     this.setSessionCookie(res, result);
     return { data: { user: result.user, expiresAt: result.expiresAt } };
@@ -91,7 +92,7 @@ export class AuthController {
 
   @Post("sessions/:id/revoke")
   @HttpCode(200)
-  async revokeSession(@Param("id") id: string) {
+  async revokeSession(@Param("id", new StrictUuidPipe()) id: string) {
     await this.service.revokeSessionById(id);
     return { data: { revoked: true } };
   }

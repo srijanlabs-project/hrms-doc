@@ -1,4 +1,4 @@
-import { assertWithinLimit, clearAllLimits, consume, RateLimitedError, reset } from "./attempt-limiter";
+import { assertWithinLimit, clearAllLimits, consume, RateLimitedError, refund, reset, tryConsume } from "./attempt-limiter";
 
 describe("attempt-limiter", () => {
   beforeEach(() => clearAllLimits());
@@ -28,5 +28,27 @@ describe("attempt-limiter", () => {
     consume("z", 1, 30);
     await new Promise((r) => setTimeout(r, 50));
     expect(consume("z", 1, 30)).toBe(true);
+  });
+});
+
+describe("tryConsume / refund", () => {
+  beforeEach(() => clearAllLimits());
+
+  it("refuses at the cap without recording the blocked call", () => {
+    for (let i = 0; i < 2; i++) expect(tryConsume("t", 2, 1000)).toBe(true);
+    for (let i = 0; i < 5; i++) expect(tryConsume("t", 2, 1000)).toBe(false);
+    refund("t");
+    expect(tryConsume("t", 2, 1000)).toBe(true);
+    expect(tryConsume("t", 2, 1000)).toBe(false);
+  });
+
+  it("refund uncounts a successful attempt", () => {
+    expect(tryConsume("r", 1, 1000)).toBe(true);
+    refund("r");
+    expect(tryConsume("r", 1, 1000)).toBe(true);
+  });
+
+  it("refund on an unknown key is a no-op", () => {
+    expect(() => refund("nope")).not.toThrow();
   });
 });

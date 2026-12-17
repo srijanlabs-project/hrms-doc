@@ -4,7 +4,7 @@ const MODES = ["Flight", "Train", "Bus", "Car", "Hotel", "Other"] as const;
 const TRAVEL_CLASSES = ["Economy", "PremiumEconomy", "Business", "First"] as const;
 
 export class CreateItinerarySegmentDto {
-  @IsInt() @Min(1) sequence!: number;
+  @IsInt() @Min(1) @Max(100_000) sequence!: number;
   @IsIn(MODES) mode!: (typeof MODES)[number];
   @IsString() @Length(1, 120) fromLocation!: string;
   @IsString() @Length(1, 120) toLocation!: string;

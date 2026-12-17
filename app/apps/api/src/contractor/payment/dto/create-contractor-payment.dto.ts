@@ -1,4 +1,4 @@
-import { IsDateString, IsIn, IsPositive, IsUUID } from "class-validator";
+import { IsDateString, IsIn, IsPositive, IsUUID, Max } from "class-validator";
 
 const TDS_SECTIONS = ["194J", "194C"] as const;
 
@@ -7,6 +7,7 @@ export class CreateContractorPaymentDto {
   externalWorkerId!: string;
 
   @IsPositive()
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   invoiceAmount!: number;
 
   @IsIn(TDS_SECTIONS)

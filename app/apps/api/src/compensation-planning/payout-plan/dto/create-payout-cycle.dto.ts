@@ -1,10 +1,11 @@
-import { IsIn, IsInt, IsString, Length, Min } from "class-validator";
+import { IsIn, IsInt, IsString, Length, Min, Max } from "class-validator";
 
 const PAYOUT_TYPES = ["Bonus", "Incentive"] as const;
 
 export class CreatePayoutCycleDto {
   @IsInt()
   @Min(2000)
+  @Max(2200) // bound: calendar year
   periodYear!: number;
 
   @IsString()

@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { CourseService } from "./course.service";
 import { CreateCourseDto } from "./dto/create-course.dto";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 const ADMIN_ROLES = ["org_admin", "hr_ops"];
 
@@ -34,7 +35,7 @@ export class CourseController {
   @Roles(...ADMIN_ROLES)
   @Post(":id/publish")
   @HttpCode(200)
-  async publish(@Param("id") id: string) {
+  async publish(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.publish(id);
     return { data };
   }
@@ -42,7 +43,7 @@ export class CourseController {
   @Roles(...ADMIN_ROLES)
   @Post(":id/archive")
   @HttpCode(200)
-  async archive(@Param("id") id: string) {
+  async archive(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.archive(id);
     return { data };
   }

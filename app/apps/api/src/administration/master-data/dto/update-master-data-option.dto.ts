@@ -1,4 +1,4 @@
-import { IsInt, IsOptional, IsString, Length, Min } from "class-validator";
+import { IsInt, IsOptional, IsString, Length, Min, Max } from "class-validator";
 
 /** `value` is deliberately not editable: it is the stable stored code; change the label instead. */
 export class UpdateMasterDataOptionDto {
@@ -10,5 +10,6 @@ export class UpdateMasterDataOptionDto {
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Max(100_000) // bound: ordering index
   sortOrder?: number;
 }

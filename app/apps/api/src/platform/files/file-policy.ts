@@ -81,11 +81,35 @@ function looksLikeText(buf: Buffer): boolean {
 export type UploadCheck = { ok: true; mimeType: string } | { ok: false; message: string };
 
 /**
+ * PDF names that run code or open files/URLs when the document is opened. Legitimate user uploads (scans, certificates,
+ * letters) never need them. Matched case-sensitively (PDF names are case-sensitive) after `#xx` name-escapes are decoded,
+ * so `/J#61vaScript` cannot hide one. `/JS` must end the name (followed by whitespace, `(`, `<`, `/`, `[`).
+ * The app's own generated PDFs (payslips, letters, Form 16) are written by the server and never pass through uploads.
+ */
+const PDF_ACTIVE_CONTENT = /\/(?:JavaScript|Launch|EmbeddedFile|OpenAction)(?![A-Za-z0-9])|\/JS(?=[\s(<\/[])/;
+
+/** True when the PDF bytes contain an active-content name (see PDF_ACTIVE_CONTENT). Pure. */
+export function pdfHasActiveContent(buf: Buffer): boolean {
+  const text = buf.toString("latin1");
+  if (PDF_ACTIVE_CONTENT.test(text)) return true;
+  if (!text.includes("#")) return false;
+  return PDF_ACTIVE_CONTENT.test(text.replace(/#([0-9A-Fa-f]{2})/g, (_m, hex: string) => String.fromCharCode(parseInt(hex, 16))));
+}
+
+/**
  * Validates a client-supplied upload and returns the canonical MIME type to store.
  * A missing / application/octet-stream claim is accepted only when the bytes identify
  * an allowed image or PDF (some mobile pickers send no type).
  */
 export function checkUpload(claimedType: string | undefined, buffer: Buffer): UploadCheck {
+  const result = checkUploadType(claimedType, buffer);
+  if (result.ok && result.mimeType === "application/pdf" && pdfHasActiveContent(buffer)) {
+    return { ok: false, message: "This PDF contains scripts or embedded actions and cannot be uploaded. Re-save it as a plain PDF (for example by printing to PDF) and try again." };
+  }
+  return result;
+}
+
+function checkUploadType(claimedType: string | undefined, buffer: Buffer): UploadCheck {
   const claimed = normalizeMimeType(claimedType);
   const sniffed = sniffMimeType(buffer);
 

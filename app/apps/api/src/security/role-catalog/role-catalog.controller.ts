@@ -4,7 +4,9 @@ import { CreatePermissionDefinitionDto } from "./dto/create-permission-definitio
 import { CreateRoleDefinitionDto } from "./dto/create-role-definition.dto";
 import { UpdatePermissionDefinitionDto } from "./dto/update-permission-definition.dto";
 import { UpdateRoleDefinitionDto } from "./dto/update-role-definition.dto";
+import { SUGGESTED_PERMISSIONS } from "./permission-catalog";
 import { RoleCatalogService } from "./role-catalog.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Reads are open to hr_ops; every write is org_admin-only, since linking/deleting permissions here decides who passes @RequiresPermission() (payroll/leave approval) and deleting one switches that check off. Reference catalog, not an enforcement layer — see role-catalog.service.ts. */
 @Roles("org_admin", "hr_ops")
@@ -19,6 +21,12 @@ export class RoleCatalogController {
     return { data: await this.service.createPermission(dto) };
   }
 
+  /** Documented list of the permission codes routes enforce with @RequiresPermission (see permission-catalog.ts) — offered as suggestions by the web Permissions page. */
+  @Get("permission-suggestions")
+  permissionSuggestions() {
+    return { data: SUGGESTED_PERMISSIONS };
+  }
+
   @Get("permissions")
   async listPermissions() {
     return { data: await this.service.listPermissions() };
@@ -26,14 +34,14 @@ export class RoleCatalogController {
 
   @Roles("org_admin")
   @Patch("permissions/:permissionId")
-  async updatePermission(@Param("permissionId") permissionId: string, @Body() dto: UpdatePermissionDefinitionDto) {
+  async updatePermission(@Param("permissionId", new StrictUuidPipe({ field: "permissionId" })) permissionId: string, @Body() dto: UpdatePermissionDefinitionDto) {
     return { data: await this.service.updatePermission(permissionId, dto) };
   }
 
   @Roles("org_admin")
   @Delete("permissions/:permissionId")
   @HttpCode(200)
-  async deletePermission(@Param("permissionId") permissionId: string) {
+  async deletePermission(@Param("permissionId", new StrictUuidPipe({ field: "permissionId" })) permissionId: string) {
     return { data: await this.service.deletePermission(permissionId) };
   }
 
@@ -51,28 +59,28 @@ export class RoleCatalogController {
 
   @Roles("org_admin")
   @Patch("roles/:roleId")
-  async updateRole(@Param("roleId") roleId: string, @Body() dto: UpdateRoleDefinitionDto) {
+  async updateRole(@Param("roleId", new StrictUuidPipe({ field: "roleId" })) roleId: string, @Body() dto: UpdateRoleDefinitionDto) {
     return { data: await this.service.updateRole(roleId, dto) };
   }
 
   @Roles("org_admin")
   @Delete("roles/:roleId")
   @HttpCode(200)
-  async deleteRole(@Param("roleId") roleId: string) {
+  async deleteRole(@Param("roleId", new StrictUuidPipe({ field: "roleId" })) roleId: string) {
     return { data: await this.service.deleteRole(roleId) };
   }
 
   @Roles("org_admin")
   @Post("roles/:roleId/permissions/:permissionId")
   @HttpCode(200)
-  async linkPermission(@Param("roleId") roleId: string, @Param("permissionId") permissionId: string) {
+  async linkPermission(@Param("roleId", new StrictUuidPipe({ field: "roleId" })) roleId: string, @Param("permissionId", new StrictUuidPipe({ field: "permissionId" })) permissionId: string) {
     return { data: await this.service.linkPermission(roleId, permissionId) };
   }
 
   @Roles("org_admin")
   @Delete("roles/:roleId/permissions/:permissionId")
   @HttpCode(200)
-  async unlinkPermission(@Param("roleId") roleId: string, @Param("permissionId") permissionId: string) {
+  async unlinkPermission(@Param("roleId", new StrictUuidPipe({ field: "roleId" })) roleId: string, @Param("permissionId", new StrictUuidPipe({ field: "permissionId" })) permissionId: string) {
     return { data: await this.service.unlinkPermission(roleId, permissionId) };
   }
 }

@@ -1,12 +1,29 @@
 import { Injectable } from "@nestjs/common";
 import { AuditService } from "../../platform/audit/audit.service";
 import { RequestContextService } from "../../platform/context/request-context.service";
-import { NotFoundAppError } from "../../platform/errors/errors";
-import type { AssignableRole } from "./dto/provision-login.dto";
+import { NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
+import { isAdminTierPermission } from "../../security/role-catalog/permission-catalog";
+import { BUILT_IN_ROLES } from "./dto/provision-login.dto";
 import { assertCanChangeRoles, assertCanGrantRolesAtProvisioning, assertNotLastOrgAdmin, removesOrgAdmin } from "./role-policy";
 import { UserAccessRepository, type EmployeeAccessRow } from "./user-access.repository";
 
-const DEFAULT_ROLES: AssignableRole[] = ["employee"];
+const DEFAULT_ROLES: string[] = ["employee"];
+
+export interface AssignableRoleOption {
+  code: string;
+  name: string;
+  builtIn: boolean;
+  /** Admin tier: only an org_admin may assign it (org_admin/hr_ops, or a custom role linked to admin-tier permissions). */
+  adminTier: boolean;
+  description?: string | null;
+}
+
+const BUILT_IN_OPTIONS: Record<string, { name: string; description: string }> = {
+  employee: { name: "Employee", description: "Self-service access for every employee." },
+  manager: { name: "Manager", description: "Approves requests for their reporting line." },
+  hr_ops: { name: "HR", description: "HR operations: people, payroll, recruitment administration." },
+  org_admin: { name: "Company Org Admin", description: "Full company administration." },
+};
 
 /** Why one employee couldn't be given a login — surfaced per row so a 50-person bulk run explains its skips instead of just reporting a count. */
 export type ProvisionSkipReason = "AlreadyHasLogin" | "NoPersonalEmail" | "EmailAlreadyUsed" | "NotActive";
@@ -53,9 +70,53 @@ export class UserAccessService {
     return this.repository.findEmployeeAccess(this.tenantId);
   }
 
+  /** Built-in roles plus the custom roles defined in the role catalog, each flagged admin tier or not. */
+  async listAssignableRoles(): Promise<AssignableRoleOption[]> {
+    const defs = await this.repository.findAllRoleDefinitions(this.tenantId);
+    const options: AssignableRoleOption[] = BUILT_IN_ROLES.map((code) => ({
+      code,
+      name: BUILT_IN_OPTIONS[code]!.name,
+      description: BUILT_IN_OPTIONS[code]!.description,
+      builtIn: true,
+      adminTier: code === "org_admin" || code === "hr_ops",
+    }));
+    for (const def of defs) {
+      if ((BUILT_IN_ROLES as readonly string[]).includes(def.code)) continue;
+      if (this.isBuiltInLookalike(def.code)) continue;
+      options.push({ code: def.code, name: def.name, description: def.description, builtIn: false, adminTier: def.permissions.some(isAdminTierPermission) });
+    }
+    return options;
+  }
+
+  private isBuiltInLookalike(code: string): boolean {
+    return (BUILT_IN_ROLES as readonly string[]).includes(code.toLowerCase()) && !(BUILT_IN_ROLES as readonly string[]).includes(code);
+  }
+
+  /**
+   * Validates every requested/held role code and returns which custom codes are admin tier.
+   * A role must be a built-in or defined in the tenant's role catalog; roles the target already
+   * holds (`heldRoles`) are only classified, never rejected (a catalog role may have been deleted since).
+   */
+  private async resolveRoles(requested: readonly string[], heldRoles: readonly string[] = []): Promise<{ privilegedCustomRoles: string[] }> {
+    const builtIns = BUILT_IN_ROLES as readonly string[];
+    const customRequested = requested.filter((r) => !builtIns.includes(r));
+    const lookup = [...new Set([...customRequested, ...heldRoles.filter((r) => !builtIns.includes(r))])];
+    if (lookup.length === 0) return { privilegedCustomRoles: [] };
+    const defs = await this.repository.findRoleDefinitions(this.tenantId, lookup);
+    const known = new Set(defs.map((d) => d.code));
+    const unknown = customRequested.filter((r) => !known.has(r) || this.isBuiltInLookalike(r));
+    if (unknown.length > 0) {
+      throw new ValidationAppError([
+        { field: "roles", code: "UNKNOWN_ROLE", message: `Unknown role(s): ${unknown.join(", ")}. Use a built-in role or one defined in Roles & Permissions.` },
+      ]);
+    }
+    return { privilegedCustomRoles: defs.filter((d) => d.permissions.some(isAdminTierPermission)).map((d) => d.code) };
+  }
+
   /** Single-employee provisioning — the correction path (fix a typo'd email, then retry one person rather than the whole roster). */
-  async provisionOne(employeeId: string, roles?: AssignableRole[]): Promise<ProvisionResult> {
-    assertCanGrantRolesAtProvisioning(this.requestContext.roles, roles ?? DEFAULT_ROLES);
+  async provisionOne(employeeId: string, roles?: string[]): Promise<ProvisionResult> {
+    const { privilegedCustomRoles } = await this.resolveRoles(roles ?? DEFAULT_ROLES);
+    assertCanGrantRolesAtProvisioning(this.requestContext.roles, roles ?? DEFAULT_ROLES, privilegedCustomRoles);
     const rows = await this.repository.findEmployeeAccess(this.tenantId);
     const row = rows.find((r) => r.employeeId === employeeId);
     if (!row) {
@@ -65,8 +126,9 @@ export class UserAccessService {
   }
 
   /** Bulk path: every employee that has no login yet. Idempotent — employees who already have one are reported as skipped, not re-created or errored. */
-  async provisionMissing(roles?: AssignableRole[]): Promise<{ created: number; skipped: number; results: ProvisionResult[] }> {
-    assertCanGrantRolesAtProvisioning(this.requestContext.roles, roles ?? DEFAULT_ROLES);
+  async provisionMissing(roles?: string[]): Promise<{ created: number; skipped: number; results: ProvisionResult[] }> {
+    const { privilegedCustomRoles } = await this.resolveRoles(roles ?? DEFAULT_ROLES);
+    assertCanGrantRolesAtProvisioning(this.requestContext.roles, roles ?? DEFAULT_ROLES, privilegedCustomRoles);
     const rows = await this.repository.findEmployeeAccess(this.tenantId);
     const results: ProvisionResult[] = [];
     for (const row of rows) {
@@ -77,12 +139,14 @@ export class UserAccessService {
     return { created, skipped: results.length - created, results };
   }
 
-  async updateRoles(userId: string, roles: AssignableRole[]) {
+  async updateRoles(userId: string, roles: string[]) {
     const target = await this.repository.findUserForRoleChange(this.tenantId, userId);
     if (!target) {
       throw new NotFoundAppError("OBJ-USER", "User not found.");
     }
+    const { privilegedCustomRoles } = await this.resolveRoles(roles, target.roles);
     assertCanChangeRoles({
+      privilegedCustomRoles,
       actorUserId: this.requestContext.userId ?? "",
       actorRoles: this.requestContext.roles,
       targetUserId: userId,
@@ -100,7 +164,7 @@ export class UserAccessService {
     return { id: userId, roles };
   }
 
-  private async provisionRow(row: EmployeeAccessRow, roles: AssignableRole[]): Promise<ProvisionResult> {
+  private async provisionRow(row: EmployeeAccessRow, roles: string[]): Promise<ProvisionResult> {
     const base = { employeeId: row.employeeId, employeeCode: row.employeeCode, legalName: row.legalName };
 
     if (row.user) return { ...base, created: false, skipReason: "AlreadyHasLogin" };

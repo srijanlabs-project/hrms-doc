@@ -5,6 +5,7 @@ import { AuthRepository } from "../auth.repository";
 import { ConfirmMfaEnrollmentDto } from "./dto/confirm-mfa-enrollment.dto";
 import { RevokeMfaFactorDto } from "./dto/revoke-mfa-factor.dto";
 import { MfaService } from "./mfa.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 /** MFA self-service (enrollment/verification/revocation) — HTTP only, no business logic. */
 @Controller("auth/mfa")
@@ -42,7 +43,7 @@ export class MfaController {
 
   @Delete("factors/:id")
   @HttpCode(200)
-  async revoke(@Param("id") id: string, @Body() dto: RevokeMfaFactorDto) {
+  async revoke(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: RevokeMfaFactorDto) {
     const data = await this.service.revoke(id, dto.code);
     return { data };
   }

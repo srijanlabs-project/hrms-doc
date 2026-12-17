@@ -1,4 +1,4 @@
-import { IsArray, IsInt, IsUUID, Min, ValidateNested } from "class-validator";
+import { IsArray, IsInt, IsUUID, Min, ValidateNested, Max } from "class-validator";
 import { Type } from "class-transformer";
 
 export class QuizAnswer {
@@ -7,6 +7,7 @@ export class QuizAnswer {
 
   @IsInt()
   @Min(0)
+  @Max(100) // bound: option index
   selectedOptionIndex!: number;
 }
 

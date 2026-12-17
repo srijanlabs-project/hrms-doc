@@ -1,4 +1,4 @@
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Length } from "class-validator";
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Length, Max } from "class-validator";
 
 const CALCULATION_BASES = ["FlatAmount", "PercentOfBasic", "PercentOfCTC"] as const;
 
@@ -16,6 +16,7 @@ export class CreateCtcComponentDefinitionDto {
 
   @IsOptional()
   @IsInt()
+  @Max(100_000) // bound: ordering index
   sequence?: number;
 
   @IsOptional()

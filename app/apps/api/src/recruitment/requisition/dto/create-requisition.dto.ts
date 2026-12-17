@@ -19,16 +19,19 @@ export class CreateRequisitionDto {
 
   @IsInt()
   @Min(1)
+  @Max(100_000) // bound: headcount
   headcount!: number;
 
   @IsOptional()
   @IsNumber()
   @IsPositive()
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   compensationMin?: number;
 
   @IsOptional()
   @IsNumber()
   @IsPositive()
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   compensationMax?: number;
 
   @IsOptional()
@@ -44,6 +47,7 @@ export class CreateRequisitionDto {
   @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(10_080) // bound: minutes in a week
   assessmentTimeLimitMinutes?: number;
 
   /** "Score-based auto-filter and stage-gating" — percent 0-100. Null (default) = no gating. */

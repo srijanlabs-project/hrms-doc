@@ -16,12 +16,13 @@ const includeDepartment = {
 export class EmployeeRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll(tenantId: string): Promise<EmployeeWithDepartment[]> {
+  findAll(tenantId: string, page?: { limit: number; offset: number }): Promise<EmployeeWithDepartment[]> {
     return this.prisma.withTenant(tenantId, (tx) =>
       tx.employee.findMany({
         where: { tenantId, deletedAt: null },
         include: includeDepartment,
-        orderBy: { createdAt: "asc" },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        ...(page ? { take: page.limit, skip: page.offset } : {}),
       }),
     );
   }

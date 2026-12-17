@@ -10,6 +10,7 @@ import { EMPLOYEE_IMPORT_COLUMNS } from "./dto/employee-import.columns";
 import { SeparateEmployeeDto } from "./dto/separate-employee.dto";
 import { UpdateOrgAssignmentDto } from "./dto/update-org-assignment.dto";
 import { EmployeeService } from "./employee.service";
+import { StrictUuidPipe, StrictStringPipe } from "../../common/pipes/strict-pipes";
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
@@ -28,7 +29,7 @@ export class EmployeeController {
   }
 
   @Get(":id")
-  async get(@Param("id") id: string) {
+  async get(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.get(id);
     return { data };
   }
@@ -64,7 +65,7 @@ export class EmployeeController {
   @Post("bulk/upload")
   @HttpCode(200)
   @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 20, parts: 25 } }))
-  async uploadBulk(@Query("dryRun") dryRun: string | undefined, @UploadedFile() file: Express.Multer.File | undefined) {
+  async uploadBulk(@Query("dryRun", new StrictStringPipe({ field: "dryRun", optional: true, maxLength: 10 })) dryRun: string | undefined, @UploadedFile() file: Express.Multer.File | undefined) {
     if (!file) {
       throw new ValidationAppError([{ field: "file", code: "REQUIRED", message: "A .xlsx file is required." }]);
     }
@@ -76,7 +77,7 @@ export class EmployeeController {
   @Roles("org_admin", "hr_ops")
   @Post(":id/org-assignment")
   @HttpCode(200)
-  async updateOrgAssignment(@Param("id") id: string, @Body() dto: UpdateOrgAssignmentDto) {
+  async updateOrgAssignment(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: UpdateOrgAssignmentDto) {
     const data = await this.service.updateOrgAssignment(id, dto);
     return { data };
   }
@@ -84,7 +85,7 @@ export class EmployeeController {
   @Roles("org_admin", "hr_ops")
   @Post(":id/separate")
   @HttpCode(200)
-  async separate(@Param("id") id: string, @Body() dto: SeparateEmployeeDto) {
+  async separate(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: SeparateEmployeeDto) {
     const data = await this.service.separate(id, dto);
     return { data };
   }

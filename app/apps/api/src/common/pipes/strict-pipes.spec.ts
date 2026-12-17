@@ -39,3 +39,24 @@ describe("StrictIsoDatePipe", () => {
     expect(() => pipe.transform(["2026-12-16"])).toThrow();
   });
 });
+
+describe("StrictIntPipe / StrictFinancialYearPipe", () => {
+  const { StrictIntPipe, StrictFinancialYearPipe } = jest.requireActual("./strict-pipes");
+  it("accepts in-range integers only", () => {
+    const pipe = new StrictIntPipe({ min: 2000, max: 2100 });
+    expect(pipe.transform("2026")).toBe(2026);
+    expect(() => pipe.transform("abc")).toThrow();
+    expect(() => pipe.transform("20.5")).toThrow();
+    expect(() => pipe.transform("1999")).toThrow();
+    expect(() => pipe.transform(["2026"])).toThrow();
+    expect(() => pipe.transform(undefined)).toThrow();
+  });
+  it("accepts consecutive-year financial years only", () => {
+    const pipe = new StrictFinancialYearPipe();
+    expect(pipe.transform("2026-27")).toBe("2026-27");
+    expect(pipe.transform("2099-00")).toBe("2099-00");
+    expect(() => pipe.transform("2026-28")).toThrow();
+    expect(() => pipe.transform("2026")).toThrow();
+    expect(() => pipe.transform(undefined)).toThrow();
+  });
+});

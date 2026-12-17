@@ -1,4 +1,4 @@
-import { IsDateString, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Min } from "class-validator";
+import { IsDateString, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Min, Max } from "class-validator";
 
 const LICENSE_TYPES = ["ShopsAndEstablishment", "Factory", "CountrySpecific"];
 
@@ -27,5 +27,6 @@ export class CreateStatutoryLicenseDto {
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Max(3650) // bound: days
   renewalReminderDays?: number;
 }

@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } fr
 import { CreateRegularizationDto, DecideRegularizationDto } from "./regularization.dto";
 import { RegularizationService } from "./regularization.service";
 
+import { StrictStringPipe } from "../../common/pipes/strict-pipes";
 /** HTTP only — no business logic. Authorization (assigned approver / HR, never self) is enforced in the service. */
 @Controller("attendance/regularizations")
 export class RegularizationController {
@@ -19,7 +20,7 @@ export class RegularizationController {
   }
 
   @Get("team")
-  async team(@Query("status") status?: string) {
+  async team(@Query("status", new StrictStringPipe({ field: "status", optional: true, maxLength: 30 })) status?: string) {
     return { data: await this.service.listTeam(status) };
   }
 

@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { MAX_LOAN_TENURE_MONTHS, exceedsMaxTenure } from "./loan-limits";
 import { AuthRepository } from "../../auth/auth.repository";
 import { ForbiddenAppError as SodForbiddenError } from "../../platform/errors/errors";
 import { violatesSegregationOfDuties } from "../../platform/security/segregation-of-duties";
@@ -47,6 +48,15 @@ export class LoanAdvanceService {
     if (dto.monthlyInstallment > dto.principal) {
       throw new ValidationAppError([
         { field: "monthlyInstallment", code: "INSTALLMENT_EXCEEDS_PRINCIPAL", message: "The monthly installment cannot be more than the amount you are borrowing." },
+      ]);
+    }
+    if (exceedsMaxTenure(dto.principal, dto.monthlyInstallment)) {
+      throw new ValidationAppError([
+        {
+          field: "monthlyInstallment",
+          code: "TENURE_TOO_LONG",
+          message: `The installment is too small: repayment would take more than ${MAX_LOAN_TENURE_MONTHS} months. Increase the monthly installment.`,
+        },
       ]);
     }
     return this.repository.create(tenantId, {

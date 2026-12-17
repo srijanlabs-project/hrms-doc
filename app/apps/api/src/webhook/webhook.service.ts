@@ -5,6 +5,7 @@ import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
 import { Injectable, Logger } from "@nestjs/common";
 import { RequestContextService } from "../platform/context/request-context.service";
+import { AppError } from "../platform/errors/app-error";
 import { AuthenticationAppError, NotFoundAppError, ValidationAppError } from "../platform/errors/errors";
 import type { CreateWebhookSubscriptionDto } from "./dto/create-webhook-subscription.dto";
 import { assertSafeWebhookUrl, isBlockedAddress } from "./outbound-url-guard";
@@ -12,6 +13,26 @@ import { WebhookRepository } from "./webhook.repository";
 
 const DELIVERY_TIMEOUT_MS = 5000;
 const MAX_RESPONSE_DRAIN_BYTES = 64 * 1024;
+
+/** A subscription as returned to API callers: the signing secret is shown once, at creation, and never again. */
+function withoutSecret<T extends { secret: string }>(subscription: T): Omit<T, "secret"> {
+  const { secret: _secret, ...rest } = subscription;
+  return rest;
+}
+
+function stateConflict(message: string) {
+  return new AppError({
+    errorRef: "ERR-WEBHOOK-001",
+    code: "WEBHOOK-001",
+    category: "state-conflict",
+    severity: "medium",
+    httpStatus: 409,
+    message,
+    retryable: false,
+    tenantSafe: true,
+    objectRef: "OBJ-WEBHOOK-SUBSCRIPTION",
+  });
+}
 
 function sign(secret: string, body: string): string {
   return `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`;
@@ -44,12 +65,14 @@ export class WebhookDispatchService {
       throw new ValidationAppError([{ field: "url", code: "URL_NOT_ALLOWED", message: this.describeUrlRejection(check.code) }]);
     }
     const secret = randomBytes(24).toString("hex");
+    // The only response that ever carries the secret — the caller must copy it now.
     return this.repository.create(tenantId, { url: dto.url, eventTypes: dto.eventTypes, secret });
   }
 
   async list() {
     const { tenantId } = this.requireAuthenticated();
-    return this.repository.listForTenant(tenantId);
+    const subscriptions = await this.repository.listForTenant(tenantId);
+    return subscriptions.map(withoutSecret);
   }
 
   async listDeliveries(subscriptionId?: string) {
@@ -63,7 +86,41 @@ export class WebhookDispatchService {
     if (!subscription) {
       throw new NotFoundAppError("OBJ-WEBHOOK-SUBSCRIPTION", "Webhook subscription not found.");
     }
-    return this.repository.setActive(tenantId, id, false);
+    return withoutSecret(await this.repository.setActive(tenantId, id, false));
+  }
+
+  /** Removes the subscription and, by cascade, its delivery log. */
+  async remove(id: string) {
+    const { tenantId } = this.requireAuthenticated();
+    const subscription = await this.repository.findById(tenantId, id);
+    if (!subscription) {
+      throw new NotFoundAppError("OBJ-WEBHOOK-SUBSCRIPTION", "Webhook subscription not found.");
+    }
+    await this.repository.delete(tenantId, id);
+    return { removed: true };
+  }
+
+  /**
+   * Sends one stored delivery's event again to its (still active) subscription and records the result as a
+   * new delivery row. Synchronous, one attempt, no retry — the admin is watching for the outcome.
+   */
+  async redeliver(deliveryId: string) {
+    const { tenantId } = this.requireAuthenticated();
+    const delivery = await this.repository.findDeliveryById(tenantId, deliveryId);
+    if (!delivery) {
+      throw new NotFoundAppError("OBJ-WEBHOOK-DELIVERY", "Webhook delivery not found.");
+    }
+    const subscription = await this.repository.findById(tenantId, delivery.subscriptionId);
+    if (!subscription) {
+      throw new NotFoundAppError("OBJ-WEBHOOK-SUBSCRIPTION", "Webhook subscription not found.");
+    }
+    if (!subscription.isActive) {
+      throw stateConflict("This webhook is disabled — events are not delivered to it.");
+    }
+    const payload = (delivery.payload ?? {}) as Record<string, unknown>;
+    const body = JSON.stringify({ eventType: delivery.eventType, payload, deliveredAt: new Date().toISOString() });
+    const result = await this.attemptDelivery(subscription.url, subscription.secret, body);
+    return this.recordAttempt(tenantId, subscription.id, delivery.eventType, payload, result);
   }
 
   /**

@@ -90,4 +90,23 @@ describe("ExcelService", () => {
 
     expect(Object.keys(result)).toEqual(["Departments", "Grades"]);
   });
+  it("rejects a workbook with more than 100,000 cells (before it is parsed)", async () => {
+    const ExcelJS = (await import("exceljs")).default;
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Sheet1");
+    worksheet.addRow(["Code", "Name"]);
+    for (let r = 0; r < 1100; r++) worksheet.addRow(Array.from({ length: 100 }, (_, c) => `v${r}-${c}`));
+    const buffer = (await workbook.xlsx.writeBuffer()) as unknown as Buffer;
+    await expect(service.parseSheet(buffer, columns)).rejects.toMatchObject({ fieldErrors: [{ code: "INVALID_WORKBOOK", message: expect.stringMatching(/100,000 cells/) }] });
+  }, 60_000);
+
+  it("rejects more than 5,000 data rows", async () => {
+    const ExcelJS = (await import("exceljs")).default;
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Sheet1");
+    worksheet.addRow(["Code", "Name"]);
+    for (let r = 0; r < 5001; r++) worksheet.addRow([`C${r}`, `N${r}`]);
+    const buffer = (await workbook.xlsx.writeBuffer()) as unknown as Buffer;
+    await expect(service.parseSheet(buffer, columns)).rejects.toMatchObject({ fieldErrors: [{ code: "INVALID_WORKBOOK" }] });
+  }, 60_000);
 });

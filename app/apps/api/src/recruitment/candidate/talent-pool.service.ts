@@ -1,9 +1,12 @@
 import { Injectable } from "@nestjs/common";
 import { RequestContextService } from "../../platform/context/request-context.service";
-import { AuthenticationAppError, NotFoundAppError } from "../../platform/errors/errors";
+import { AuthenticationAppError, NotFoundAppError, ValidationAppError } from "../../platform/errors/errors";
 import { CandidateRepository } from "./candidate.repository";
 import type { CreateTalentPoolTagDto } from "./dto/create-talent-pool-tag.dto";
 import { TalentPoolRepository } from "./talent-pool.repository";
+import { buildTagCounts, candidateTagSet, matchesTag, normalizeTag } from "./talent-pool-tags";
+
+const MAX_TAGS_PER_CANDIDATE = 20;
 
 /**
  * "Talent pool" catalog gap closure — see TalentPoolTag's schema comment.
@@ -25,10 +28,35 @@ export class TalentPoolService {
     return this.repository.findForCandidate(tenantId, candidateId);
   }
 
+  /** The talent pool with managed tags, optionally narrowed to one tag (case-insensitive; matches intake tags too). */
+  async listPool(tag?: string) {
+    const { tenantId } = this.requireAuthenticated();
+    const pool = await this.repository.findPoolWithTags(tenantId);
+    return pool.filter((candidate) => matchesTag(candidate, tag));
+  }
+
+  /** Tag chips for the pool page: every tag in use across the whole pool with its candidate count. */
+  async listPoolTags() {
+    const { tenantId } = this.requireAuthenticated();
+    return buildTagCounts(await this.repository.findPoolWithTags(tenantId));
+  }
+
   async addTag(candidateId: string, dto: CreateTalentPoolTagDto) {
     const { tenantId, userId } = this.requireAuthenticated();
-    await this.getCandidateOrThrow(tenantId, candidateId);
-    return this.repository.create(tenantId, { candidateId, tag: dto.tag, addedByUserId: userId });
+    const candidate = await this.getCandidateOrThrow(tenantId, candidateId);
+    const tag = dto.tag.trim().replace(/\s+/g, " ");
+    if (!tag) {
+      throw new ValidationAppError([{ field: "tag", code: "REQUIRED", message: "Enter a tag." }]);
+    }
+    const existing = await this.repository.findForCandidate(tenantId, candidateId);
+    const have = candidateTagSet({ tags: candidate.tags, poolTags: existing });
+    if (have.has(normalizeTag(tag))) {
+      throw new ValidationAppError([{ field: "tag", code: "DUPLICATE", message: `This candidate already has the tag "${tag}".` }]);
+    }
+    if (existing.length >= MAX_TAGS_PER_CANDIDATE) {
+      throw new ValidationAppError([{ field: "tag", code: "TOO_MANY", message: `A candidate can have at most ${MAX_TAGS_PER_CANDIDATE} pool tags.` }]);
+    }
+    return this.repository.create(tenantId, { candidateId, tag, addedByUserId: userId });
   }
 
   async removeTag(candidateId: string, tagId: string) {

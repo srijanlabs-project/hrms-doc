@@ -1,10 +1,21 @@
 import { Injectable } from "@nestjs/common";
 import { RequestContextService } from "../context/request-context.service";
 import { AuthenticationAppError, NotFoundAppError, ValidationAppError } from "../errors/errors";
+import { tryConsume } from "../rate-limit/attempt-limiter";
+import { rateLimitingDisabled } from "../rate-limit/attempt-limiter";
 import { checkUpload } from "./file-policy";
 import { FileAccessService } from "./file-access.service";
 import { FileStorageService } from "./file-storage.service";
 import { StoredFileRepository } from "./stored-file.repository";
+import {
+  TenantFileQuotaExceededError,
+  UPLOADS_PER_USER_LIMIT,
+  UPLOADS_PER_USER_WINDOW_MS,
+  UploadRateLimitedError,
+  tenantQuotaBytes,
+  uploadRateLimitKey,
+  wouldExceedQuota,
+} from "./upload-quota";
 
 export interface UploadableFile {
   originalname: string;
@@ -28,13 +39,34 @@ export class FilesService {
     private readonly access: FileAccessService,
   ) {}
 
+  /**
+   * Upload from an end user (the /files endpoint): additionally rate limited per user. Server-side callers
+   * (generated documents) call upload() directly and are bound only by the tenant storage ceiling.
+   */
+  async uploadFromUser(file: UploadableFile) {
+    const { tenantId, userId } = this.requireAuthenticated();
+    if (!rateLimitingDisabled() && !tryConsume(uploadRateLimitKey(tenantId, userId), UPLOADS_PER_USER_LIMIT, UPLOADS_PER_USER_WINDOW_MS)) {
+      throw new UploadRateLimitedError();
+    }
+    return this.upload(file);
+  }
+
   async upload(file: UploadableFile) {
     const { tenantId, userId } = this.requireAuthenticated();
     const check = checkUpload(file.mimetype, file.buffer);
     if (!check.ok) {
       throw new ValidationAppError([{ field: "file", code: "FILE_TYPE_NOT_ALLOWED", message: check.message }]);
     }
-    const originalName = (file.originalname ?? "file").replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 200) || "file";
+    const quota = tenantQuotaBytes();
+    if (wouldExceedQuota(await this.repository.totalSizeBytes(tenantId), file.buffer.length, quota)) {
+      throw new TenantFileQuotaExceededError(quota);
+    }
+    // Strip control characters and unpaired surrogates (Postgres rejects NUL and cannot encode lone surrogates).
+    const originalName =
+      (file.originalname ?? "file")
+        .replace(/[\u0000-\u001f\u007f]/g, "")
+        .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "")
+        .slice(0, 200) || "file";
     const storageKey = await this.storage.save(tenantId, file.buffer, originalName);
     return this.repository.create(tenantId, {
       originalName,

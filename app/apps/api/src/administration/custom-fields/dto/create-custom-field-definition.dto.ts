@@ -1,10 +1,11 @@
 import { IsArray, IsBoolean, IsIn, IsOptional, IsString, Length } from "class-validator";
+import { CUSTOM_FIELD_ENTITY_TYPES } from "../custom-field-entity-types";
 
-const ENTITY_TYPES = ["Employee"] as const;
+const ENTITY_TYPES = CUSTOM_FIELD_ENTITY_TYPES;
 const FIELD_TYPES = ["Text", "Number", "Date", "Boolean", "Select"] as const;
 
 export class CreateCustomFieldDefinitionDto {
-  /** v1 pilot scope — Employee only, proving the pattern; extending to other entities is a follow-up. */
+  /** Employee, Candidate, Asset, Visitor, ExpenseClaim — see custom-field-entity-types.ts. */
   @IsIn(ENTITY_TYPES)
   entityType!: (typeof ENTITY_TYPES)[number];
 

@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { CreateReferralPayoutDto } from "./dto/create-referral-payout.dto";
 import { ReferralPayoutService } from "./referral-payout.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Admin queue: mark referrals eligible for a bonus, then paid. */
 @Controller("recruitment/referral-payouts")
@@ -30,7 +31,7 @@ export class ReferralPayoutController {
 
   @Post(":id/mark-paid")
   @HttpCode(200)
-  async markPaid(@Param("id") id: string) {
+  async markPaid(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.markPaid(id);
     return { data };
   }

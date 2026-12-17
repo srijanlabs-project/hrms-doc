@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { CreatePayoutCycleDto } from "./dto/create-payout-cycle.dto";
 import { PayoutCycleService } from "./payout-cycle.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 const ADMIN_ROLES = ["org_admin", "hr_ops"];
 
@@ -26,7 +27,7 @@ export class PayoutCycleController {
 
   @Post(":id/close")
   @HttpCode(200)
-  async close(@Param("id") id: string) {
+  async close(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.close(id);
     return { data };
   }

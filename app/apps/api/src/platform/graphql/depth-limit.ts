@@ -17,11 +17,12 @@ export function depthLimitRule(maxDepth: number) {
           if (selection.name.value.startsWith("__")) continue;
           max = Math.max(max, selection.selectionSet ? depthOf(selection.selectionSet, depth + 1, seen) : depth + 1);
         } else if (selection.kind === "InlineFragment") {
-          max = Math.max(max, depthOf(selection.selectionSet, depth, seen));
+          // An inline fragment is a level of nesting too: `... on X { ... on X { ... } }` must not be free.
+          max = Math.max(max, depthOf(selection.selectionSet, depth + 1, seen));
         } else if (selection.kind === "FragmentSpread") {
           const name = selection.name.value;
           const body = fragments.get(name);
-          if (body && !seen.has(name)) max = Math.max(max, depthOf(body, depth, new Set(seen).add(name)));
+          if (body && !seen.has(name)) max = Math.max(max, depthOf(body, depth + 1, new Set(seen).add(name)));
         }
       }
       return max;

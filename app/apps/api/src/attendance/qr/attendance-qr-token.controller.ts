@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { AttendanceQrTokenService } from "./attendance-qr-token.service";
+import { StrictStringPipe, StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Admin-managed QR tokens, one per location/kiosk. */
 @Controller("attendance/qr-tokens")
@@ -16,14 +17,14 @@ export class AttendanceQrTokenController {
 
   @Post()
   @HttpCode(201)
-  async create(@Body("label") label: string) {
+  async create(@Body("label", new StrictStringPipe({ field: "label", maxLength: 120 })) label: string) {
     const data = await this.service.create(label);
     return { data };
   }
 
   @Post(":id/deactivate")
   @HttpCode(200)
-  async deactivate(@Param("id") id: string) {
+  async deactivate(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.setActive(id, false);
     return { data };
   }

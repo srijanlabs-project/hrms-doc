@@ -1,4 +1,4 @@
-import { IsBoolean, IsInt, IsOptional, IsString, IsUUID, Length, Min } from "class-validator";
+import { IsBoolean, IsInt, IsOptional, IsString, IsUUID, Length, Min, Max } from "class-validator";
 
 export class AddFormFieldPlacementDto {
   @IsUUID()
@@ -6,6 +6,7 @@ export class AddFormFieldPlacementDto {
 
   @IsInt()
   @Min(0)
+  @Max(100_000) // bound: ordering index
   sortOrder!: number;
 
   @IsOptional()

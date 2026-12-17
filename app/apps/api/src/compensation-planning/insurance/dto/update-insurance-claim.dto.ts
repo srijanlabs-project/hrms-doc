@@ -1,4 +1,4 @@
-import { IsIn, IsNumber, IsOptional, Min } from "class-validator";
+import { IsIn, IsNumber, IsOptional, Min, Max } from "class-validator";
 
 const STATUSES = ["UnderReview", "Approved", "Rejected", "Settled"] as const;
 
@@ -9,5 +9,6 @@ export class UpdateInsuranceClaimDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   settledAmount?: number;
 }

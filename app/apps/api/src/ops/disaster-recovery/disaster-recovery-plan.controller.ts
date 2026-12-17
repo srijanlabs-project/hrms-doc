@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { CreateDisasterRecoveryPlanDto } from "./dto/create-disaster-recovery-plan.dto";
 import { DisasterRecoveryPlanService } from "./disaster-recovery-plan.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 /** "Disaster-recovery readiness" catalog gap closure. HTTP only — no business logic. */
 @Roles("org_admin", "hr_ops")
@@ -22,13 +23,13 @@ export class DisasterRecoveryPlanController {
 
   @Post(":id/activate")
   @HttpCode(200)
-  async activate(@Param("id") id: string) {
+  async activate(@Param("id", new StrictUuidPipe()) id: string) {
     return { data: await this.service.activate(id) };
   }
 
   @Post(":id/record-test")
   @HttpCode(200)
-  async recordTest(@Param("id") id: string) {
+  async recordTest(@Param("id", new StrictUuidPipe()) id: string) {
     return { data: await this.service.recordTest(id) };
   }
 }

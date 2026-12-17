@@ -9,6 +9,7 @@ import type { Request, Response, NextFunction } from "express";
 import helmet from "helmet";
 import { AppModule } from "./app.module";
 import { assertProductionConfig } from "./platform/config/production-config";
+import { originCheckMiddleware } from "./platform/security/origin-check";
 import type { FieldError } from "./platform/errors/app-error";
 import { ValidationAppError } from "./platform/errors/errors";
 
@@ -33,7 +34,7 @@ async function bootstrap() {
           "default-src": ["'self'"],
           "script-src": ["'self'"],
           "style-src": ["'self'", "'unsafe-inline'"],
-          "img-src": ["'self'", "data:", "blob:", "https://*.tile.openstreetmap.org"],
+          "img-src": ["'self'", "data:", "blob:", "https://tile.openstreetmap.org", "https://*.tile.openstreetmap.org"],
           "font-src": ["'self'", "data:"],
           "connect-src": ["'self'"],
           "object-src": ["'none'"],
@@ -54,6 +55,9 @@ async function bootstrap() {
 
   // Required for AuthGuard to read the httpOnly session cookie off req.cookies.
   app.use(cookieParser());
+
+  // CSRF defence in depth: cookie-authenticated mutations must come from this origin (or ALLOWED_ORIGINS).
+  app.use(originCheckMiddleware());
 
   // Wave 2 W2·E27 Integration Platform gap closure: the entire real REST surface built across this
   // session is introspected automatically (nest-cli's @nestjs/swagger plugin infers DTO shapes from

@@ -1,4 +1,4 @@
-import { IsInt, IsOptional, IsString, Length, Min } from "class-validator";
+import { IsInt, IsOptional, IsString, Length, Min, Max } from "class-validator";
 
 export class CreateDisasterRecoveryPlanDto {
   @IsString()
@@ -7,10 +7,12 @@ export class CreateDisasterRecoveryPlanDto {
 
   @IsInt()
   @Min(0)
+  @Max(100_000) // bound: hours
   rpoHours!: number;
 
   @IsInt()
   @Min(0)
+  @Max(100_000) // bound: hours
   rtoHours!: number;
 
   @IsOptional()

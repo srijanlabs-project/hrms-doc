@@ -6,6 +6,7 @@ import { ValidationAppError } from "../../platform/errors/errors";
 import { ExcelService } from "../../platform/excel/excel.service";
 import { CreateImportBatchDto } from "./dto/create-import-batch.dto";
 import { IMPORTABLE_ENTITY_TYPES, ImportEngineService, type ImportableEntityType } from "./import-engine.service";
+import { StrictUuidPipe, StrictStringPipe } from "../../common/pipes/strict-pipes";
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
@@ -33,7 +34,7 @@ export class ImportBatchController {
 
   /** "All upload" gap closure — a real .xlsx template, not JSON-paste. */
   @Get("template")
-  async downloadTemplate(@Query("entityType") entityType: string, @Res() res: Response) {
+  async downloadTemplate(@Query("entityType", new StrictStringPipe({ field: "entityType", maxLength: 60 })) entityType: string, @Res() res: Response) {
     assertEntityType(entityType);
     const columns = this.service.getColumns(entityType);
     const buffer = await this.excelService.generateTemplate({ sheetName: entityType, columns });
@@ -47,8 +48,8 @@ export class ImportBatchController {
   @HttpCode(200)
   @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 20, parts: 25 } }))
   async upload(
-    @Query("entityType") entityType: string,
-    @Query("dryRun") dryRun: string | undefined,
+    @Query("entityType", new StrictStringPipe({ field: "entityType", maxLength: 60 })) entityType: string,
+    @Query("dryRun", new StrictStringPipe({ field: "dryRun", optional: true, maxLength: 10 })) dryRun: string | undefined,
     @UploadedFile() file: Express.Multer.File | undefined,
   ) {
     assertEntityType(entityType);
@@ -66,12 +67,12 @@ export class ImportBatchController {
   }
 
   @Get(":id")
-  async get(@Param("id") id: string) {
+  async get(@Param("id", new StrictUuidPipe()) id: string) {
     return { data: await this.service.getBatch(id) };
   }
 
   @Post(":id/rollback")
-  async rollback(@Param("id") id: string) {
+  async rollback(@Param("id", new StrictUuidPipe()) id: string) {
     return { data: await this.service.rollback(id) };
   }
 }

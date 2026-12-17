@@ -1,4 +1,4 @@
-import { IsIn, IsNumber, IsOptional, IsString, Length, Min } from "class-validator";
+import { IsIn, IsNumber, IsOptional, IsString, Length, Min, Max } from "class-validator";
 
 const SLAB_TYPES = ["ProfessionalTax", "LabourWelfareFund", "MinimumWage"] as const;
 
@@ -14,20 +14,24 @@ export class UpsertStatutorySlabDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   threshold?: number;
 
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   amount?: number;
 
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   employeeAmount?: number;
 
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(1_000_000_000) // bound: INR 100 crore sanity ceiling
   employerAmount?: number;
 }

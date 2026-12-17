@@ -4,6 +4,7 @@ import { AssignGrievanceHandlerDto } from "./dto/assign-grievance-handler.dto";
 import { ResolveGrievanceCaseDto } from "./dto/resolve-grievance-case.dto";
 import { SubmitGrievanceCaseDto } from "./dto/submit-grievance-case.dto";
 import { GrievanceService } from "./grievance.service";
+import { StrictUuidPipe } from "../../common/pipes/strict-pipes";
 
 /** HTTP only — no business logic. Wave 4·E19 gap closure ("employee relations and grievance management"). */
 @Controller("helpdesk/grievance-cases")
@@ -31,7 +32,7 @@ export class GrievanceController {
   }
 
   @Get(":id")
-  async getById(@Param("id") id: string) {
+  async getById(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.getById(id);
     return { data };
   }
@@ -39,7 +40,7 @@ export class GrievanceController {
   @Roles("org_admin", "hr_ops")
   @Post(":id/assign-handler")
   @HttpCode(200)
-  async assignHandler(@Param("id") id: string, @Body() dto: AssignGrievanceHandlerDto) {
+  async assignHandler(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: AssignGrievanceHandlerDto) {
     const data = await this.service.assignHandler(id, dto);
     return { data };
   }
@@ -47,7 +48,7 @@ export class GrievanceController {
   @Roles("org_admin", "hr_ops")
   @Post(":id/resolve")
   @HttpCode(200)
-  async resolve(@Param("id") id: string, @Body() dto: ResolveGrievanceCaseDto) {
+  async resolve(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: ResolveGrievanceCaseDto) {
     const data = await this.service.resolve(id, dto.resolutionSummary);
     return { data };
   }
@@ -55,7 +56,7 @@ export class GrievanceController {
   @Roles("org_admin", "hr_ops")
   @Post(":id/close")
   @HttpCode(200)
-  async close(@Param("id") id: string) {
+  async close(@Param("id", new StrictUuidPipe()) id: string) {
     const data = await this.service.close(id);
     return { data };
   }

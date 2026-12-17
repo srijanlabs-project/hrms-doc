@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { Roles } from "../auth/decorators/roles.decorator";
+import { RequiresPermission } from "../auth/decorators/requires-permission.decorator";
 import { StrictUuidPipe } from "../common/pipes/strict-pipes";
 import { CreateExpenseClaimDto } from "./dto/create-expense-claim.dto";
 import { DecideExpenseClaimDto } from "./dto/decide-expense-claim.dto";
@@ -52,6 +53,7 @@ export class ExpenseClaimController {
   }
 
   @Post(":id/approve")
+  @RequiresPermission("expense.approve")
   @HttpCode(200)
   async approve(@Param("id", new StrictUuidPipe()) id: string, @Body() dto: DecideExpenseClaimDto) {
     const data = await this.service.decide(id, "Approved", dto.note);

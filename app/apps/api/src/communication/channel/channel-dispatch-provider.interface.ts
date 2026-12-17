@@ -1,4 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
+import { maskRecipient, sanitizeForLog } from "../../platform/security/log-mask";
 
 export interface ChannelMessage {
   channel: "Email" | "Sms" | "Push" | "WhatsApp";
@@ -34,7 +35,8 @@ export class ConsoleChannelDispatchProvider implements ChannelDispatchProvider {
   private readonly logger = new Logger("ConsoleChannelDispatchProvider");
 
   async send(message: ChannelMessage): Promise<ChannelDispatchResult> {
-    this.logger.log(`[DEV ONLY, NOT FOR UAT] ${message.channel} -> ${message.recipient}: ${message.subject ?? ""} ${message.body}`);
+    // Recipient masked and body omitted: message bodies can carry sign-in links, amounts and personal data.
+    this.logger.log(`[DEV ONLY, NOT FOR UAT] ${sanitizeForLog(message.channel, 30)} -> ${sanitizeForLog(maskRecipient(message.recipient), 60)} (${message.body.length} chars)`);
     return { success: true };
   }
 }

@@ -1,4 +1,4 @@
-import { IsIn, IsOptional, IsPositive, IsUUID } from "class-validator";
+import { IsIn, IsOptional, IsPositive, IsUUID, Max } from "class-validator";
 
 const CATEGORIES = ["Domestic", "International", "Other"] as const;
 const SCOPES = ["Tenant", "Grade", "Designation", "Department"] as const;
@@ -6,7 +6,7 @@ const CITY_TIERS = ["Metro", "Tier1", "Tier2"] as const;
 
 export class CreatePerDiemPolicyDto {
   @IsIn(CATEGORIES) category!: (typeof CATEGORIES)[number];
-  @IsPositive() dailyRate!: number;
+  @IsPositive() @Max(1_000_000_000) dailyRate!: number;
 
   /** Defaults to "Tenant" (today's flat behavior) when omitted. */
   @IsOptional()
