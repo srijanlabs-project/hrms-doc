@@ -222,9 +222,20 @@ function DetailSheet({ entry, onClose }: { entry: Entry | null; onClose: () => v
     onSettled: () => void qc.invalidateQueries({ queryKey: ["time", "timesheets"] }),
   });
 
+  const resubmit = useMutation({
+    mutationFn: (id: string) => apiPost(`/workforce/timesheets/${id}/resubmit`),
+    onSuccess: () => {
+      toast.success("Entry sent for approval again");
+      onClose();
+    },
+    onError: (e) => toast.error(errMsg(e)),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["time", "timesheets"] }),
+  });
+
   useEffect(() => {
     setConfirm(false);
     withdraw.reset();
+    resubmit.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entry?.id]);
 
@@ -250,13 +261,18 @@ function DetailSheet({ entry, onClose }: { entry: Entry | null; onClose: () => v
           {entry.decisionNote}
         </Notice>
       )}
-      {entry.status === "Draft" && <Notice tone="amber">You withdrew this entry, so your manager won't see it. Log the time again if it still needs approval.</Notice>}
+      {entry.status === "Draft" && <Notice tone="amber">You withdrew this entry, so your manager won't see it. Send it again when it's ready for approval.</Notice>}
       {entry.status === "Submitted" && !entry.approverId && <Notice tone="amber">You have no reporting manager set, so HR will review this entry.</Notice>}
       <div className="divide-y divide-line/70">
         <KV label="Activity">{entry.activity}</KV>
         <KV label="Logged">{fmtDate(entry.createdAt)}</KV>
         {entry.decidedAt && <KV label="Decided">{fmtDate(entry.decidedAt)}</KV>}
       </div>
+      {entry.status === "Draft" && (
+        <Button block loading={resubmit.isPending} onClick={() => resubmit.mutate(entry.id)}>
+          Resubmit for approval
+        </Button>
+      )}
       {entry.status === "Submitted" &&
         (confirm ? (
           <div className="grid grid-cols-2 gap-3">

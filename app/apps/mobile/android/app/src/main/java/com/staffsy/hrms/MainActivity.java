@@ -11,6 +11,8 @@ public class MainActivity extends BridgeActivity {
         // Local (non-npm) plugins must be registered before super.onCreate() builds the Bridge.
         registerPlugin(StaffsyNativePlugin.class);
         super.onCreate(savedInstanceState);
+        // Blocks screenshots and the recent-apps thumbnail (default ON for release builds; user-toggleable in Settings).
+        StaffsyNativePlugin.applySecureScreen(this, StaffsyNativePlugin.secureScreenEnabled(this));
         EdgeToEdge.enable(this);
     }
 }

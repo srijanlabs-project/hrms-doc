@@ -8,7 +8,7 @@ import { Async, dateOnly, DateInput, errMsg, getPath, useGet } from "./shared";
 
 interface Resource { id: string; type: string; name: string; location: string | null; capacity: number }
 interface Booking { id: string; bookingDate: string; notes: string | null; status: string; resource: { id: string; type: string; name: string; capacity: number } }
-interface Visitor { id: string; fullName: string; company: string | null; phone: string | null; email: string | null; purpose: string | null; scheduledAt: string; status: string }
+interface Visitor { id: string; fullName: string; company: string | null; phone: string | null; email: string | null; purpose: string | null; scheduledAt: string; status: string; passCode?: string | null }
 
 type Tab = "book" | "mine" | "visitors";
 
@@ -338,6 +338,13 @@ function VisitorsTab() {
                     </div>
                     <Badge tone={VISIT_TONE[v.status] ?? "gray"}>{VISIT_LABEL[v.status] ?? v.status}</Badge>
                   </div>
+                  {v.passCode && live && (
+                    <div className="mt-3 rounded-2xl bg-brand-50/90 px-4 py-2.5 text-center" aria-label={`Visitor pass code ${v.passCode.split("").join(" ")}`}>
+                      <p className="text-[11px] font-medium uppercase tracking-wide text-muted">Visitor pass code</p>
+                      <p className="font-mono text-[24px] font-bold tracking-[0.3em] text-brand-800">{v.passCode}</p>
+                      <p className="text-[12px] text-muted">Share this with {v.fullName.split(" ")[0]} — reception asks for it at check-in.</p>
+                    </div>
+                  )}
                   {live && (
                     <div className="mt-3 flex gap-2">
                       {v.status === "Requested" && (

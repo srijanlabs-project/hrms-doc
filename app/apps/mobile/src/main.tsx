@@ -6,6 +6,7 @@ import { SplashScreen } from "@capacitor/splash-screen";
 import { StatusBar, Style } from "@capacitor/status-bar";
 import App from "./App";
 import { AuthProvider } from "@/lib/auth/AuthContext";
+import { AppLockGate } from "@/lib/lock/AppLock";
 import { ToastProvider } from "@/ui/kit";
 import "./styles.css";
 
@@ -18,7 +19,9 @@ createRoot(document.getElementById("root")!).render(
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <AuthProvider>
-          <App />
+          <AppLockGate>
+            <App />
+          </AppLockGate>
         </AuthProvider>
       </ToastProvider>
     </QueryClientProvider>
@@ -26,7 +29,7 @@ createRoot(document.getElementById("root")!).render(
 );
 
 if (Capacitor.isNativePlatform()) {
-  StatusBar.setStyle({ style: Style.Dark }).catch(() => undefined);
-  StatusBar.setBackgroundColor({ color: "#4338ca" }).catch(() => undefined);
+  StatusBar.setStyle({ style: Style.Light }).catch(() => undefined);
+  StatusBar.setBackgroundColor({ color: "#FFF9EF" }).catch(() => undefined);
   setTimeout(() => SplashScreen.hide().catch(() => undefined), 300);
 }

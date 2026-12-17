@@ -6,7 +6,10 @@ import { apiGet, apiPost, apiPublic } from "@/lib/api/client";
 import { getApiBase, loadApiBase } from "@/lib/api/base";
 import { getInstallId } from "@/lib/install";
 import type { Bootstrap, SyncResult } from "@/lib/api/types";
-import { showLocalNotification, startBackgroundSync, stopBackgroundSync } from "@/lib/native";
+import { getDeviceInfo, showLocalNotification, startBackgroundSync, stopBackgroundSync } from "@/lib/native";
+import { flushIfOnline } from "@/lib/punchQueue";
+import { refreshPunchReminder } from "@/lib/reminder";
+import { purgeLocalData } from "@/lib/purge";
 import { useToast } from "@/ui/kit";
 import { clearSession, getSession, loadSession, onSessionChange, saveSession } from "./session";
 
@@ -102,6 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       /* revoke is best-effort; local sign-out must always succeed */
     }
     await stopBackgroundSync();
+    await purgeLocalData();
     await clearSession();
   }, []);
 
@@ -113,10 +117,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     (async () => {
       installIdRef.current = await getInstallId();
+      const device = await getDeviceInfo();
       apiPost("/mobile/devices", {
         installId: installIdRef.current,
         platform: "android",
-        deviceName: Capacitor.isNativePlatform() ? "Android" : "Browser",
+        deviceName: device.deviceModel || (Capacitor.isNativePlatform() ? "Android" : "Browser"),
+        osVersion: device.osVersion,
         appVersion: "0.1.0",
       }).catch(() => undefined);
     })();
@@ -139,6 +145,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (res.notifications.length) qc.invalidateQueries({ queryKey: ["notifications"] });
         // Keep the background job's cursor + token current so it never re-announces what the user already saw.
         await startBackgroundSync(getApiBase(), getSession()!.token, res.serverTime);
+        // Back online with punches queued while offline? Send them now.
+        const flushed = await flushIfOnline();
+        if (flushed?.sent) {
+          toast.success(`${flushed.sent} offline punch${flushed.sent === 1 ? "" : "es"} synced.`);
+          void qc.invalidateQueries({ queryKey: ["bootstrap"] });
+          void qc.invalidateQueries({ queryKey: ["attendance"] });
+        }
+        flushed?.rejected.forEach((x) => toast.error(`An offline punch was refused: ${x.message}`));
       } catch {
         /* transient — next tick retries */
       }
@@ -157,6 +171,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Referenced so the foreground-notification helper stays tree-shake-safe if later wired to a setting.
   void showLocalNotification;
+
+  // Re-evaluate the "forgot to punch" reminder whenever the profile/attendance state refreshes (open, resume, after a punch).
+  const meData = bootstrap.data;
+  useEffect(() => {
+    if (meData) void refreshPunchReminder(meData).catch(() => undefined);
+  }, [meData]);
 
   const value = useMemo<AuthApi>(
     () => ({

@@ -21,11 +21,14 @@ const ROUTES: Record<string, string> = {
   "/payslips": "/payslips",
   "/attendance": "/attendance",
   "/expenses": "/expenses",
+  "/assets": "/assets",
+  "/resignation": "/resignation",
+  "/travel": "/travel",
 };
 
 function routeFor(n: AppNotification, canApprove: boolean, isManager: boolean): string | null {
   // An approver's "new claim/leave to review" is actioned in Approvals, not in their own expense list.
-  if (n.type.endsWith(".submitted") && canApprove && (n.type.startsWith("expense.") || n.type.startsWith("leave."))) return "/approvals";
+  if (n.type.endsWith(".submitted") && canApprove && (/^(expense|leave|attendance|exit|asset)\./.test(n.type))) return "/approvals";
   if (n.type === "payroll.payslip.available") return "/payslips";
   if (!n.linkPath) return null;
   const path = n.linkPath.split(/[?#]/)[0]!.replace(/\/+$/, "") || "/";

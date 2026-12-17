@@ -26,6 +26,8 @@ export interface FeedPost {
   file: { id: string; originalName: string; mimeType: string } | null;
   comments: FeedComment[];
   _count: { likes: number };
+  /** Whether the signed-in employee has liked this post (server-computed). */
+  likedByMe?: boolean;
 }
 
 export const COMMUNITY_CATEGORIES = ["General", "Hobby", "Sports", "Wellness", "Learning", "Volunteering"] as const;

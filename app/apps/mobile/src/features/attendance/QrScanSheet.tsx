@@ -3,6 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import jsQR from "jsqr";
 import { Camera, CheckCircle2, Keyboard } from "lucide-react";
 import { ApiError, apiPost } from "@/lib/api/client";
+import { getCurrentLocation } from "@/lib/native";
+import { getPunchContext } from "@/lib/punchContext";
 import { Button, Field, Input, Notice, Sheet, useToast } from "@/ui/kit";
 
 /** Accepts the raw kiosk token, or any URL / "staffsy://" payload that carries it as the last path segment or `token=` param. */
@@ -38,7 +40,14 @@ export function QrScanSheet({ open, onClose }: { open: boolean; onClose: () => v
     setBusy(true);
     setError(null);
     try {
-      await apiPost("/attendance/qr-check-in", { token: extractToken(raw) });
+      // The scan is recorded as a real punch, so the server applies the same location rules as a phone punch.
+      const loc = await getCurrentLocation(8_000).catch(() => null);
+      const ctx = await getPunchContext();
+      await apiPost("/attendance/qr-check-in", {
+        token: extractToken(raw),
+        ...(loc ? { latitude: loc.latitude, longitude: loc.longitude, accuracyMeters: loc.accuracyMeters, mockLocation: loc.isMock } : {}),
+        ...ctx,
+      });
       setDone(true);
       toast.success("Checked in via QR.");
       await qc.invalidateQueries({ queryKey: ["bootstrap"] });

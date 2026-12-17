@@ -1,5 +1,5 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
-import { Armchair, Award, Banknote, BarChart3, Briefcase, CalendarClock, CalendarDays, ClipboardCheck, FolderOpen, GraduationCap, HandCoins, HeartPulse, IdCard, Landmark, Laptop, LifeBuoy, MessagesSquare, Network, PartyPopper, Plane, Rocket, Scale, ScrollText, ShieldAlert, Star, Target, Timer, UserCog, UserPlus, Users, UtensilsCrossed, type LucideIcon } from "lucide-react";
+import { Armchair, Award, Bell, FileBadge, FileText, DoorOpen, History, MapPinned, Banknote, BarChart3, Briefcase, CalendarClock, CalendarDays, ClipboardCheck, FolderOpen, GraduationCap, HandCoins, HeartPulse, IdCard, Landmark, Laptop, LifeBuoy, MessagesSquare, Network, PartyPopper, Plane, Rocket, Scale, ScrollText, ShieldAlert, Star, Target, Timer, UserCog, UserPlus, Users, UtensilsCrossed, type LucideIcon } from "lucide-react";
 import type { Bootstrap } from "@/lib/api/types";
 
 /**
@@ -29,6 +29,8 @@ export interface Feature {
   gate: Gate;
   icon: LucideIcon;
   Component: LazyExoticComponent<ComponentType>;
+  /** Routable but not listed in the More menu (reached from another screen). */
+  hidden?: boolean;
 }
 
 const screen = (load: () => Promise<Record<string, unknown>>, name: string) =>
@@ -66,6 +68,12 @@ export const FEATURES: Feature[] = [
   { to: "/recognition", title: "Recognition & rewards", subtitle: "Appreciate peers, redeem rewards", group: "engage", gate: "all", icon: Award, Component: screen(() => import("@/features/engage/RecognitionScreen"), "RecognitionScreen") },
   { to: "/surveys", title: "Surveys", subtitle: "Share your feedback", group: "engage", gate: "all", icon: BarChart3, Component: screen(() => import("@/features/engage/SurveysScreen"), "SurveysScreen") },
   { to: "/events", title: "Events & wellness", subtitle: "Events, wellness, milestones", group: "engage", gate: "all", icon: PartyPopper, Component: screen(() => import("@/features/engage/EventsScreen"), "EventsScreen") },
+  { to: "/attendance-corrections", title: "Attendance corrections", subtitle: "Missed a punch? Request a fix", group: "time", gate: "all", icon: History, Component: screen(() => import("@/features/self/RegularizationScreen"), "RegularizationScreen") },
+  { to: "/field-visits", title: "Field visits", subtitle: "Log client visits and on-duty work", group: "time", gate: "all", icon: MapPinned, Component: screen(() => import("@/features/self/FieldVisitsScreen"), "FieldVisitsScreen") },
+  { to: "/tax-documents", title: "Form 16 & tax documents", subtitle: "Download annual tax certificates", group: "money", gate: "all", icon: FileBadge, Component: screen(() => import("@/features/self/TaxDocumentsScreen"), "TaxDocumentsScreen") },
+  { to: "/letters", title: "Letters", subtitle: "Your offer, confirmation and other letters", group: "support", gate: "all", icon: FileText, Component: screen(() => import("@/features/self/LettersScreen"), "LettersScreen") },
+  { to: "/resignation", title: "Resignation", subtitle: "Submit, track or withdraw", group: "workplace", gate: "all", icon: DoorOpen, Component: screen(() => import("@/features/self/ResignationScreen"), "ResignationScreen") },
+  { to: "/notification-preferences", title: "Notification preferences", subtitle: "Choose which updates you get", group: "support", gate: "all", icon: Bell, hidden: true, Component: screen(() => import("@/features/self/NotificationPrefsScreen"), "NotificationPrefsScreen") },
 ];
 
 export function canSee(gate: Gate, caps: Bootstrap["capabilities"]): boolean {

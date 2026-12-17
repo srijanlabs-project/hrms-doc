@@ -1,6 +1,4 @@
-import { Capacitor } from "@capacitor/core";
-import { Directory, Filesystem } from "@capacitor/filesystem";
-import { Share } from "@capacitor/share";
+import { sweepSharedFiles, writeAndShare } from "@/lib/shareFile";
 
 const PREFIX = "staffsy-doc-";
 
@@ -25,55 +23,11 @@ export function safeFileName(title: string, mime: string, original?: string): st
   return `${PREFIX}${base}.${ext}`;
 }
 
-function blobToBase64(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Couldn't read the downloaded file."));
-    reader.onload = () => {
-      const result = String(reader.result ?? "");
-      resolve(result.slice(result.indexOf(",") + 1));
-    };
-    reader.readAsDataURL(blob);
-  });
-}
-
 /**
- * Hands a downloaded file to the user.
- * - Android app: writes to the app's private cache and opens the system share sheet (open / save / send).
- * - Browser: opens an object URL in a new tab, falling back to a plain download if the popup is blocked.
- * Returns false when the user dismissed the share sheet (not an error).
+ * Hands a downloaded file to the user (share sheet on Android, new tab in a browser). The cached copy is deleted
+ * right after the share sheet returns. Returns false when the user dismissed the sheet (not an error).
  */
-export async function deliverFile(blob: Blob, fileName: string, mime?: string): Promise<boolean> {
-  if (Capacitor.isNativePlatform()) {
-    const data = await blobToBase64(blob);
-    const { uri } = await Filesystem.writeFile({ path: fileName, data, directory: Directory.Cache });
-    try {
-      await Share.share({ title: fileName, url: uri, dialogTitle: "Open or save document" });
-      return true;
-    } catch (e) {
-      if (/cancel/i.test(e instanceof Error ? e.message : String(e))) return false;
-      throw e;
-    }
-  }
-  const url = URL.createObjectURL(new Blob([blob], { type: mime || blob.type || "application/octet-stream" }));
-  const win = window.open(url, "_blank");
-  if (!win) {
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = fileName;
-    a.click();
-  }
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  return true;
-}
+export const deliverFile = (blob: Blob, fileName: string, mime?: string): Promise<boolean> => writeAndShare(blob, fileName, "Open or save document", mime);
 
-/** Personal documents are sensitive: remove copies left in the app cache by earlier opens. Best effort. */
-export async function purgeCachedDocs(): Promise<void> {
-  if (!Capacitor.isNativePlatform()) return;
-  try {
-    const { files } = await Filesystem.readdir({ path: "", directory: Directory.Cache });
-    await Promise.all(files.filter((f) => f.name.startsWith(PREFIX)).map((f) => Filesystem.deleteFile({ path: f.name, directory: Directory.Cache }).catch(() => undefined)));
-  } catch {
-    /* nothing to clean */
-  }
-}
+/** Personal documents are sensitive: remove copies left in the app cache. Best effort. */
+export const purgeCachedDocs = sweepSharedFiles;

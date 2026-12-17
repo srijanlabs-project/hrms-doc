@@ -19,13 +19,7 @@ interface Delegation {
 interface Mine { given: Delegation[]; received: Delegation[] }
 
 /** A person who can receive delegated approvals. Work fields only. */
-interface Delegate { userId: string; name: string; code: string; department: string | null; email: string }
-interface RawAccess {
-  employeeCode: string;
-  legalName: string;
-  departmentName: string | null;
-  user: { id: string; email: string; status: string } | null;
-}
+interface Delegate { userId: string; name: string; code: string; department: string | null }
 
 const SCOPES = [
   { value: "LeaveApproval", label: "Leave approvals" },
@@ -37,16 +31,8 @@ const SCOPES = [
 ] as const;
 const scopeLabel = (s: string) => SCOPES.find((x) => x.value === s)?.label ?? s;
 
-/**
- * The delegation API wants the delegate's *user* id, which the employee list doesn't carry, so the picker is built from
- * GET /people/user-access (employee ↔ login mapping). Only the work fields below are kept — personal email and roles are dropped here.
- */
-async function loadDelegates(): Promise<Delegate[]> {
-  const raw = await apiGet<RawAccess[]>("/people/user-access");
-  return raw
-    .filter((r) => r.user && r.user.status === "Active")
-    .map((r) => ({ userId: r.user!.id, name: r.legalName, code: r.employeeCode, department: r.departmentName, email: r.user!.email }));
-}
+/** Eligible delegates come from a purpose-built endpoint (name, code, department only) — no admin-only people/user-access lookup. */
+const loadDelegates = () => apiGet<Delegate[]>("/delegations/eligible-delegates");
 
 function phase(d: Delegation, today: string): { label: string; tone: "green" | "gray" | "amber" | "blue" } {
   if (d.status !== "Active") return { label: "Revoked", tone: "gray" };
@@ -172,8 +158,8 @@ export function DelegationScreen() {
 
   const mine = useGet(["workplace", "delegations", "mine"], getPath<Mine>("/access/delegations/mine"));
   const people = useGet(["workplace", "delegations", "people"], loadDelegates, { staleTime: 5 * 60_000 });
-  const names = useMemo(() => new Map((people.data ?? []).map((p) => [p.email.toLowerCase(), p.name])), [people.data]);
-  const who = (u?: { email: string }) => (u ? (names.get(u.email.toLowerCase()) ?? u.email) : "Unknown");
+  const names = useMemo(() => new Map((people.data ?? []).map((p) => [p.userId, p.name])), [people.data]);
+  const who = (u?: { id: string; email: string }) => (u ? (names.get(u.id) ?? u.email) : "Unknown");
 
   const revoke = useMutation({
     mutationFn: (id: string) => apiPost(`/access/delegations/${id}/revoke`),

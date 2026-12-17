@@ -12,6 +12,8 @@ export interface KeyResult {
 export interface Goal {
   id: string;
   employeeId: string;
+  /** Present on the manager "team" listing. */
+  employee?: { id: string; legalName: string; employeeCode: string } | null;
   periodYear: number;
   title: string;
   description: string | null;

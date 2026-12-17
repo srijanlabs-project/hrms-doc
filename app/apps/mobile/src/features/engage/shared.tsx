@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ImageOff, Lock, Paperclip } from "lucide-react";
 import { ApiError, apiBlob } from "@/lib/api/client";
@@ -111,42 +111,6 @@ export async function prepareImage(file: File): Promise<File> {
   } catch {
     return file;
   }
-}
-
-/* ------------------------------ local like memory ------------------------------ */
-
-/**
- * GET /experience/feed returns only a like COUNT, not whether *I* liked a post. The server's toggle response is
- * authoritative, so we remember what it told us (per employee, on this device) to draw the heart correctly.
- */
-const likedKey = (employeeId: string) => `staffsy.engage.liked.${employeeId}`;
-
-export function useLikedPosts(employeeId: string | undefined): readonly [Record<string, boolean>, (postId: string, liked: boolean) => void] {
-  const key = likedKey(employeeId ?? "anon");
-  const [map, setMap] = useState<Record<string, boolean>>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(key) ?? "{}") as Record<string, boolean>;
-    } catch {
-      return {};
-    }
-  });
-  const set = useCallback(
-    (postId: string, liked: boolean) =>
-      setMap((m) => {
-        const next = { ...m, [postId]: liked };
-        const keys = Object.keys(next);
-        // Keep the store small: only the most recent ~300 entries matter.
-        if (keys.length > 300) for (const k of keys.slice(0, keys.length - 300)) delete next[k];
-        try {
-          localStorage.setItem(key, JSON.stringify(next));
-        } catch {
-          /* storage full/unavailable — in-memory state still works for this session */
-        }
-        return next;
-      }),
-    [key],
-  );
-  return [map, set] as const;
 }
 
 /** Section wrapper that keeps spacing consistent between stacked blocks. */

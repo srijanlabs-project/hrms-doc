@@ -3,7 +3,7 @@ import { Preferences } from "@capacitor/preferences";
 import { Capacitor } from "@capacitor/core";
 import { Building2, KeyRound, Mail, Server, ShieldCheck } from "lucide-react";
 import { ApiError, NetworkError } from "@/lib/api/client";
-import { defaultApiBase, getApiBase, setApiBase } from "@/lib/api/base";
+import { defaultApiBase, getApiBase, serverSettingsAllowed, setApiBase } from "@/lib/api/base";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { Logo } from "@/ui/extras";
 import { Button, Field, Input, Notice } from "@/ui/kit";
@@ -43,7 +43,7 @@ export function LoginScreen() {
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof ApiError ? e.friendly : e instanceof NetworkError ? e.message : "Something went wrong. Please try again.");
+      setError(e instanceof ApiError ? e.friendly : e instanceof NetworkError ? e.message : e instanceof Error && /server|https/i.test(e.message) ? e.message : "Something went wrong. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -51,7 +51,7 @@ export function LoginScreen() {
 
   const sendCode = () =>
     run(async () => {
-      if (Capacitor.isNativePlatform() && showServer) await setApiBase(server);
+      if (Capacitor.isNativePlatform() && serverSettingsAllowed && showServer) await setApiBase(server);
       const r = await requestOtp(tenantCode.trim().toLowerCase(), email.trim());
       setDevOtp(r.devOtp);
       setStep("otp");
@@ -106,7 +106,7 @@ export function LoginScreen() {
               Login
             </Button>
             <p className="text-center text-[13px] text-muted">We'll send a one-time code to your work email.</p>
-            {Capacitor.isNativePlatform() && (
+            {Capacitor.isNativePlatform() && serverSettingsAllowed && (
               <div className="pt-1">
                 <button className="mx-auto flex items-center gap-1.5 text-xs text-muted" onClick={() => setShowServer((v) => !v)}>
                   <Server size={13} /> Server settings

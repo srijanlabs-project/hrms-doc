@@ -116,9 +116,9 @@ export const Textarea = (p: React.TextareaHTMLAttributes<HTMLTextAreaElement>) =
 
 export function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; badge?: number }[] }) {
   return (
-    <div className="glass flex rounded-full p-1">
+    <div className="glass flex overflow-x-auto rounded-full p-1" role="tablist">
       {options.map((o) => (
-        <button key={o.value} onClick={() => onChange(o.value)} className={cx("flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full text-[13px] font-semibold transition", value === o.value ? "bg-gradient-to-b from-[#7ba044] to-[#5f8232] text-white shadow-[0_3px_10px_rgba(107,143,58,0.35)]" : "text-ink/70")}>
+        <button key={o.value} role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)} className={cx("flex h-9 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold transition", value === o.value ? "bg-gradient-to-b from-[#7ba044] to-[#5f8232] text-white shadow-[0_3px_10px_rgba(107,143,58,0.35)]" : "text-ink/70")}>
           {o.label}
           {!!o.badge && <span className={cx("grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px]", value === o.value ? "bg-white/90 text-brand-800" : "bg-brand-600 text-white")}>{o.badge}</span>}
         </button>
@@ -194,6 +194,25 @@ export function Notice({ tone = "blue", icon, children }: { tone?: "blue" | "amb
   );
 }
 
+/* ------------------------------ switch ------------------------------ */
+
+/** Green toggle (design system "selection controls"). Renders a real button with role="switch" for accessibility. */
+export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={cx("relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-50", checked ? "bg-brand-600" : "bg-slate-300")}
+    >
+      <span className={cx("absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all", checked ? "left-[22px]" : "left-0.5")} />
+    </button>
+  );
+}
+
 /* ---------------------------- bottom sheet --------------------------- */
 
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
@@ -239,7 +258,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastCtx.Provider value={api}>
       {children}
       {createPortal(
-        <div className="pt-safe pointer-events-none fixed inset-x-0 top-0 z-[60] flex flex-col items-center gap-2 px-4 pt-3">
+        <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 z-[60] flex flex-col items-center gap-2 px-4" style={{ top: "calc(var(--safe-top) + 64px)" }}>
           {items.map((t) => (
             <div key={t.id} className="animate-fade-in pointer-events-auto flex w-full max-w-md items-start gap-2.5 rounded-2xl bg-[#1f2a12] px-4 py-3 text-[14px] text-white shadow-xl">
               {t.kind === "success" ? <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-brand-300" /> : t.kind === "error" ? <AlertTriangle size={18} className="mt-0.5 shrink-0 text-red-400" /> : <Info size={18} className="mt-0.5 shrink-0 text-brand-200" />}

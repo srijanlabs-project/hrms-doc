@@ -27,7 +27,8 @@ public class SyncWorker extends Worker {
 
     static final String PREFS = "staffsy_sync";
     static final String KEY_BASE_URL = "baseUrl";
-    static final String KEY_TOKEN = "token";
+    /** Name of the token inside {@link SecureStore}; never written to plain SharedPreferences. */
+    static final String SECURE_TOKEN = "sync.token";
     static final String KEY_SINCE = "since";
     static final String WORK_NAME = "staffsy_background_sync";
 
@@ -55,7 +56,8 @@ public class SyncWorker extends Worker {
         Context ctx = getApplicationContext();
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String baseUrl = prefs.getString(KEY_BASE_URL, "");
-        String token = prefs.getString(KEY_TOKEN, "");
+        String token = SecureStore.get(ctx, SECURE_TOKEN);
+        prefs.edit().remove("token").apply(); // legacy plaintext copy, if an older build left one
         String since = prefs.getString(KEY_SINCE, "");
         if (baseUrl == null || baseUrl.trim().isEmpty() || token == null || token.isEmpty()) {
             return Result.success(); // not configured (e.g. signed out): nothing to do
@@ -90,7 +92,7 @@ public class SyncWorker extends Worker {
         if (status == 401) {
             StaffsyNotifications.post(ctx, SIGN_IN_AGAIN_NOTIFICATION_ID, "Staffsy", "Please sign in again");
             WorkManager.getInstance(ctx).cancelUniqueWork(WORK_NAME);
-            prefs.edit().remove(KEY_TOKEN).apply();
+            SecureStore.remove(ctx, SECURE_TOKEN);
             return Result.success();
         }
         if (status >= 500 || status == 429 || status == 408) return Result.retry();

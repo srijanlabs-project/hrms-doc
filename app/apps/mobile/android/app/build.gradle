@@ -23,9 +23,22 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        // Release signing comes only from the environment (see scripts/build-apk.mjs --release); nothing is committed.
+        release {
+            if (System.getenv("STAFFSY_KEYSTORE")) {
+                storeFile file(System.getenv("STAFFSY_KEYSTORE"))
+                storePassword System.getenv("STAFFSY_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("STAFFSY_KEY_ALIAS")
+                keyPassword System.getenv("STAFFSY_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (System.getenv("STAFFSY_KEYSTORE")) signingConfig signingConfigs.release
             minifyEnabled true
+            shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
@@ -39,6 +52,8 @@ dependencies {
     implementation project(':capacitor-android')
     // WorkManager (AndroidX/Jetpack, not Google Play Services): OS-scheduled background notification poll.
     implementation "androidx.work:work-runtime:$androidxWorkVersion"
+    // Biometric / device-credential app lock (AndroidX — not Google Play Services).
+    implementation "androidx.biometric:biometric:1.1.0"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

@@ -21,6 +21,8 @@ export interface AttendanceState {
   date: string;
   serverTime: string;
   geofenceMode: "Enforce" | "Warn" | "Off";
+  /** Tenant selfie-on-punch policy. */
+  selfieMode?: "Off" | "Optional" | "Required";
   exempt: boolean;
   fences: Fence[];
   nextDirection: "In" | "Out";

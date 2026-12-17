@@ -71,6 +71,7 @@ function TripBody({ trip, onClose }: { trip: Trip; onClose: () => void }) {
 
       {trip.status === "Rejected" && <Notice tone="red"><span className="font-semibold">Reason: </span>{trip.decisionNote || "No reason was given."}</Notice>}
       {trip.status !== "Rejected" && trip.decisionNote && <Notice><span className="font-semibold">Approver note: </span>{trip.decisionNote}</Notice>}
+      {trip.status === "Cancelled" && <Notice>This trip was cancelled. Any advance that was still waiting for approval was closed automatically, and the itinerary can no longer be changed.</Notice>}
       {trip.status === "Pending" && <Notice>Waiting for your manager's approval. You can already plan the itinerary below.</Notice>}
 
       <div className="divide-y divide-line/70">

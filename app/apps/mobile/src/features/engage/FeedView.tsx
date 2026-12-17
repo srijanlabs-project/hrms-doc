@@ -6,7 +6,7 @@ import { useAuth } from "@/lib/auth/AuthContext";
 import { relativeTime } from "@/lib/format";
 import { Avatar, Button, Card, EmptyState, Notice, Sheet, Skeleton, Textarea, useToast } from "@/ui/kit";
 import type { FeedComment, FeedPost } from "./types";
-import { AuthImage, cx, errMsg, prepareImage, QueryError, useLikedPosts } from "./shared";
+import { AuthImage, cx, errMsg, prepareImage, QueryError } from "./shared";
 
 const MAX_POST = 2000;
 const MAX_COMMENT = 1000;
@@ -22,7 +22,6 @@ export function FeedView({ communityId, canPost = true, emptyHint }: { community
   const qc = useQueryClient();
   const toast = useToast();
   const key = feedKey(communityId);
-  const [liked, setLiked] = useLikedPosts(me?.employee.id);
   const [composeOpen, setComposeOpen] = useState(false);
   const [commentsFor, setCommentsFor] = useState<string | null>(null);
   const [zoom, setZoom] = useState<{ fileId: string; name: string } | null>(null);
@@ -36,19 +35,16 @@ export function FeedView({ communityId, canPost = true, emptyHint }: { community
       await qc.cancelQueries({ queryKey: key });
       const prev = qc.getQueryData<FeedPost[]>(key);
       const before = prev?.find((p) => p.id === id)?._count.likes ?? 0;
-      const was = !!liked[id];
+      const was = !!prev?.find((p) => p.id === id)?.likedByMe;
       const predicted = !was;
-      qc.setQueryData<FeedPost[]>(key, (l) => patchPost(l, id, (p) => ({ ...p, _count: { likes: Math.max(0, before + (predicted ? 1 : -1)) } })));
-      setLiked(id, predicted);
+      qc.setQueryData<FeedPost[]>(key, (l) => patchPost(l, id, (p) => ({ ...p, likedByMe: predicted, _count: { likes: Math.max(0, before + (predicted ? 1 : -1)) } })));
       return { prev, was, before };
     },
     onSuccess: (res, id, ctx) => {
-      setLiked(id, res.liked);
-      qc.setQueryData<FeedPost[]>(key, (l) => patchPost(l, id, (p) => ({ ...p, _count: { likes: Math.max(0, ctx.before + (res.liked ? 1 : -1)) } })));
+      qc.setQueryData<FeedPost[]>(key, (l) => patchPost(l, id, (p) => ({ ...p, likedByMe: res.liked, _count: { likes: Math.max(0, ctx.before + (res.liked ? 1 : -1)) } })));
     },
-    onError: (e, id, ctx) => {
+    onError: (e, _id, ctx) => {
       if (ctx?.prev) qc.setQueryData(key, ctx.prev);
-      if (ctx) setLiked(id, ctx.was);
       toast.error(errMsg(e));
     },
   });
@@ -83,7 +79,7 @@ export function FeedView({ communityId, canPost = true, emptyHint }: { community
           <PostCard
             key={p.id}
             post={p}
-            liked={!!liked[p.id]}
+            liked={!!p.likedByMe}
             likeBusy={like.isPending && like.variables === p.id}
             onLike={() => like.mutate(p.id)}
             onComments={() => setCommentsFor(p.id)}

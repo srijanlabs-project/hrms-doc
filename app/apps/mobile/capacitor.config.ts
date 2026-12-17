@@ -10,8 +10,9 @@ const config: CapacitorConfig = {
   },
   server: {
     androidScheme: "https",
-    // Dev/UAT builds may point at a plain-http API (e.g. the emulator's host loopback). Production serves https.
-    cleartext: true,
+    // HTTPS only. Debug builds still reach a plain-http LAN/emulator server through the debug-only
+    // network_security_config override in android/app/src/debug/res/xml (never packaged in release).
+    cleartext: false,
   },
   plugins: {
     // Route fetch/XHR through the native HTTP stack: no CORS preflights and no mixed-content blocking.

@@ -1,13 +1,13 @@
-import { Preferences } from "@capacitor/preferences";
+import { secureGet, secureSet } from "@/lib/native";
 
-const KEY = "staffsy.installId";
+const KEY = "installId";
 let cached: string | null = null;
 
-/** Stable random id for this app install (not a hardware id — nothing about the phone is fingerprinted). */
+/** Stable random id for this app install (not a hardware id — nothing about the phone is fingerprinted). Kept in the secure store. */
 export async function getInstallId(): Promise<string> {
   if (cached) return cached;
-  const { value } = await Preferences.get({ key: KEY });
-  cached = value ?? `inst-${crypto.randomUUID()}`;
-  if (!value) await Preferences.set({ key: KEY, value: cached });
+  const existing = await secureGet(KEY).catch(() => null);
+  cached = existing ?? `inst-${crypto.randomUUID()}`;
+  if (!existing) await secureSet(KEY, cached).catch(() => undefined);
   return cached;
 }

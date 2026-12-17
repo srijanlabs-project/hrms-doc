@@ -155,7 +155,7 @@ function TeamGoals() {
         return (
           <>
             {byPerson.map(([empId, list]) => {
-              const name = nameOf(roster.data, empId);
+              const name = list[0]?.employee?.legalName ?? nameOf(roster.data, empId);
               return (
                 <div key={empId} className="space-y-3">
                   <div className="flex items-center gap-3 px-1 pt-2">
@@ -173,7 +173,7 @@ function TeamGoals() {
                 </div>
               );
             })}
-            <GoalDetailSheet goal={selected} readOnly owner={selected ? nameOf(roster.data, selected.employeeId) : undefined} onClose={() => setOpenId(null)} />
+            <GoalDetailSheet goal={selected} readOnly owner={selected ? (selected.employee?.legalName ?? nameOf(roster.data, selected.employeeId)) : undefined} onClose={() => setOpenId(null)} />
           </>
         );
       }}

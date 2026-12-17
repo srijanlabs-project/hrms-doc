@@ -9,7 +9,8 @@
     "typecheck": "tsc -b --noEmit",
     "cap:sync": "npm run build && cap sync android",
     "android:open": "cap open android",
-    "android:apk": "npm run cap:sync && node scripts/build-apk.mjs"
+    "android:apk": "npm run cap:sync && node scripts/build-apk.mjs",
+    "android:release": "node scripts/build-apk.mjs --check-release && npm run cap:sync && node scripts/build-apk.mjs --release"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",

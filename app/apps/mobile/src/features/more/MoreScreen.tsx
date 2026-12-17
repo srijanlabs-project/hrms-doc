@@ -38,7 +38,7 @@ export function MoreScreen() {
       </ListCard>
 
       {GROUPS.map((g) => {
-        const items = FEATURES.filter((f) => f.group === g.key && canSee(f.gate, caps));
+        const items = FEATURES.filter((f) => f.group === g.key && !f.hidden && canSee(f.gate, caps));
         if (!items.length) return null;
         return (
           <div key={g.key} className="space-y-3">

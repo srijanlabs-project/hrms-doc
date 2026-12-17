@@ -7,8 +7,8 @@ import { ApprovalCard } from "./ApprovalCard";
 import { DecisionSheet, type Decision } from "./DecisionSheet";
 import { FETCHERS, KIND_META, type ApprovalItem, type ApprovalKind } from "./approvals-model";
 
-const KINDS: ApprovalKind[] = ["leave", "expense", "travel", "perdiem"];
-const TAB_LABEL: Record<ApprovalKind, string> = { leave: "Leave", expense: "Expense", travel: "Travel", perdiem: "Per diem" };
+const KINDS: ApprovalKind[] = ["leave", "expense", "travel", "perdiem", "attendance", "exit", "asset"];
+const TAB_LABEL: Record<ApprovalKind, string> = { leave: "Leave", expense: "Expense", travel: "Travel", perdiem: "Per diem", attendance: "Attendance", exit: "Exit", asset: "Assets" };
 const errMsg = (e: unknown) => (e as { friendly?: string; message?: string } | null)?.friendly ?? (e as Error | null)?.message ?? "Please try again.";
 
 export function ApprovalsScreen() {
