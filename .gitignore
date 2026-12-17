@@ -24,3 +24,19 @@ app/apps/api/uploads/
 .codex/
 .DS_Store
 Thumbs.db
+
+# Local-only material that must never reach the (public) repository
+.claude/
+face/
+*.pdf
+screencapture-*.png
+docs/security-analysis*
+
+# Signing material, build outputs, local data
+*.jks
+*.keystore
+*.apk
+*.aab
+app/apps/mobile/dist-apk/
+app/apps/api/backups/
+app/apps/api/dist-*/

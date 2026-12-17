@@ -29,7 +29,9 @@ cross-origin cookie setup to worry about — one Railway service, one URL.
    | `JWT_SECRET` | a random secret, e.g. generate one with `openssl rand -hex 32` |
    | `PLATFORM_PROVISIONING_KEY` | a random secret (same command as above) — gates `POST /api/v1/platform/tenants`, the tenant-creation bootstrap endpoint (see "Creating additional tenants" below) |
    | `FIELD_ENCRYPTION_KEY` | `openssl rand -base64 32`. Encrypts bank account numbers and MFA secrets. Set it before real data exists; changing it later makes already-encrypted values unreadable. |
-| `ALLOW_STATIC_OTP` | `true` while the fixed UAT sign-in code is still in use (acknowledges the risk and silences the boot warning). Remove once the real OTP provider is wired. |
+| `SMTP_*` or `MSG91_*` | Real sign-in code delivery — see "Real sign-in codes" below. Production refuses to boot without one of them unless `ALLOW_STATIC_OTP=true`. |
+| `ALLOW_STATIC_OTP` | `true` only while the fixed UAT sign-in code (123456) is knowingly still in use. Boot logs a loud error; remove once SMTP/MSG91 is set. |
+| `ALLOWED_ORIGINS` | optional; comma-separated browser origins allowed to make cookie-authenticated writes from another host (same-origin needs nothing) |
 | `NODE_ENV` | `production` (the Dockerfile already sets this, but Railway can override — set it explicitly to be safe) |
 
    `PORT` is injected automatically by Railway — the app already reads
@@ -67,24 +69,38 @@ value plus a workspace code, tenant name, and first admin email, and creates
 the tenant plus its first `org_admin` user. The new admin then logs in
 normally at `/login` with the OTP flow (code `123456` in this UAT build).
 
+## Real sign-in codes
+
+Sign-in uses a one-time 6-digit code (random, 5 minutes, single use). The API picks how to deliver it from the
+environment; set **one** of these in Railway:
+
+| Variable | Meaning |
+|---|---|
+| `OTP_PROVIDER` | `smtp`, `msg91` or `static`. Optional: defaults to `smtp` if SMTP is configured, else `msg91` if MSG91 is configured, else `static`. An explicit value whose settings are missing stops the boot. |
+| `SMTP_URL` **or** `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE` | Email delivery via any SMTP service (SES, Resend, Mailgun, Google Workspace...). |
+| `SMTP_FROM` | Sender, e.g. `Staffsy <no-reply@yourdomain.com>` (defaults to `SMTP_USER` when that is an address). |
+| `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID`, `MSG91_SENDER` (optional), `MSG91_DEFAULT_COUNTRY_CODE` (91) | SMS delivery through MSG91 to the mobile number on the employee record. Without a number it falls back to email when SMTP is also set, otherwise no code is sent (logged, user sees the same generic response). |
+| `STATIC_OTP_TENANTS` | Comma-separated company codes (e.g. `globex,initech`) that keep the fixed code `123456` even when a real provider is configured, for demo workspaces whose seeded emails are fake. Every other tenant gets real delivery. |
+| `ALLOW_STATIC_OTP` | `true` to let production boot with only the static code (closed UAT). |
+
+Rules enforced at boot in production: if no real provider is configured and `ALLOW_STATIC_OTP` is not `true`, the API
+refuses to start ("Set SMTP_*/MSG91_* or ALLOW_STATIC_OTP=true"). The code is never returned in API responses except
+`devOtp` for the static code outside production. Addresses and phone numbers in logs are masked (`a***@d***.com`).
+
 ## Production safety checks
 
 On boot with `NODE_ENV=production` the API refuses to start without a real `JWT_SECRET`
-and logs loud errors for a missing `FIELD_ENCRYPTION_KEY` or the static OTP provider.
+refuses to start without real sign-in code delivery (or `ALLOW_STATIC_OTP=true`), and logs loud errors for a missing `FIELD_ENCRYPTION_KEY`.
 `PLATFORM_PROVISIONING_KEY` has no default in production: unset means tenant provisioning is
 disabled. Swagger (`/api/docs`) and GraphQL introspection are off unless `ENABLE_API_DOCS=true`
 (GraphQL introspection stays off). Sign-in endpoints are rate limited per address and per account.
 
 ## Known limitations of this UAT build
 
-- **OTP is hardcoded.** `StaticDevOtpProvider` always returns the code
-  `123456` for every login — there's no real email/SMS gateway wired up yet
-  (the code comment for this literally says "BEFORE UAT: replace with a real
-  integration"). Anyone who knows a valid tenant code + email can sign in
-  with that fixed code. Fine for a small trusted group testing internally;
-  not fine for anything wider. Say the word if you want a real email-based
-  OTP provider added before you open this up further — that needs its own
-  service (e.g. Resend, SES) and an API key I can't provision myself.
+- **OTP is the fixed code until you configure delivery.** Without `SMTP_*`/`MSG91_*`
+  (see "Real sign-in codes"), every login uses `123456`: anyone who knows a valid tenant
+  code + email can sign in. Fine for a small trusted group testing internally; configure
+  real delivery before anything wider.
 - **Uploaded files don't persist across deploys.** The File Storage engine
   writes to local disk (`uploads/` under the API's working directory).
   Railway's filesystem is ephemeral per deploy unless you attach a Volume

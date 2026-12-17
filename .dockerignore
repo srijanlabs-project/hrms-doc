@@ -7,3 +7,11 @@ ui-studio/
 .env
 **/.env
 app/apps/api/uploads
+
+.env.*
+**/.env.*
+*.apk
+app/apps/mobile
+face/
+.claude/
+*.pdf

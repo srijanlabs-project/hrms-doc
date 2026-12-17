@@ -32,14 +32,17 @@ WORKDIR /app
 # Same reason as the build stage: the CMD below runs `prisma migrate deploy` on every start.
 RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
 
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/apps/api/dist ./apps/api/dist
-COPY --from=build /app/apps/api/prisma ./apps/api/prisma
-COPY --from=build /app/apps/api/package.json ./apps/api/package.json
-COPY --from=build /app/apps/web/dist ./apps/api/web-dist
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/apps/api/dist ./apps/api/dist
+COPY --from=build --chown=node:node /app/apps/api/prisma ./apps/api/prisma
+COPY --from=build --chown=node:node /app/apps/api/package.json ./apps/api/package.json
+COPY --from=build --chown=node:node /app/apps/web/dist ./apps/api/web-dist
 
 WORKDIR /app/apps/api
-RUN mkdir -p uploads
+RUN mkdir -p uploads && chown node:node uploads
+
+# Run as the unprivileged built-in user, not root: a compromise of the API process then cannot modify the image.
+USER node
 
 EXPOSE 3000
 # Applies any pending migrations (including the hand-appended RLS SQL already committed in
